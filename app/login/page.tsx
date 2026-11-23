@@ -3,7 +3,8 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { supabase } from "../lib/supabase";
+import { getDemoSession, hasApprovedAccess, resolveDemoLogin, setDemoSession, supabase } from "../lib/supabase";
+import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 
 const portalConfig = {
   professional: {
@@ -27,15 +28,39 @@ function LoginPageContent() {
   const portal = portalConfig[selectedPortal];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => (
+    searchParams.get("access") === "pending"
+      ? "Your account is awaiting administrative approval. You can sign in after it is approved."
+      : ""
+  ));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!supabase) return;
+    const demoSession = getDemoSession();
+    if (demoSession) {
+      router.replace("/dashboard");
+      return;
+    }
 
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) router.replace("/dashboard");
-    });
+    if (!supabase) return;
+    const client = supabase;
+
+    let active = true;
+    const checkExistingSession = async () => {
+      const { data: { user } } = await client.auth.getUser();
+      if (!active || !user) return;
+
+      if (await hasApprovedAccess(user.id)) {
+        router.replace("/dashboard");
+        return;
+      }
+
+      await client.auth.signOut();
+      if (active) setError("Your account is awaiting administrative approval. You can sign in after it is approved.");
+    };
+
+    void checkExistingSession();
+    return () => { active = false; };
   }, [router]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -43,15 +68,41 @@ function LoginPageContent() {
     setIsSubmitting(true);
     setError("");
 
+    const demoLogin = resolveDemoLogin(email, password);
+    if (demoLogin) {
+      setDemoSession(demoLogin.email, demoLogin.name, demoLogin.portal);
+      setIsSubmitting(false);
+      router.replace("/dashboard");
+      return;
+    }
+
     if (!supabase) {
-      setError("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+      setError("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, or use the demo credentials below.");
       setIsSubmitting(false);
       return;
     }
 
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     if (signInError) {
-      setError(signInError.message);
+      const message = signInError.message.toLowerCase();
+
+      if (message.includes("invalid api key") || message.includes("api key") || (message.includes("project") && message.includes("not found"))) {
+        setError("Supabase configuration is invalid or stale. Check the project URL and anon key in .env.local, then restart the app.");
+      } else if (message.includes("invalid login credentials") || message.includes("email or password") || message.includes("invalid credentials")) {
+        setError("The email or password is incorrect. Please verify your account details and try again. Demo accounts: demo.student@ssih.local / demo.professional@ssih.local with password Demo123!.");
+      } else if (message.includes("email not confirmed") || message.includes("email is not confirmed")) {
+        setError("Confirm your email using the link we sent before signing in. Check your inbox and spam folder.");
+      } else {
+        setError(signInError.message);
+      }
+
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (!data.user || !(await hasApprovedAccess(data.user.id))) {
+      await supabase.auth.signOut();
+      setError("Your account is awaiting administrative approval. You can sign in after it is approved.");
       setIsSubmitting(false);
       return;
     }
@@ -112,6 +163,13 @@ function LoginPageContent() {
           <button type="submit" disabled={isSubmitting} className="mt-6 h-11 w-full rounded bg-[#006194] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#00527c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7] disabled:cursor-wait disabled:opacity-60">
             {isSubmitting ? "Signing in..." : `Sign in to ${selectedPortal === "student" ? "student" : "professional"} portal`}
           </button>
+
+          <div className="mt-4 flex items-center gap-3 text-[10px] uppercase tracking-wide text-slate-400">
+            <span className="h-px flex-1 bg-slate-200" />
+            <span>or</span>
+            <span className="h-px flex-1 bg-slate-200" />
+          </div>
+          <ContinueWithGoogleButton />
 
           <div className="mt-4 flex items-center justify-between border-t border-[#e2e8f0] pt-4 text-[11px] text-[#64748b]">
             <span>Need an account?</span>

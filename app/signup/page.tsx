@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { type ChangeEvent, type FormEvent, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
+import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 
-type SignUpPath = "student" | "professional";
+type SignUpPath = "student" | "researcher" | "professional";
 
 type StudentFormState = {
   fullName: string;
@@ -12,6 +14,16 @@ type StudentFormState = {
   studentEmail: string;
   program: string;
   studentId: string;
+  password: string;
+  confirmPassword: string;
+};
+
+type ResearcherFormState = {
+  fullName: string;
+  institution: string;
+  researcherEmail: string;
+  fieldOfStudy: string;
+  researcherId: string;
   password: string;
   confirmPassword: string;
 };
@@ -38,6 +50,16 @@ const studentDefaults: StudentFormState = {
   confirmPassword: "",
 };
 
+const researcherDefaults: ResearcherFormState = {
+  fullName: "",
+  institution: "",
+  researcherEmail: "",
+  fieldOfStudy: "",
+  researcherId: "",
+  password: "",
+  confirmPassword: "",
+};
+
 const professionalDefaults: ProfessionalFormState = {
   fullName: "",
   occupation: "",
@@ -50,60 +72,109 @@ const professionalDefaults: ProfessionalFormState = {
   confirmPassword: "",
 };
 
+function validatePasswordStrength(password: string): string | null {
+  if (password.length < 8) {
+    return "Password must be at least 8 characters long.";
+  }
+  if (!/[A-Za-z]/.test(password)) {
+    return "Password must contain at least one letter.";
+  }
+  if (!/[0-9]/.test(password)) {
+    return "Password must contain at least one number.";
+  }
+  return null;
+}
+
 export default function SignUpPage() {
+  const router = useRouter();
   const [selectedPath, setSelectedPath] = useState<SignUpPath>("student");
   const [studentForm, setStudentForm] = useState<StudentFormState>(studentDefaults);
+  const [researcherForm, setResearcherForm] = useState<ResearcherFormState>(researcherDefaults);
   const [professionalForm, setProfessionalForm] = useState<ProfessionalFormState>(professionalDefaults);
-  const [studentFile, setStudentFile] = useState<File | null>(null);
-  const [professionalFile, setProfessionalFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
+  useEffect(() => {
+    if (rateLimitUntil === null) return;
+
+    const timeout = window.setTimeout(
+      () => setRateLimitUntil(null),
+      Math.max(rateLimitUntil - Date.now(), 0),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [rateLimitUntil]);
 
   const handleStudentChange = (field: keyof StudentFormState, value: string) => {
     setStudentForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleResearcherChange = (field: keyof ResearcherFormState, value: string) => {
+    setResearcherForm((current) => ({ ...current, [field]: value }));
   };
 
   const handleProfessionalChange = (field: keyof ProfessionalFormState, value: string) => {
     setProfessionalForm((current) => ({ ...current, [field]: value }));
   };
 
-  const uploadVerificationDocument = async (file: File) => {
+  const submitEmailSignUp = async (
+    email: string,
+    password: string,
+    metadata: Record<string, string>,
+    portalLabel: string,
+  ) => {
     if (!supabase) {
       throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
     }
 
-    const safeFileName = `${Date.now()}-${file.name.replace(/\s+/g, "-")}`;
-    const { data, error: uploadError } = await supabase.storage
-      .from("verification-documents")
-      .upload(safeFileName, file, {
-        cacheControl: "3600",
-        upsert: true,
-      });
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: metadata,
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
 
-    if (uploadError) {
-      throw new Error(uploadError.message);
+    if (signUpError) {
+      const signupMessage = signUpError.message.toLowerCase();
+      if (signupMessage.includes("rate limit") || signupMessage.includes("too many requests") || signupMessage.includes("email rate")) {
+        setRateLimitUntil(Date.now() + 3 * 60 * 1000);
+        throw new Error("Too many sign-up attempts. Please wait a few minutes and try again.");
+      }
+      if (signupMessage.includes("already registered") || signupMessage.includes("already exists") || signupMessage.includes("user already")) {
+        throw new Error("This email is already registered. Please sign in instead or use a different email address.");
+      }
+      throw new Error(signUpError.message);
+    }
+    if (!data.user) {
+      throw new Error("User account was not created. Please try again.");
     }
 
-    const { data: urlData } = supabase.storage.from("verification-documents").getPublicUrl(data.path);
-    return urlData.publicUrl;
-  };
-
-  const saveRegistrationRecord = async (payload: Record<string, string | null>) => {
-    if (!supabase) {
-      throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+    if (data.session && (data.user.email_confirmed_at || data.user.user_metadata?.email_verified === true)) {
+      router.replace("/auth/complete");
+      return;
     }
 
-    const { error: insertError } = await supabase.from("user_registrations").insert(payload);
-    if (insertError) {
-      throw new Error(insertError.message);
-    }
+    setSuccess(
+      `Your ${portalLabel} account was created. Check ${email} and confirm your email address. The confirmation link will return you here to finish registration and submit it for review.`,
+    );
+    setStudentForm((current) => ({ ...current, password: "", confirmPassword: "" }));
+    setProfessionalForm((current) => ({ ...current, password: "", confirmPassword: "" }));
   };
 
   const handleStudentSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
     setSuccess("");
+
+    if (rateLimitUntil && Date.now() < rateLimitUntil) {
+      setError("Too many sign-up attempts. Please wait a few minutes and try again.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -111,59 +182,74 @@ export default function SignUpPage() {
         throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
       }
 
+      const passwordError = validatePasswordStrength(studentForm.password);
+      if (passwordError) throw new Error(passwordError);
       if (studentForm.password !== studentForm.confirmPassword) {
         throw new Error("Passwords do not match.");
       }
 
-      const email = studentForm.studentEmail.trim();
-      const password = studentForm.password;
-
-      const { data: authData, error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: studentForm.fullName,
-            user_type: "student",
-            institution: studentForm.institution,
-            program: studentForm.program,
-            student_id: studentForm.studentId,
-          },
-        },
-      });
-
-      if (signUpError) {
-        throw new Error(signUpError.message);
+      if (!termsAccepted) {
+        throw new Error("You must accept the Terms and Conditions to register.");
       }
 
-      let documentUrl: string | null = null;
-      if (studentFile) {
-        documentUrl = await uploadVerificationDocument(studentFile);
-      }
-
-      await saveRegistrationRecord({
-        user_id: authData.user?.id ?? null,
-        registration_type: "student",
-        full_name: studentForm.fullName,
-        email,
-        institution: studentForm.institution,
-        program: studentForm.program,
-        student_id: studentForm.studentId,
-        password_hash: null,
-        organization_name: null,
-        organization_type: null,
-        occupation: null,
-        role: null,
-        phone: null,
-        verification_document_url: documentUrl,
-        status: "pending_review",
-      });
-
-      setSuccess("Student registration submitted successfully.");
-      setStudentForm(studentDefaults);
-      setStudentFile(null);
+      const email = studentForm.studentEmail.trim().toLowerCase();
+      await submitEmailSignUp(email, studentForm.password, {
+        full_name: studentForm.fullName.trim(),
+        user_type: "student",
+        institution: studentForm.institution.trim(),
+        program: studentForm.program.trim(),
+        student_id: studentForm.studentId.trim(),
+        terms_accepted: "true",
+        terms_accepted_at: new Date().toISOString(),
+      }, "student");
     } catch (submitError: unknown) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to submit student registration.");
+      const message = submitError instanceof Error ? submitError.message : "Unable to submit student registration.";
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResearcherSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (rateLimitUntil && Date.now() < rateLimitUntil) {
+      setError("Too many sign-up attempts. Please wait a few minutes and try again.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      if (!supabase) {
+        throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+      }
+
+      const passwordError = validatePasswordStrength(researcherForm.password);
+      if (passwordError) throw new Error(passwordError);
+      if (researcherForm.password !== researcherForm.confirmPassword) {
+        throw new Error("Passwords do not match.");
+      }
+
+      if (!termsAccepted) {
+        throw new Error("You must accept the Terms and Conditions to register.");
+      }
+
+      const email = researcherForm.researcherEmail.trim().toLowerCase();
+      await submitEmailSignUp(email, researcherForm.password, {
+        full_name: researcherForm.fullName.trim(),
+        user_type: "researcher",
+        institution: researcherForm.institution.trim(),
+        field_of_study: researcherForm.fieldOfStudy.trim(),
+        researcher_id: researcherForm.researcherId.trim(),
+        terms_accepted: "true",
+        terms_accepted_at: new Date().toISOString(),
+      }, "researcher");
+    } catch (submitError: unknown) {
+      const message = submitError instanceof Error ? submitError.message : "Unable to submit researcher registration.";
+      setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -173,6 +259,12 @@ export default function SignUpPage() {
     event.preventDefault();
     setError("");
     setSuccess("");
+
+    if (rateLimitUntil && Date.now() < rateLimitUntil) {
+      setError("Too many sign-up attempts. Please wait a few minutes and try again.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -180,61 +272,31 @@ export default function SignUpPage() {
         throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
       }
 
+      const passwordError = validatePasswordStrength(professionalForm.password);
+      if (passwordError) throw new Error(passwordError);
       if (professionalForm.password !== professionalForm.confirmPassword) {
         throw new Error("Passwords do not match.");
       }
 
-      const email = professionalForm.professionalEmail.trim();
-      const password = professionalForm.password;
-
-      const { data: authData, error: signUpError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: professionalForm.fullName,
-            user_type: "professional",
-            occupation: professionalForm.occupation,
-            organization_name: professionalForm.organizationName,
-            organization_type: professionalForm.organizationType,
-            role: professionalForm.role,
-            phone: professionalForm.phone,
-          },
-        },
-      });
-
-      if (signUpError) {
-        throw new Error(signUpError.message);
+      if (!termsAccepted) {
+        throw new Error("You must accept the Terms and Conditions to register.");
       }
 
-      let documentUrl: string | null = null;
-      if (professionalFile) {
-        documentUrl = await uploadVerificationDocument(professionalFile);
-      }
-
-      await saveRegistrationRecord({
-        user_id: authData.user?.id ?? null,
-        registration_type: "professional",
-        full_name: professionalForm.fullName,
-        email,
-        institution: null,
-        program: null,
-        student_id: null,
-        password_hash: null,
-        organization_name: professionalForm.organizationName,
-        organization_type: professionalForm.organizationType,
-        occupation: professionalForm.occupation,
-        role: professionalForm.role,
-        phone: professionalForm.phone,
-        verification_document_url: documentUrl,
-        status: "pending_review",
-      });
-
-      setSuccess("Professional registration submitted successfully.");
-      setProfessionalForm(professionalDefaults);
-      setProfessionalFile(null);
+      const email = professionalForm.professionalEmail.trim().toLowerCase();
+      await submitEmailSignUp(email, professionalForm.password, {
+        full_name: professionalForm.fullName.trim(),
+        user_type: "professional",
+        occupation: professionalForm.occupation.trim(),
+        organization_name: professionalForm.organizationName.trim(),
+        organization_type: professionalForm.organizationType.trim(),
+        role: professionalForm.role.trim(),
+        phone: professionalForm.phone.trim(),
+        terms_accepted: "true",
+        terms_accepted_at: new Date().toISOString(),
+      }, "professional");
     } catch (submitError: unknown) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to submit professional registration.");
+      const message = submitError instanceof Error ? submitError.message : "Unable to submit professional registration.";
+      setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -310,7 +372,7 @@ export default function SignUpPage() {
         </section>
 
         <section className="w-full rounded-2xl border border-[#dbe3eb] bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-sm sm:p-7">
-          <div className="grid gap-2 rounded-xl border border-[#dbe3eb] bg-[#f8fbff] p-1 sm:grid-cols-2">
+          <div className="grid gap-2 rounded-xl border border-[#dbe3eb] bg-[#f8fbff] p-1 sm:grid-cols-3">
             <button
               type="button"
               onClick={() => setSelectedPath("student")}
@@ -321,6 +383,17 @@ export default function SignUpPage() {
               }`}
             >
               Student
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedPath("researcher")}
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors ${
+                selectedPath === "researcher"
+                  ? "bg-[#006194] text-white shadow-sm"
+                  : "text-[#334155] hover:bg-white"
+              }`}
+            >
+              Researcher
             </button>
             <button
               type="button"
@@ -337,6 +410,12 @@ export default function SignUpPage() {
 
           {error ? <p className="mt-4 rounded-md border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-xs text-[#991b1b]">{error}</p> : null}
           {success ? <p className="mt-4 rounded-md border border-[#bbf7d0] bg-[#ecfdf5] px-3 py-2 text-xs text-[#166534]">{success}</p> : null}
+
+          <div className="mt-5 border-b border-[#e2e8f0] pb-5">
+            <p className="text-center text-xs text-[#64748b]">Create your account with Google</p>
+            <ContinueWithGoogleButton />
+            <p className="mt-2 text-center text-[11px] text-[#64748b]">You will still choose a portal and submit the information required for approval.</p>
+          </div>
 
           {selectedPath === "student" ? (
             <form onSubmit={handleStudentSubmit} className="mt-6">
@@ -423,20 +502,125 @@ export default function SignUpPage() {
                   />
                 </label>
 
+                <p className="text-[11px] text-[#64748b] sm:col-span-2">After confirming your email, you can attach your student ID or enrollment proof before submitting your application for review.</p>
+
                 <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
-                  Identity verification document
                   <input
-                    type="file"
-                    accept=".pdf,.png,.jpg,.jpeg"
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => setStudentFile(event.target.files?.[0] ?? null)}
-                    className="mt-1.5 block w-full cursor-pointer rounded-md border border-dashed border-[#cbd5e1] bg-[#f8fbff] px-3 py-2 text-sm text-[#334155] file:mr-3 file:rounded file:border-0 file:bg-[#e0f2fe] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#006194]"
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    className="mt-0.5"
                   />
-                  <span className="mt-1 block text-[11px] text-[#64748b]">Upload your student ID, admission letter, or institutional enrollment proof for review.</span>
+                  I have read and accept the <Link href="/terms-and-conditions" className="text-[#006194] hover:text-[#00527c] underline">Terms and Conditions</Link> and <Link href="/privacy-policy" className="text-[#006194] hover:text-[#00527c] underline">Privacy Policy</Link>.
                 </label>
+
               </div>
 
-              <button type="submit" disabled={isSubmitting} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
-                {isSubmitting ? "Submitting..." : "Submit student registration"}
+              <button type="submit" disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
+                {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit student registration"}
+              </button>
+            </form>
+          ) : selectedPath === "researcher" ? (
+            <form onSubmit={handleResearcherSubmit} className="mt-6">
+              <div className="mb-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Researcher registration</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0f172a]">Create your researcher account</h2>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                  Full name
+                  <input
+                    type="text"
+                    value={researcherForm.fullName}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("fullName", event.target.value)}
+                    className={inputClassName}
+                    placeholder="Dr. James Mwangi"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                  Institution / research center
+                  <input
+                    type="text"
+                    value={researcherForm.institution}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("institution", event.target.value)}
+                    className={inputClassName}
+                    placeholder="Kenya Medical Research Institute"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-[#334155]">
+                  Researcher email
+                  <input
+                    type="email"
+                    value={researcherForm.researcherEmail}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("researcherEmail", event.target.value)}
+                    className={inputClassName}
+                    placeholder="researcher@kemri.go.ke"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-[#334155]">
+                  Field of study
+                  <input
+                    type="text"
+                    value={researcherForm.fieldOfStudy}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("fieldOfStudy", event.target.value)}
+                    className={inputClassName}
+                    placeholder="Epidemiology"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                  Researcher identity / staff number
+                  <input
+                    type="text"
+                    value={researcherForm.researcherId}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("researcherId", event.target.value)}
+                    className={inputClassName}
+                    placeholder="KEMRI/2024/RES-001"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-[#334155]">
+                  Password
+                  <input
+                    type="password"
+                    value={researcherForm.password}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("password", event.target.value)}
+                    className={inputClassName}
+                    placeholder="Create a password"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-[#334155]">
+                  Confirm password
+                  <input
+                    type="password"
+                    value={researcherForm.confirmPassword}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("confirmPassword", event.target.value)}
+                    className={inputClassName}
+                    placeholder="Repeat password"
+                  />
+                </label>
+
+                <p className="text-[11px] text-[#64748b] sm:col-span-2">After confirming your email, you can attach your institutional ID or research appointment letter before submitting your application for review.</p>
+
+                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    className="mt-0.5"
+                  />
+                  I have read and accept the <Link href="/terms-and-conditions" className="text-[#006194] hover:text-[#00527c] underline">Terms and Conditions</Link> and <Link href="/privacy-policy" className="text-[#006194] hover:text-[#00527c] underline">Privacy Policy</Link>.
+                </label>
+
+              </div>
+
+              <button type="submit" disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
+                {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit researcher registration"}
               </button>
             </form>
           ) : (
@@ -551,20 +735,22 @@ export default function SignUpPage() {
                   />
                 </label>
 
+                <p className="text-[11px] text-[#64748b] sm:col-span-2">After confirming your email, you can attach professional credentials before submitting your application for review.</p>
+
                 <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
-                  Professional credentials / verification documents
                   <input
-                    type="file"
-                    accept=".pdf,.png,.jpg,.jpeg"
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => setProfessionalFile(event.target.files?.[0] ?? null)}
-                    className="mt-1.5 block w-full cursor-pointer rounded-md border border-dashed border-[#cbd5e1] bg-[#f8fbff] px-3 py-2 text-sm text-[#334155] file:mr-3 file:rounded file:border-0 file:bg-[#e0f2fe] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#006194]"
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    className="mt-0.5"
                   />
-                  <span className="mt-1 block text-[11px] text-[#64748b]">Upload your official ID, professional licence, or organisation credential for validation.</span>
+                  I have read and accept the <Link href="/terms-and-conditions" className="text-[#006194] hover:text-[#00527c] underline">Terms and Conditions</Link> and <Link href="/privacy-policy" className="text-[#006194] hover:text-[#00527c] underline">Privacy Policy</Link>.
                 </label>
+
               </div>
 
-              <button type="submit" disabled={isSubmitting} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
-                {isSubmitting ? "Submitting..." : "Submit institutional registration"}
+              <button type="submit" disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
+                {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit institutional registration"}
               </button>
             </form>
           )}

@@ -7,7 +7,7 @@ import { supabase } from "../app/lib/supabase";
 
 const navigation = [
   { label: "Dashboard & Mesh", href: "/dashboard", section: "governance" },
-  { label: "Upload & Exchange", href: "/dashboard/upload", section: "governance" },
+  { label: "Upload & Access approvals", href: "/dashboard/upload", section: "governance" },
   { label: "Raster Digitizer", href: "/dashboard/map-viewer?id=4", section: "tools" },
 ];
 

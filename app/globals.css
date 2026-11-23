@@ -46,3 +46,390 @@ body {
   color: #53665c;
   font-size: 9px;
 }
+
+/* Motion System - Keyframes */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideLeft {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slideRight {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes scaleOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.95); }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes bounce {
+  0%, 20%, 53%, 80%, 100% { transform: translate3d(0,0,0); }
+  40%, 43% { transform: translate3d(0, -30px, 0); }
+  70% { transform: translate3d(0, -15px, 0); }
+  90% { transform: translate3d(0, -4px, 0); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-10px); }
+  20%, 40%, 60%, 80% { transform: translateX(10px); }
+}
+
+@keyframes slideInFromBottom {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideOutToBottom {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(100%); }
+}
+
+@keyframes kenyaMapAssemble {
+  0% { 
+    opacity: 0; 
+    transform: translateX(-50px) scale(0.8); 
+  }
+  50% { 
+    opacity: 0.5; 
+    transform: translateX(-10px) scale(0.95); 
+  }
+  100% { 
+    opacity: 1; 
+    transform: translateX(0) scale(1); 
+  }
+}
+
+@keyframes nodePulse {
+  0%, 100% { 
+    opacity: 0.4; 
+    transform: scale(1); 
+  }
+  50% { 
+    opacity: 1; 
+    transform: scale(1.2); 
+  }
+}
+
+@keyframes nodeConnect {
+  0% { 
+    stroke-dashoffset: 100; 
+    opacity: 0; 
+  }
+  50% { 
+    opacity: 1; 
+  }
+  100% { 
+    stroke-dashoffset: 0; 
+    opacity: 1; 
+  }
+}
+
+@keyframes mapFragmentAssemble {
+  0% { 
+    opacity: 0; 
+    transform: translateY(-30px) rotate(-15deg) scale(0.5); 
+  }
+  60% { 
+    opacity: 0.8; 
+    transform: translateY(5px) rotate(2deg) scale(1.05); 
+  }
+  100% { 
+    opacity: 1; 
+    transform: translateY(0) rotate(0) scale(1); 
+  }
+}
+
+@keyframes dotMatrixActivate {
+  0% { 
+    opacity: 0.1; 
+    transform: scale(0.5); 
+  }
+  50% { 
+    opacity: 1; 
+    transform: scale(1.1); 
+  }
+  100% { 
+    opacity: 0.3; 
+    transform: scale(1); 
+  }
+}
+
+@keyframes kenyaMapAssembleFull {
+  0% { 
+    opacity: 0; 
+    transform: translateX(-50px) scale(0.8); 
+  }
+  50% { 
+    opacity: 0.5; 
+    transform: translateX(-10px) scale(0.95); 
+  }
+  100% { 
+    opacity: 1; 
+    transform: translateX(0) scale(1); 
+  }
+}
+
+@keyframes nodePulseFull {
+  0%, 100% { 
+    opacity: 0.4; 
+    transform: scale(1); 
+  }
+  50% { 
+    opacity: 1; 
+    transform: scale(1.2); 
+  }
+}
+
+@keyframes nodeConnectFull {
+  0% { 
+    stroke-dashoffset: 100; 
+    opacity: 0; 
+  }
+  50% { 
+    opacity: 1; 
+  }
+  100% { 
+    stroke-dashoffset: 0; 
+    opacity: 1; 
+  }
+}
+
+/* Animation utility classes */
+.animate-fade-in {
+  animation: fadeIn 150ms ease-out forwards;
+}
+
+.animate-fade-out {
+  animation: fadeOut 150ms ease-in forwards;
+}
+
+.animate-slide-up {
+  animation: slideUp 200ms ease-out forwards;
+}
+
+.animate-slide-down {
+  animation: slideDown 200ms ease-out forwards;
+}
+
+.animate-slide-left {
+  animation: slideLeft 200ms ease-out forwards;
+}
+
+.animate-slide-right {
+  animation: slideRight 200ms ease-out forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 150ms ease-out forwards;
+}
+
+.animate-scale-out {
+  animation: scaleOut 150ms ease-in forwards;
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+.animate-pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.animate-bounce {
+  animation: bounce 1s infinite;
+}
+
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* Stagger animations */
+.stagger-container > * {
+  opacity: 0;
+  animation: slideUp 200ms ease-out forwards;
+}
+
+.stagger-container > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-container > *:nth-child(2) { animation-delay: 50ms; }
+.stagger-container > *:nth-child(3) { animation-delay: 100ms; }
+.stagger-container > *:nth-child(4) { animation-delay: 150ms; }
+.stagger-container > *:nth-child(5) { animation-delay: 200ms; }
+.stagger-container > *:nth-child(6) { animation-delay: 250ms; }
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  
+  .animate-spin,
+  .animate-pulse,
+  .animate-bounce,
+  .animate-ping {
+    animation: none !important;
+  }
+}
+
+/* Reduced motion utility class */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Kenya map animation */
+.kenya-map-container {
+  position: relative;
+  overflow: visible;
+}
+
+.kenya-map-fragment {
+  transform-origin: center;
+  transition: all 600ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.kenya-map-node {
+  transition: all 300ms ease-out;
+}
+
+.kenya-map-connection {
+  transition: all 300ms ease-out;
+}
+
+/* Reduced motion for Kenya map */
+@media (prefers-reduced-motion: reduce) {
+  .kenya-map-fragment,
+  .kenya-map-node,
+  .kenya-map-connection {
+    transition: none !important;
+  }
+}
+
+/* Empty state animations */
+.empty-state-icon {
+  animation: scaleIn 300ms ease-out forwards;
+}
+
+.empty-state-content {
+  animation: slideUp 300ms ease-out forwards;
+}
+
+.empty-state-actions {
+  animation: slideUp 300ms ease-out forwards;
+  animation-delay: 100ms;
+}
+
+/* Stagger for empty state actions */
+.empty-state-actions > * {
+  opacity: 0;
+  animation: slideUp 300ms ease-out forwards;
+}
+
+.empty-state-actions > *:nth-child(1) { animation-delay: 0ms; }
+.empty-state-actions > *:nth-child(2) { animation-delay: 100ms; }
+
+/* Focus visible styles */
+.focus-visible:focus {
+  outline: 2px solid #006194;
+  outline-offset: 2px;
+}
+
+.focus-visible:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Skip link for accessibility */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #006194;
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 0.25rem;
+  z-index: 100;
+  transition: top 0.2s;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  .bg-sky-900 {
+    background-color: #000 !important;
+  }
+  
+  .text-sky-900 {
+    color: #000 !important;
+  }
+  
+  .border-sky-900 {
+    border-color: #000 !important;
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  
+  .print-break-before {
+    page-break-before: always;
+  }
+  
+  .print-break-after {
+    page-break-after: always;
+  }
+  
+  .print-break-inside-avoid {
+    page-break-inside: avoid;
+  }
+}

@@ -1,0 +1,114 @@
+import { createClient } from "@supabase/supabase-js";
+import { NextRequest, NextResponse } from "next/server";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+export async function POST(req: NextRequest) {
+  try {
+    const formData = await req.formData();
+    const authHeader = req.headers.get("authorization");
+    
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader || "" } }
+    });
+    
+    // Get current user
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    
+    // Parse shared metadata
+    const sharedMetadata = JSON.parse(formData.get("sharedMetadata") as string);
+    const files = formData.getAll("files") as File[];
+    const fileOverrides = JSON.parse(formData.get("fileOverrides") as string || "[]");
+    
+    if (!files.length) {
+      return NextResponse.json({ error: "No files provided" }, { status: 400 });
+    }
+    
+    const results = [];
+    
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const override = fileOverrides[i] || {};
+      
+      // Merge shared metadata with per-file override
+      const metadata = { ...sharedMetadata, ...override };
+      
+      // Validate file
+      if (!file || file.size === 0) {
+        results.push({ file: file.name, success: false, error: "Empty file" });
+        continue;
+      }
+      
+      // Upload file
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from("spatial-uploads")
+        .upload(path, file, { contentType: file.type || undefined, upsert: false });
+      
+      if (uploadError) {
+        results.push({ file: file.name, success: false, error: uploadError.message });
+        continue;
+      }
+      
+      // Create dataset record
+      const { data: dataset, error: metadataError } = await supabase.from("platform_datasets").insert({
+        title: metadata.title?.trim() || file.name,
+        document_type: metadata.documentType,
+        year: Number(metadata.year),
+        county: metadata.county?.trim() || "",
+        format: metadata.format,
+        description: metadata.description?.trim() || "",
+        owner_id: user.id,
+        owner_organization: metadata.organization?.trim() || "",
+        access_level: metadata.accessLevel || "restricted",
+        access_conditions: metadata.accessConditions || {},
+        version: metadata.version?.trim() || "1.0",
+        publisher: metadata.publisher?.trim() || "",
+        theme_id: metadata.themeId || null,
+        sub_theme_id: metadata.subThemeId || null,
+        licence: metadata.licence || "",
+        custom_licence_terms: metadata.licence === "Custom Terms" ? metadata.customLicence?.trim() : null,
+        quality: metadata.quality || {},
+        lineage: [{ action: "Uploaded", version: metadata.version?.trim() || "1.0", publisher: metadata.publisher?.trim() || "", date: new Date().toISOString() }],
+        file_name: file.name,
+        storage_path: path,
+        file_pending: false,
+      }).select("id").single();
+      
+      if (metadataError) {
+        // Cleanup uploaded file
+        await supabase.storage.from("spatial-uploads").remove([path]);
+        results.push({ file: file.name, success: false, error: metadataError.message });
+        continue;
+      }
+      
+      results.push({ file: file.name, success: true, datasetId: dataset.id });
+      
+      // Trigger preview generation
+      try {
+        await fetch(`${supabaseUrl}/functions/v1/generate-preview`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey}`
+          },
+          body: JSON.stringify({ datasetId: dataset.id, format: metadata.format, filePath: path })
+        });
+      } catch (e) {
+        console.warn("Preview generation trigger failed:", e);
+      }
+    }
+    
+    return NextResponse.json({ success: true, results });
+    
+  } catch (error) {
+    console.error("Bulk upload error:", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Internal server error" }, { status: 500 });
+  }
+}

@@ -1,0 +1,74 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "../../../../../app/lib/admin-server";
+import type { AdminDatabase } from "../../../../../app/lib/admin-database";
+
+const allowedRoles = new Set(["student", "professional", "reviewer", "admin", "manager", "member"]);
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ userId: string }> },
+) {
+  const result = await requireAdmin(request);
+  if ("response" in result) return result.response;
+
+  const { userId } = await context.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
+    return NextResponse.json({ error: "Invalid user ID." }, { status: 400 });
+  }
+  if (userId === result.principal.userId) {
+    return NextResponse.json({ error: "Administrators cannot change their own access here." }, { status: 403 });
+  }
+
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Expected a JSON request body." }, { status: 400 });
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return NextResponse.json({ error: "Invalid access update." }, { status: 400 });
+  }
+
+  const body = payload as Record<string, unknown>;
+  const updates: Partial<AdminDatabase["public"]["Tables"]["user_authorizations"]["Row"]> = {};
+  if (body.role !== undefined) {
+    if (typeof body.role !== "string" || !allowedRoles.has(body.role)) {
+      return NextResponse.json({ error: "Invalid role." }, { status: 400 });
+    }
+    updates.role = body.role;
+  }
+  for (const field of ["is_active", "can_upload", "can_publish"] as const) {
+    if (body[field] !== undefined) {
+      if (typeof body[field] !== "boolean") {
+        return NextResponse.json({ error: `Invalid ${field} value.` }, { status: 400 });
+      }
+      updates[field] = body[field];
+    }
+  }
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json({ error: "No supported access changes were provided." }, { status: 400 });
+  }
+  if ((updates.can_upload === true || updates.can_publish === true) && body.verificationConfirmed !== true) {
+    return NextResponse.json(
+      { error: "Confirm that organization or practitioner verification is complete before granting write access." },
+      { status: 400 },
+    );
+  }
+
+  const { data, error } = await result.supabase
+    .from("user_authorizations")
+    .update(updates)
+    .eq("user_id", userId)
+    .select("user_id, role, access_status, is_active, can_upload, can_publish, organization_id")
+    .maybeSingle();
+
+  if (error) {
+    console.error("Admin authorization update failed:", error.message);
+    return NextResponse.json({ error: "Could not update user authorization." }, { status: 503 });
+  }
+  if (!data) {
+    return NextResponse.json({ error: "User authorization not found or update is not permitted." }, { status: 404 });
+  }
+
+  return NextResponse.json({ user: data });
+}
