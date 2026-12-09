@@ -313,16 +313,13 @@ const [pricingModel, setPricingModel] = useState(null);
     const { data: exactDuplicate } = await supabase
       .from("platform_datasets")
       .select("id, title, publisher, year")
+      .eq("owner_id", userId)
       .eq("content_sha256", contentSha256)
       .maybeSingle();
 
     if (exactDuplicate) {
       const confirmed = window.confirm(
-        `This file appears to be an exact duplicate of an existing dataset:\n\n` +
-        `Title: ${exactDuplicate.title}\n` +
-        `Publisher: ${exactDuplicate.publisher}\n` +
-        `Year: ${exactDuplicate.year}\n\n` +
-        `Are you sure you want to upload this as a separate copy?`
+        `You already uploaded this file as '${exactDuplicate.title}'. Upload anyway?`
       );
       if (!confirmed) {
         await supabase.storage.from("spatial-uploads").remove([path]);
@@ -490,8 +487,13 @@ const [pricingModel, setPricingModel] = useState(null);
 
       const successful = result.results?.filter((r) => r.success).length || 0;
       const failed = result.results?.filter((r) => !r.success).length || 0;
+      const skipped = result.skipped || [];
+      const skippedNames = skipped.map((s) => s.file).join(", ");
 
-      setUploadStatus(`Bulk upload complete: ${successful} successful, ${failed} failed.`);
+      setUploadStatus(
+        `Bulk upload complete: ${successful} successful, ${skipped.length} skipped as duplicates, ${failed} failed.` +
+        (skippedNames ? ` Skipped: ${skippedNames}.` : "")
+      );
       setBulkFiles([]);
       setFileOverrides([]);
       void loadOwnerData(userId);

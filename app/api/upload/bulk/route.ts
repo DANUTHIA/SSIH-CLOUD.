@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "crypto";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
     }
     
     const results = [];
+    const skipped = [];
     
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -40,6 +42,28 @@ export async function POST(req: NextRequest) {
       // Validate file
       if (!file || file.size === 0) {
         results.push({ file: file.name, success: false, error: "Empty file" });
+        continue;
+      }
+      
+      // Compute content hash for duplicate detection
+      const arrayBuffer = await file.arrayBuffer();
+      const contentSha256 = createHash("sha256").update(Buffer.from(arrayBuffer)).digest("hex");
+      
+      // Skip exact duplicates already owned by this user
+      const { data: existing } = await supabase
+        .from("platform_datasets")
+        .select("id, title")
+        .eq("owner_id", user.id)
+        .eq("content_sha256", contentSha256)
+        .maybeSingle();
+      
+      if (existing) {
+        skipped.push({
+          file: file.name,
+          datasetId: existing.id,
+          datasetTitle: existing.title,
+          reason: "duplicate",
+        });
         continue;
       }
       
@@ -78,6 +102,7 @@ export async function POST(req: NextRequest) {
         lineage: [{ action: "Uploaded", version: metadata.version?.trim() || "1.0", publisher: metadata.publisher?.trim() || "", date: new Date().toISOString() }],
         file_name: file.name,
         storage_path: path,
+        content_sha256: contentSha256,
         file_pending: false,
       }).select("id").single();
       
@@ -117,7 +142,7 @@ export async function POST(req: NextRequest) {
       }
     }
     
-    return NextResponse.json({ success: true, results });
+    return NextResponse.json({ success: true, results, skipped });
     
   } catch (error) {
     console.error("Bulk upload error:", error);

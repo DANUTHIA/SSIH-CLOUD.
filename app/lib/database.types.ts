@@ -516,6 +516,7 @@ export type Database = {
           scheduled_publish_at: string | null
           source_crs: string | null
           storage_path: string
+          content_sha256?: string
           sub_theme: string | null
           theme: string | null
           title: string
@@ -550,6 +551,7 @@ export type Database = {
           scheduled_publish_at?: string | null
           source_crs?: string | null
           storage_path: string
+          content_sha256?: string
           sub_theme?: string | null
           theme?: string | null
           title: string
@@ -584,6 +586,7 @@ export type Database = {
           scheduled_publish_at?: string | null
           source_crs?: string | null
           storage_path?: string
+          content_sha256?: string
           sub_theme?: string | null
           theme?: string | null
           title?: string
