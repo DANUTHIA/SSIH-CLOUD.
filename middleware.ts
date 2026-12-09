@@ -35,6 +35,11 @@ export async function middleware(request: NextRequest) {
 
   // Admin routes - require platform admin
   if (pathname.startsWith("/admin")) {
+    // Admin login page and auth callbacks are unprotected to avoid redirect loops
+    if (pathname === "/admin/login" || pathname.startsWith("/admin/auth/")) {
+      return supabaseResponse;
+    }
+
     if (!user) {
       const redirectUrl = new URL("/admin/login", request.url);
       redirectUrl.searchParams.set("redirect", pathname);
@@ -48,7 +53,9 @@ export async function middleware(request: NextRequest) {
       .maybeSingle();
 
     if (!authData?.is_platform_admin || authData?.access_status !== "approved" || !authData?.is_active) {
-      return NextResponse.redirect(new URL("/", request.url));
+      const redirectUrl = new URL("/admin/login", request.url);
+      redirectUrl.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(redirectUrl);
     }
 
     return supabaseResponse;

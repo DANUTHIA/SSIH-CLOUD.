@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { AdminApiError } from "../../app/lib/admin-api";
 import { supabase } from "../../app/lib/supabase";
 import { adminKeys, loadAdminSession } from "./admin-queries";
@@ -22,7 +22,6 @@ const navigation = [
 export default function AdminRouteGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const queryClient = useQueryClient();
   const sessionQuery = useQuery({
     queryKey: adminKeys.session,
     queryFn: loadAdminSession,
@@ -38,22 +37,49 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
     }
   }, [router, sessionQuery.error]);
 
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState<boolean | null>(null);
+
   useEffect(() => {
-    if (!supabase) return;
+    let active = true;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      window.setTimeout(() => {
-        queryClient.removeQueries({ queryKey: ["admin"] });
-        void queryClient.refetchQueries({ queryKey: adminKeys.session, type: "active" });
-      }, 0);
-    });
+    const checkAuthorization = async () => {
+      if (!supabase) {
+        setIsPlatformAdmin(false);
+        return;
+      }
 
-    return () => subscription.unsubscribe();
-  }, [queryClient]);
+      const { data: { session: authSession }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !authSession?.user?.id) {
+        setIsPlatformAdmin(false);
+        return;
+      }
 
-  if (sessionQuery.isPending || sessionQuery.error instanceof AdminApiError && sessionQuery.error.status === 401) {
+      const { data: authRow, error } = await supabase
+        .from("user_authorizations")
+        .select("is_platform_admin, access_status, is_active")
+        .eq("user_id", authSession.user.id)
+        .maybeSingle();
+
+      if (!active) return;
+
+      setIsPlatformAdmin(
+        !error
+          && Boolean(authRow?.is_platform_admin)
+          && authRow?.access_status === "approved"
+          && Boolean(authRow?.is_active),
+      );
+    };
+
+    void checkAuthorization();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (sessionQuery.isPending || isPlatformAdmin === null) {
     return <main className="p-8 text-sm text-slate-600">Verifying administrative access…</main>;
   }
+
   if (sessionQuery.error) {
     const forbidden = sessionQuery.error instanceof AdminApiError && sessionQuery.error.status === 403;
     return (
@@ -64,7 +90,16 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!session) return null;
+
+  if (!isPlatformAdmin) {
+    return (
+      <main className="mx-auto max-w-2xl p-8">
+        <h1 className="text-xl font-bold text-slate-900">Administrative access required</h1>
+        <p className="mt-2 text-sm text-slate-600">Your account is not authorized for platform administration.</p>
+        <Link className="mt-5 inline-block text-sm font-semibold text-sky-800 underline" href="/dashboard">Return to workspace</Link>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -74,14 +109,14 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
           <h1 className="mt-1 text-lg font-bold">Administration</h1>
         </div>
         <div className="text-right text-xs text-slate-600">
-          <p>{session.email}</p>
-          <p className="mt-1 font-semibold uppercase tracking-wide">{session.role}</p>
+          <p>{session?.email ?? "-"}</p>
+          <p className="mt-1 font-semibold uppercase tracking-wide">{session?.role ?? "-"}</p>
         </div>
       </header>
       <div className="mx-auto grid max-w-7xl gap-5 p-4 md:grid-cols-[210px_minmax(0,1fr)] md:p-6">
         <nav aria-label="Administration" className="flex gap-2 overflow-x-auto md:flex-col">
           {navigation
-            .filter((item) => !item.capability || session.capabilities.includes(item.capability))
+            .filter((item) => !item.capability || (session?.capabilities ?? []).includes(item.capability))
             .map((item) => {
               const active = pathname === item.href;
               return (
