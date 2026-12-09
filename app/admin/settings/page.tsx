@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/app/lib/supabase";
 import { adminKeys, loadAdminSettings, loadSettingsAuditLog } from "@/features/admin/admin-queries";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Select, Badge, Tag } from "@/components/ui";
+import { AlertDialog, Badge, Button, Card, CardActions, CardHeader } from "@/components/ui";
 
 type PlatformSetting = {
   id: string;
@@ -30,14 +30,129 @@ type SettingsAuditEntry = {
   changer_email: string | null;
 };
 
+type SettingCopy = {
+  label: string;
+  description: string;
+};
+
+const settingCopy: Record<string, SettingCopy> = {
+  price_band_cidp_county_min: { label: "County CIDP minimum price", description: "Lowest price for county-wide CIDP access." },
+  price_band_cidp_county_max: { label: "County CIDP maximum price", description: "Highest price for county-wide CIDP access." },
+  price_band_cidp_national_min: { label: "National CIDP minimum price", description: "Lowest price for national CIDP access." },
+  price_band_cidp_national_max: { label: "National CIDP maximum price", description: "Highest price for national CIDP access." },
+  price_band_spatial_county_min: { label: "County GIS minimum price", description: "Lowest price for county-wide GIS dataset access." },
+  price_band_spatial_county_max: { label: "County GIS maximum price", description: "Highest price for county-wide GIS dataset access." },
+  price_band_spatial_national_min: { label: "National GIS minimum price", description: "Lowest price for national GIS dataset access." },
+  price_band_spatial_national_max: { label: "National GIS maximum price", description: "Highest price for national GIS dataset access." },
+  price_band_survey_county_min: { label: "County survey minimum price", description: "Lowest price for county-wide survey data access." },
+  price_band_survey_county_max: { label: "County survey maximum price", description: "Highest price for county-wide survey data access." },
+  price_band_survey_national_min: { label: "National survey minimum price", description: "Lowest price for national survey data access." },
+  price_band_survey_national_max: { label: "National survey maximum price", description: "Highest price for national survey data access." },
+  price_band_report_county_min: { label: "County report minimum price", description: "Lowest price for county-wide report access." },
+  price_band_report_county_max: { label: "County report maximum price", description: "Highest price for county-wide report access." },
+  price_band_bim_county_min: { label: "County BIM minimum price", description: "Lowest price for county-wide BIM model access." },
+  price_band_bim_county_max: { label: "County BIM maximum price", description: "Highest price for county-wide BIM model access." },
+  price_band_other_county_min: { label: "Other county data minimum price", description: "Lowest price for other county-wide data." },
+  price_band_other_county_max: { label: "Other county data maximum price", description: "Highest price for other county-wide data." },
+  price_band_other_national_min: { label: "Other national data minimum price", description: "Lowest price for other national data." },
+  price_band_other_national_max: { label: "Other national data maximum price", description: "Highest price for other national data." },
+  preview_vector_max_features: { label: "Maximum vector preview features", description: "Maximum number of features shown in a vector preview." },
+  preview_vector_max_size_mb: { label: "Maximum vector preview size", description: "Largest vector file that can be previewed." },
+  preview_raster_max_dimension: { label: "Maximum raster preview dimension", description: "Longest side allowed for raster previews." },
+  preview_pdf_max_width: { label: "PDF preview width", description: "Maximum width of a PDF thumbnail." },
+  preview_tabular_preview_rows: { label: "Table preview rows", description: "Number of rows shown in tabular previews." },
+  preview_total_max_size_mb: { label: "Maximum preview storage per dataset", description: "Total preview asset size allowed for each dataset." },
+  preview_retry_count: { label: "Preview retry attempts", description: "Number of times preview generation can be retried." },
+  ifc_3d_preview_max_size_mb: { label: "Maximum 3D model preview size", description: "Largest IFC model that can be previewed in 3D." },
+  georeferencing_rmse_warning_meters: { label: "Georeferencing accuracy warning", description: "Show a warning when the alignment error exceeds this distance." },
+  georeferencing_min_control_points: { label: "Minimum map reference points", description: "Minimum control points required to align a map." },
+  georeferencing_retry_count: { label: "Georeferencing retry attempts", description: "Number of times georeferencing can be retried." },
+  signed_link_lifetime_hours: { label: "Download link lifetime", description: "How long a signed download link remains active." },
+  session_timeout_hours: { label: "Session timeout", description: "How long an account can stay signed in without activity." },
+  password_min_length: { label: "Minimum password length", description: "Minimum number of characters required in a password." },
+  "2fa_required_for_admins": { label: "Two-step sign-in for administrators", description: "Require two-step verification for organization admins and uploaders." },
+  "2fa_required_for_uploaders": { label: "Two-step sign-in for uploaders", description: "Require two-step verification for uploaders." },
+  device_alert_enabled: { label: "New sign-in alerts", description: "Send an alert when an account signs in from a new device." },
+  report_threshold: { label: "Dataset report threshold", description: "Number of unresolved reports before a dataset is flagged." },
+  saved_search_limit: { label: "Saved searches per person", description: "Maximum number of searches each person can save." },
+  data_wanted_expiry_days: { label: "Data Wanted post duration", description: "How long a Data Wanted post stays open." },
+  data_wanted_renewal_days: { label: "Data Wanted renewal period", description: "Wait time before a Data Wanted post can be renewed." },
+  max_upload_size_mb: { label: "Maximum upload size", description: "Largest IFC file a person can upload." },
+  max_pointcloud_size_mb: { label: "Maximum point cloud upload size", description: "Largest point cloud file a person can upload." },
+  api_rate_limit_per_minute: { label: "API requests per minute", description: "Default number of API requests allowed each minute." },
+  api_rate_limit_per_day: { label: "API requests per day", description: "Default number of API requests allowed each day." },
+  maintenance_mode: { label: "Maintenance mode", description: "Temporarily prevent people from using the platform." },
+  registration_open: { label: "New account registration", description: "Allow people to create a new account." },
+  default_approval_mode: { label: "Default dataset approval", description: "How newly uploaded datasets are approved by default." },
+  default_access_duration: { label: "Default access duration", description: "How long approved dataset access lasts by default." },
+};
+
+const categoryLabels: Record<string, string> = {
+  security: "Access & Security",
+  preview: "Uploads & Previews",
+  georeferencing: "Uploads & Previews",
+  pricing: "Pricing",
+  limits: "Limits",
+  api: "API",
+  general: "General",
+};
+
+const durationOptions = [
+  { value: "30_days", label: "30 days" },
+  { value: "90_days", label: "90 days" },
+  { value: "1_year", label: "1 year" },
+  { value: "permanent", label: "Permanent" },
+];
+
+function humanize(value: string) {
+  return value
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, character => character.toUpperCase());
+}
+
+function getSettingLabel(key: string) {
+  return settingCopy[key]?.label ?? humanize(key);
+}
+
+function getSettingDescription(setting: PlatformSetting) {
+  return settingCopy[setting.key]?.description ?? setting.description ?? "Configure this platform setting.";
+}
+
+function getSettingUnit(setting: PlatformSetting) {
+  const key = setting.key.toLowerCase();
+  if (setting.category === "pricing") return "KES";
+  if (/(^|_)mb($|_)/.test(key)) return "MB";
+  if (/(^|_)days($|_)/.test(key)) return "days";
+  if (/(^|_)hours($|_)/.test(key)) return "hours";
+  if (/(^|_)meters($|_)/.test(key)) return "meters";
+  if (key.includes("dimension") || key.endsWith("_width")) return "pixels";
+  return null;
+}
+
+function getStringOptions(value: string) {
+  if (value === "manual" || value === "automatic") {
+    return [
+      { value: "manual", label: "Manual" },
+      { value: "automatic", label: "Automatic" },
+    ];
+  }
+  if (durationOptions.some(option => option.value === value)) return durationOptions;
+  return null;
+}
+
+function getStringDisplayValue(value: string) {
+  return getStringOptions(value)?.find(option => option.value === value)?.label ?? value;
+}
+
 export default function AdminSettings() {
   const queryClient = useQueryClient();
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showAuditLog, setShowAuditLog] = useState(false);
+  const [pendingConfirmation, setPendingConfirmation] = useState<PlatformSetting | null>(null);
+  const closeConfirmation = useCallback(() => setPendingConfirmation(null), []);
 
   const { data: settingsData, isLoading: settingsLoading, error: settingsError } = useQuery({
     queryKey: adminKeys.settings(),
@@ -52,103 +167,127 @@ export default function AdminSettings() {
 
   const settings = settingsData?.settings ?? [];
   const auditLog = auditLogData?.entries ?? [];
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredSettings = settings.filter(setting => {
+    if (!normalizedSearch) return true;
+    return `${getSettingLabel(setting.key)} ${getSettingDescription(setting)}`.toLowerCase().includes(normalizedSearch);
+  });
 
-  const categories = ["all", "pricing", "preview", "georeferencing", "security", "limits", "api", "general"];
-
-  const filteredSettings = settings.filter(s => selectedCategory === "all" || s.category === selectedCategory);
+  const groupedSettings = filteredSettings.reduce((groups: Record<string, PlatformSetting[]>, setting) => {
+    if (!groups[setting.category]) groups[setting.category] = [];
+    groups[setting.category].push(setting);
+    return groups;
+  }, {});
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, value, reason }: { id: string; value: string; reason: string }) => {
+    mutationFn: async ({ id, value }: { id: string; value: string }) => {
       const { error } = await supabase!
         .from("platform_settings")
         .update({ value, updated_by: (await supabase!.auth.getUser()).data.user?.id, updated_at: new Date().toISOString() })
         .eq("id", id);
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: adminKeys.settings() });
-      queryClient.invalidateQueries({ queryKey: adminKeys.settingsAudit() });
-      setEditingId(null);
+    onSuccess: async (_data, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: adminKeys.settings() }),
+        queryClient.invalidateQueries({ queryKey: adminKeys.settingsAudit() }),
+      ]);
+      setEditingId(current => current === variables.id ? null : current);
       setEditValue("");
-      setSuccessMessage("Setting updated");
-      setTimeout(() => setSuccessMessage(""), 3000);
+      setPendingConfirmation(null);
+      setToast({ type: "success", message: "Setting saved successfully." });
     },
-    onError: (err: Error) => setErrorMessage(err.message),
+    onError: (error: Error) => setToast({ type: "error", message: error.message }),
   });
 
-  const handleUpdate = (id: string, value: string) => {
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const saveSetting = (setting: PlatformSetting) => {
     if (!editValue.trim()) {
-      setErrorMessage("Value cannot be empty");
+      setToast({ type: "error", message: "Enter a value before saving." });
       return;
     }
-    updateMutation.mutate({ id, value: editValue, reason: "Admin update" });
-  };
-
-  const handleToggleBoolean = async (setting: PlatformSetting) => {
-    const newValue = setting.value === "true" ? "false" : "true";
-    const { error } = await supabase!
-      .from("platform_settings")
-      .update({ value: newValue, updated_by: (await supabase!.auth.getUser()).data.user?.id, updated_at: new Date().toISOString() })
-      .eq("id", setting.id);
-    if (error) {
-      setErrorMessage(error.message);
-    } else {
-      setSuccessMessage("Setting toggled");
-      setTimeout(() => setSuccessMessage(""), 3000);
+    if (setting.value_type === "integer" && !Number.isSafeInteger(Number(editValue))) {
+      setToast({ type: "error", message: "Enter a whole number for this setting." });
+      return;
     }
+    updateMutation.mutate({ id: setting.id, value: editValue });
   };
 
-  const groupedSettings = filteredSettings.reduce((acc: Record<string, PlatformSetting[]>, setting: PlatformSetting) => {
-    if (!acc[setting.category]) acc[setting.category] = [];
-    acc[setting.category].push(setting);
-    return acc;
-  }, {} as Record<string, PlatformSetting[]>);
+  const toggleSetting = (setting: PlatformSetting) => {
+    const nextValue = setting.value === "true" ? "false" : "true";
+    if (setting.key === "maintenance_mode" || setting.key === "registration_open") {
+      setPendingConfirmation({ ...setting, value: nextValue });
+      return;
+    }
+    updateMutation.mutate({ id: setting.id, value: nextValue });
+  };
 
   if (settingsLoading) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading settings…</div>;
   if (settingsError) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{settingsError.message}</p>;
+
+  const confirmationEnabling = pendingConfirmation?.value === "true";
 
   return (
     <div className="space-y-5">
       <CardHeader
         title="Platform Settings"
-        subtitle="Configure platform-wide settings. All changes are audited and can be reviewed in the audit log."
+        subtitle="Manage how the platform works. Your changes are saved individually and recorded in the audit log."
         badge={<Badge variant="info" size="sm">Administration</Badge>}
       />
 
-      {errorMessage && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-3 text-sm text-[#EF4444]">{errorMessage}</p>}
-      {successMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 p-3 text-sm text-[#0D3C25]">{successMessage}</p>}
+      {toast && (
+        <p
+          role={toast.type === "error" ? "alert" : "status"}
+          className={`fixed right-5 top-5 z-[60] max-w-sm rounded-lg border px-4 py-3 text-sm shadow-lg ${
+            toast.type === "error"
+              ? "border-[#FCA5A5]/60 bg-[#FEF2F2] text-[#991B1B]"
+              : "border-[#62F8B3]/50 bg-[#F7F4EC] text-[#0D3C25]"
+          }`}
+        >
+          {toast.message}
+        </p>
+      )}
 
-      <section className="flex flex-wrap gap-2 mb-4">
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <label className="block flex-1 text-xs font-semibold text-[#0D3C25]/70">
+          Search settings
+          <input
+            type="search"
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            placeholder="Search by name or description"
+            className="mt-1.5 h-11 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+          />
+        </label>
         <Button variant={showAuditLog ? "primary" : "ghost"} size="sm" onClick={() => setShowAuditLog(!showAuditLog)}>
-          {showAuditLog ? "Hide Audit Log" : "Show Audit Log"}
+          {showAuditLog ? "Hide audit log" : "Show audit log"}
         </Button>
-        <div className="flex flex-wrap gap-2 ml-auto">
-          {categories.map(cat => (
-            <Button key={cat} variant={selectedCategory === cat ? "primary" : "ghost"} size="sm" onClick={() => setSelectedCategory(cat)}>
-              {cat === "all" ? "All" : cat.charAt(0).toUpperCase() + cat.slice(1)}
-            </Button>
-          ))}
-        </div>
       </section>
 
       {showAuditLog && (
         <section className="space-y-3">
-          <h3 className="text-sm font-bold text-[#0D3C25]">Settings Audit Log</h3>
+          <h3 className="text-sm font-bold text-[#0D3C25]">Settings audit log</h3>
           {auditLoading ? <p className="p-6 text-sm text-[#0D3C25]/50">Loading audit log…</p> : (
             <Card>
               {auditLog.length === 0 ? <p className="p-6 text-sm text-[#0D3C25]/60">No audit entries yet.</p> : (
                 <div className="divide-y divide-[#1E7A55]/20">
-                  {auditLog.map(entry => (
+                  {auditLog.map((entry: SettingsAuditEntry) => (
                     <div key={entry.id} className="p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1 text-sm text-[#0D3C25]/70">
-                          <p className="font-semibold text-[#0D3C25]">{entry.setting_key}</p>
-                          <p className="text-xs">Old: <span className="font-mono text-[#0D3C25]/50">{entry.old_value ?? "(empty)"}</span></p>
-                          <p className="text-xs">New: <span className="font-mono text-[#0D3C25]">{entry.new_value}</span></p>
-                          <p className="text-xs text-[#0D3C25]/50">Changed by {entry.changer_email ?? entry.changed_by} · {new Date(entry.changed_at).toLocaleString()}</p>
-                          {entry.change_reason && <p className="text-xs text-[#0D3C25]/50">Reason: {entry.change_reason}</p>}
-                        </div>
-                      </div>
+                      <p className="text-sm font-semibold text-[#0D3C25]">{getSettingLabel(entry.setting_key)}</p>
+                      <p className="mt-1 text-xs text-[#0D3C25]/60">
+                        Old: <span className="font-mono">{entry.old_value ?? "(empty)"}</span>
+                        {" · "}
+                        New: <span className="font-mono text-[#0D3C25]">{entry.new_value}</span>
+                      </p>
+                      <p className="mt-1 text-xs text-[#0D3C25]/50">
+                        Changed by {entry.changer_email ?? entry.changed_by} · {new Date(entry.changed_at).toLocaleString()}
+                      </p>
+                      {entry.change_reason && <p className="mt-1 text-xs text-[#0D3C25]/50">Reason: {entry.change_reason}</p>}
                     </div>
                   ))}
                 </div>
@@ -159,49 +298,143 @@ export default function AdminSettings() {
       )}
 
       <section className="space-y-4">
-        <h3 className="text-sm font-bold text-[#0D3C25]">Settings by Category</h3>
-        {Object.entries(groupedSettings).map(([category, settings]) => (
+        <div>
+          <h3 className="text-sm font-bold text-[#0D3C25]">Settings</h3>
+          <p className="mt-1 text-xs text-[#0D3C25]/55">{filteredSettings.length} {filteredSettings.length === 1 ? "setting" : "settings"}</p>
+        </div>
+        {Object.keys(groupedSettings).length === 0 ? (
+          <Card className="p-6 text-sm text-[#0D3C25]/60">No settings match your search.</Card>
+        ) : Object.entries(groupedSettings).map(([category, categorySettings]) => (
           <Card key={category} className="overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#1E7A55]/20 bg-[#F7F4EC]">
-              <h4 className="text-sm font-semibold uppercase tracking-wide text-[#0D3C25]/50">{category.charAt(0).toUpperCase() + category.slice(1)}</h4>
+            <div className="border-b border-[#1E7A55]/20 bg-[#F7F4EC] px-5 py-3">
+              <h4 className="text-sm font-semibold text-[#0D3C25]">
+                {categoryLabels[category] ?? humanize(category)}
+              </h4>
             </div>
-            <div className="divide-y divide-[#1E7A55]/20">
-              {settings.map(setting => (
-                <article key={setting.id} className="px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-1 text-sm text-[#0D3C25]/70 min-w-0 flex-1">
-                    <p className="font-semibold text-[#0D3C25] truncate">{setting.key}</p>
-                    <p className="text-xs text-[#0D3C25]/50">{setting.description ?? "—"}</p>
-                    <Badge variant="default" size="sm">{setting.value_type}</Badge>
-                  </div>
-                  {editingId === setting.id ? (
-                    <CardActions>
-                      <Input label="" id={`edit-${setting.id}`} value={editValue} onChange={e => setEditValue(e.target.value)} placeholder="Enter new value" className="flex-1" />
-                      <Button variant="primary" size="sm" onClick={() => handleUpdate(setting.id, editValue)}>Save</Button>
-                      <Button variant="ghost" size="sm" onClick={() => setEditingId(null)}>Cancel</Button>
-                    </CardActions>
-                  ) : (
-                    <CardActions>
-                      {setting.value_type === "boolean" ? (
-                        <Button
-                          variant={setting.value === "true" ? "success" : "ghost"}
-                          size="sm"
-                          onClick={() => handleToggleBoolean(setting)}
+            <div className="divide-y divide-[#1E7A55]/15">
+              {categorySettings.map(setting => {
+                const label = getSettingLabel(setting.key);
+                const description = getSettingDescription(setting);
+                const unit = setting.value_type === "integer" ? getSettingUnit(setting) : null;
+                const options = setting.value_type === "string" ? getStringOptions(setting.value) : null;
+                const isEditing = editingId === setting.id;
+
+                return (
+                  <article key={setting.id} className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <h5 className="text-base font-semibold text-[#0D3C25]">{label}</h5>
+                      <p className="mt-1 text-sm leading-5 text-[#0D3C25]/65">{description}</p>
+                      <p className="mt-1.5 truncate font-mono text-[11px] text-[#0D3C25]/40" title={setting.key}>{setting.key}</p>
+                    </div>
+
+                    {setting.value_type === "boolean" ? (
+                      <div className="flex shrink-0 items-center gap-3">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={setting.value === "true"}
+                          aria-label={`${label}: ${setting.value === "true" ? "Enabled" : "Disabled"}`}
+                          disabled={updateMutation.isPending}
+                          onClick={() => toggleSetting(setting)}
+                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-wait disabled:opacity-60 ${
+                            setting.value === "true" ? "bg-[#1E7A55]" : "bg-[#0D3C25]/25"
+                          }`}
                         >
+                          <span className={`inline-block h-5 w-5 rounded-full bg-[#F7F4EC] shadow transition-transform ${
+                            setting.value === "true" ? "translate-x-6" : "translate-x-1"
+                          }`} />
+                        </button>
+                        <span className="w-16 text-sm font-semibold text-[#0D3C25]">
                           {setting.value === "true" ? "Enabled" : "Disabled"}
-                        </Button>
-                      ) : (
-                        <Button variant="ghost" size="sm" onClick={() => { setEditingId(setting.id); setEditValue(setting.value); }}>
+                        </span>
+                      </div>
+                    ) : isEditing ? (
+                      <form
+                        className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72 sm:flex-row sm:items-end"
+                        onSubmit={event => {
+                          event.preventDefault();
+                          saveSetting(setting);
+                        }}
+                      >
+                        {options ? (
+                          <label className="block flex-1 text-xs font-semibold text-[#0D3C25]/70">
+                            Value
+                            <select
+                              aria-label={`${label} value`}
+                              value={editValue}
+                              onChange={event => setEditValue(event.target.value)}
+                              className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                            >
+                              {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                            </select>
+                          </label>
+                        ) : (
+                          <label className="block min-w-0 flex-1 text-xs font-semibold text-[#0D3C25]/70">
+                            Value
+                            <span className="mt-1.5 flex h-10 items-center overflow-hidden rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] focus-within:border-[#62F8B3] focus-within:ring-2 focus-within:ring-[#62F8B3]/20">
+                              <input
+                                aria-label={`${label} value`}
+                                type={setting.value_type === "integer" ? "number" : "text"}
+                                step={setting.value_type === "integer" ? "1" : undefined}
+                                value={editValue}
+                                onChange={event => setEditValue(event.target.value)}
+                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-[#0D3C25] outline-none"
+                              />
+                              {unit && <span className="px-3 text-xs font-medium text-[#0D3C25]/55">{unit}</span>}
+                            </span>
+                          </label>
+                        )}
+                        <CardActions className="!mt-0 shrink-0">
+                          <Button type="submit" variant="primary" size="sm" isLoading={updateMutation.isPending}>Save</Button>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => { setEditingId(null); setEditValue(""); }}>Cancel</Button>
+                        </CardActions>
+                      </form>
+                    ) : (
+                      <div className="flex w-full shrink-0 items-center justify-between gap-4 sm:w-auto sm:justify-end">
+                        <p className="min-w-0 text-lg font-semibold text-[#0D3C25]">
+                          {setting.value_type === "integer" && Number.isFinite(Number(setting.value))
+                            ? Number(setting.value).toLocaleString()
+                            : getStringDisplayValue(setting.value)}
+                          {unit && <span className="ml-1.5 text-sm font-medium text-[#0D3C25]/55">{unit}</span>}
+                        </p>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={updateMutation.isPending}
+                          onClick={() => { setEditingId(setting.id); setEditValue(setting.value); }}
+                        >
                           Edit
                         </Button>
-                      )}
-                    </CardActions>
-                  )}
-                </article>
-              ))}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           </Card>
         ))}
       </section>
+
+      <AlertDialog
+        isOpen={pendingConfirmation !== null}
+        onClose={closeConfirmation}
+        onConfirm={() => {
+          if (pendingConfirmation) {
+            updateMutation.mutate({ id: pendingConfirmation.id, value: pendingConfirmation.value });
+          }
+        }}
+        title={`${confirmationEnabling ? "Enable" : "Disable"} ${pendingConfirmation ? getSettingLabel(pendingConfirmation.key).toLowerCase() : "setting"}?`}
+        description={pendingConfirmation?.key === "maintenance_mode"
+          ? confirmationEnabling
+            ? "People may not be able to use the platform while maintenance mode is on. Continue?"
+            : "People will be able to use the platform again. Continue?"
+          : confirmationEnabling
+            ? "New people will be able to create accounts. Continue?"
+            : "New account registrations will be closed. Continue?"}
+        confirmText={confirmationEnabling ? "Confirm change" : "Turn off"}
+        variant={confirmationEnabling && pendingConfirmation?.key === "maintenance_mode" ? "danger" : "primary"}
+        isLoading={updateMutation.isPending}
+      />
     </div>
   );
 }
