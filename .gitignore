@@ -37,8 +37,8 @@ yarn-error.log*
 .vercel
 
 # typescript
-*.tsbuildinfogit status
-git remote -v
-git branch
-git push -u origin main
+*.tsbuildinfo
 next-env.d.ts
+
+# supabase CLI temp
+supabase/.temp/
