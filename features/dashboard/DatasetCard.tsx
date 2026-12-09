@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import Image from "next/image";
+import { supabase } from "@/app/lib/supabase";
 import { datasetFormats, type DatasetFormat, licences } from "../datasets/catalogue";
 import DatasetPreview from "./DatasetPreview";
 
@@ -19,6 +21,7 @@ type Dataset = {
   access_conditions: Record<string, boolean>;
   file_name: string;
   storage_path: string;
+  cover_image_path: string | null;
   version: string | null;
   publisher: string | null;
   preview_assets: any;
@@ -91,6 +94,96 @@ export default function DatasetCard({
   const canAccess = dataset.access_level === "open" || request?.status === "approved" || dataset.owner_id === userId;
   const isStudentOrResearcher = userAccountCategory === "student" || userAccountCategory === "researcher";
   const licenceAccepted = requestForm.licenceAccepted === true;
+  const isOwner = dataset.owner_id === userId;
+
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [coverLoading, setCoverLoading] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+  const [editStatus, setEditStatus] = useState("");
+  const [changing, setChanging] = useState(false);
+
+  useEffect(() => {
+    if (!dataset.cover_image_path || !supabase) {
+      setCoverUrl(null);
+      setCoverError(null);
+      setCoverLoading(false);
+      return;
+    }
+    setCoverLoading(true);
+    setCoverError(null);
+    void supabase.storage
+      .from("dataset-previews")
+      .createSignedUrl(dataset.cover_image_path, 3600)
+      .then(({ data, error }) => {
+        setCoverLoading(false);
+        if (error) {
+          setCoverError(error.message ?? "Failed to load cover image.");
+          return;
+        }
+        setCoverUrl(data?.signedUrl ?? null);
+      });
+  }, [dataset.cover_image_path, supabase]);
+
+  const handleCoverChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+    if (!file.type?.startsWith("image/")) {
+      setEditStatus("Cover must be an image file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setEditStatus("Cover image must be under 5 MB.");
+      return;
+    }
+    if (!supabase) {
+      setEditStatus("Supabase is not configured.");
+      return;
+    }
+    setChanging(true);
+    setEditStatus("");
+    const ext = String(file.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+    const path = `${dataset.owner_id}/${dataset.id}/cover.${ext}`;
+    try {
+      const { error: uploadError } = await supabase.storage.from("dataset-previews").upload(path, file, {
+        contentType: file.type || undefined,
+        upsert: true,
+      });
+      if (uploadError) throw uploadError;
+      const { error: updateError } = await supabase
+        .from("platform_datasets")
+        .update({ cover_image_path: path })
+        .eq("id", dataset.id);
+      if (updateError) throw updateError;
+      setEditStatus("Cover image updated.");
+      const { data } = await supabase.storage.from("dataset-previews").createSignedUrl(path, 3600);
+      if (data?.signedUrl) setCoverUrl(data.signedUrl);
+      event.target.value = "";
+    } catch (e) {
+      console.error("Cover image update failed:", e);
+      setEditStatus(`Cover update failed: ${e instanceof Error ? e.message : "unknown error"}.`);
+    } finally {
+      setChanging(false);
+    }
+  };
+
+  const handleRemoveCover = async () => {
+    if (!dataset.cover_image_path || !supabase) return;
+    setChanging(true);
+    setEditStatus("");
+    try {
+      await supabase.storage.from("dataset-previews").remove([dataset.cover_image_path]);
+    } catch {
+    }
+    const { error } = await supabase.from("platform_datasets").update({ cover_image_path: null }).eq("id", dataset.id);
+    if (error) {
+      setEditStatus(`Remove failed: ${error.message}`);
+    } else {
+      setEditStatus("Cover image removed.");
+      setCoverUrl(null);
+    }
+    setChanging(false);
+  };
 
   let accessAction: ReactNode;
   if (canAccess) {
@@ -154,17 +247,79 @@ export default function DatasetCard({
   return (
     <article className="border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 sm:p-5">
       {/* Preview panel */}
-      <DatasetPreview
-        datasetId={dataset.id}
-        previewAssets={dataset.preview_assets}
-        previewStatus={dataset.preview_status}
-        format={dataset.format}
-        accessLevel={dataset.access_level}
-        filePath={dataset.storage_path}
-        ownerId={dataset.owner_id}
-        extent={dataset.extent}
-        className="mb-4"
-      />
+      {dataset.cover_image_path ? (
+        <div className="relative overflow-hidden rounded-lg border border-[#1E7A55]/20 bg-[#F7F4EC] mb-4">
+          <div className="aspect-square relative">
+            {coverUrl ? (
+              <Image
+                src={coverUrl}
+                alt={`Cover of ${dataset.title}`}
+                fill
+                unoptimized
+                className="object-cover transition-opacity duration-300"
+                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              />
+            ) : coverError ? (
+              <div className="flex flex-col items-center justify-center h-full bg-amber-50 p-2">
+                <div className="flex flex-col items-center gap-2 text-amber-700">
+                  <span className="text-2xl">!</span>
+                  <span className="text-xs">Cover unavailable</span>
+                  <p className="mt-1 text-[9px] text-amber-700">{coverError}</p>
+                </div>
+              </div>
+            ) : coverLoading ? (
+              <div className="flex items-center justify-center h-full bg-slate-50">
+                <span className="text-[10px] text-slate-500">Loading cover…</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <DatasetPreview
+          datasetId={dataset.id}
+          previewAssets={dataset.preview_assets}
+          previewStatus={dataset.preview_status}
+          format={dataset.format}
+          accessLevel={dataset.access_level}
+          filePath={dataset.storage_path}
+          ownerId={dataset.owner_id}
+          extent={dataset.extent}
+          className="mb-4"
+        />
+      )}
+
+      {isOwner && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Cover image</span>
+          <button
+            type="button"
+            disabled={changing}
+            onClick={() => void coverInputRef.current?.click()}
+            className={`text-xs underline underline-offset-1 hover:text-[#0D3C25] disabled:opacity-50 disabled:hover:no-underline ${changing ? "opacity-50" : ""}`}
+          >
+            {changing ? "Updating…" : dataset.cover_image_path ? "Change cover" : "Add cover"}
+          </button>
+          {dataset.cover_image_path && (
+            <button
+              type="button"
+              disabled={changing}
+              onClick={handleRemoveCover}
+              className="text-xs text-[#991B1B] underline underline-offset-1 hover:text-[#7F1D1D] disabled:opacity-50 disabled:hover:no-underline"
+            >
+              Remove cover
+            </button>
+          )}
+          <input
+            ref={coverInputRef}
+            id={`cover-${dataset.id}`}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={handleCoverChange}
+          />
+          {editStatus && <p className="mt-1 text-xs text-[#0D3C25]">{editStatus}</p>}
+        </div>
+      )}
 
       <div className="flex flex-col justify-between gap-3 sm:flex-row">
         <div className="min-w-0">

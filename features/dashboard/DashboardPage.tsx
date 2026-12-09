@@ -23,6 +23,7 @@ type Dataset = {
   access_conditions: Record<string, boolean>;
   file_name: string;
   storage_path: string;
+  cover_image_path: string | null;
   version: string | null;
   publisher: string | null;
   preview_assets: any;

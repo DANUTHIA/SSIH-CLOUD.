@@ -45,6 +45,8 @@ export default function UploadWorkspace() {
   const [format, setFormat] = useState("");
   const [file, setFile] = useState(null);
   const [files, setFiles] = useState([]);
+  const [coverFile, setCoverFile] = useState(null);
+  const [coverError, setCoverError] = useState("");
   const [accessLevel, setAccessLevel] = useState("restricted");
   const [activeTab, setActiveTab] = useState("single");
   const [bulkFiles, setBulkFiles] = useState([]);
@@ -254,6 +256,27 @@ const [pricingModel, setPricingModel] = useState(null);
     return () => { active = false; };
   }, [loadOwnerData]);
 
+  const MAX_COVER_BYTES = 5 * 1024 * 1024;
+
+  const validateCover = (file) => {
+    if (!file) return null;
+    if (!file.type || !file.type.startsWith("image/")) return "Cover must be an image file.";
+    if (file.size > MAX_COVER_BYTES) return "Cover image must be under 5 MB.";
+    return null;
+  };
+
+  const handleCoverChange = (event) => {
+    const file = event.target.files?.[0] ?? null;
+    const error = validateCover(file);
+    if (error) {
+      setCoverFile(null);
+      setCoverError(error);
+      return;
+    }
+    setCoverFile(file);
+    setCoverError("");
+  };
+
   const handleUpload = async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -400,6 +423,29 @@ const [pricingModel, setPricingModel] = useState(null);
       return;
     }
 
+    let coverSaved = false;
+    if (coverFile) {
+      const ext = String(coverFile.name.split(".").pop() ?? "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+      const coverPath = `${userId}/${newDataset.id}/cover.${ext}`;
+      try {
+        const { error: coverUploadError } = await supabase.storage
+          .from("dataset-previews")
+          .upload(coverPath, coverFile, { contentType: coverFile.type || undefined, upsert: true });
+        if (coverUploadError) throw coverUploadError;
+        const { error: coverUpdateError } = await supabase
+          .from("platform_datasets")
+          .update({ cover_image_path: coverPath })
+          .eq("id", newDataset.id);
+        if (coverUpdateError) throw coverUpdateError;
+        coverSaved = true;
+      } catch (err) {
+        console.error("Cover image upload failed:", err);
+        setUploadStatus((current) =>
+          `${current} Cover image not saved: ${err instanceof Error ? err.message : String(err)}.`,
+        );
+      }
+    }
+
     let pdfThumbnailReady = false;
     if (format === "PDF") {
       try {
@@ -423,8 +469,11 @@ const [pricingModel, setPricingModel] = useState(null);
       }
     }
 
-    setUploadStatus(`Uploaded ${file.name} as ${format}. The dataset is ${accessLevel}.${pdfThumbnailReady ? " First-page thumbnail ready." : " Preview generation started."}`);
+    const coverNote = coverSaved ? " Cover image saved." : coverFile ? " Cover image not saved." : "";
+    setUploadStatus(`Uploaded ${file.name} as ${format}. The dataset is ${accessLevel}.${coverNote}${pdfThumbnailReady ? " First-page thumbnail ready." : " Preview generation started."}`);
     setFile(null);
+    setCoverFile(null);
+    setCoverError("");
     setFormat("");
     setAccessLevel("restricted");
     setConditions({ identity: false, organization: false, payment: false, manual_approval: true });
@@ -683,6 +732,16 @@ const [pricingModel, setPricingModel] = useState(null);
               className="w-full cursor-pointer"
             />
             {format === "Shapefile" && <Tag variant="outlined">Upload the Shapefile components together in one ZIP archive.</Tag>}
+
+            <Input
+              id="upload-cover"
+              type="file"
+              accept="image/*"
+              onChange={handleCoverChange}
+              label="Cover image (optional)"
+              className="w-full cursor-pointer"
+            />
+            {coverError && <p className="mt-1 text-[10px] text-[#EF4444]">{coverError}</p>}
 
             <Input
               label="Title"
