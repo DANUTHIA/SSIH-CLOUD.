@@ -5,17 +5,24 @@ import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hasVerifiedEmail, supabase } from "../../lib/supabase";
 
-type Portal = "student" | "professional";
+type Portal = "student" | "researcher" | "professional" | "administrator" | "organization";
 type RegistrationProfile = {
   fullName: string;
   institution: string;
   program: string;
   studentId: string;
+  researcherId: string;
+  fieldOfStudy: string;
+  researcherEmail: string;
   organizationName: string;
   organizationType: string;
+  organizationRegistrationNumber: string;
+  orgEmail: string;
   occupation: string;
   role: string;
   phone: string;
+  adminEmail: string;
+  adminAccessCode: string;
 };
 
 const emptyProfile: RegistrationProfile = {
@@ -23,11 +30,18 @@ const emptyProfile: RegistrationProfile = {
   institution: "",
   program: "",
   studentId: "",
+  researcherId: "",
+  fieldOfStudy: "",
+  researcherEmail: "",
   organizationName: "",
   organizationType: "",
+  organizationRegistrationNumber: "",
+  orgEmail: "",
   occupation: "",
   role: "",
   phone: "",
+  adminEmail: "",
+  adminAccessCode: "",
 };
 
 export default function AuthOnboardingPage() {
@@ -193,15 +207,15 @@ export default function AuthOnboardingPage() {
         {error && <p className="mt-4 rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
         {success && <p className="mt-4 rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">{success}</p>}
 
-        <div className="mt-5 grid grid-cols-2 gap-2">
-          {(["student", "professional"] as const).map((value) => (
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {(["student", "researcher", "professional", "administrator", "organization"] as const).map((value) => (
             <button
               key={value}
               type="button"
               onClick={() => setPortal(value)}
               className={`rounded border px-3 py-2 text-sm font-semibold capitalize ${portal === value ? "border-sky-800 bg-sky-900 text-white" : "border-slate-300 bg-white text-slate-700"}`}
             >
-              {value === "student" ? "Student" : "Professional / organization"}
+              {value === "student" ? "Student" : value === "researcher" ? "Researcher" : value === "professional" ? "Professional" : value === "administrator" ? "Admin" : "Organization"}
             </button>
           ))}
         </div>
@@ -234,7 +248,26 @@ export default function AuthOnboardingPage() {
                 <input maxLength={120} value={profile.studentId} onChange={(event) => updateProfile("studentId", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
               </label>
             </>
-          ) : (
+          ) : portal === "researcher" ? (
+            <>
+              <label className="block text-sm font-semibold">
+                Institution / research center
+                <input maxLength={200} value={profile.institution} onChange={(event) => updateProfile("institution", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Field of study
+                <input maxLength={200} value={profile.fieldOfStudy} onChange={(event) => updateProfile("fieldOfStudy", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Researcher ID / staff number
+                <input maxLength={120} value={profile.researcherId} onChange={(event) => updateProfile("researcherId", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Researcher email
+                <input type="email" maxLength={254} value={profile.researcherEmail} onChange={(event) => updateProfile("researcherEmail", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+            </>
+          ) : portal === "professional" ? (
             <>
               <label className="block text-sm font-semibold">
                 Organization
@@ -250,6 +283,45 @@ export default function AuthOnboardingPage() {
               </label>
               <label className="block text-sm font-semibold">
                 Office role
+                <input maxLength={160} value={profile.role} onChange={(event) => updateProfile("role", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Phone
+                <input maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+            </>
+          ) : portal === "administrator" ? (
+            <>
+              <label className="block text-sm font-semibold">
+                Admin email
+                <input type="email" maxLength={254} value={profile.adminEmail} onChange={(event) => updateProfile("adminEmail", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Admin access code
+                <input maxLength={120} value={profile.adminAccessCode} onChange={(event) => updateProfile("adminAccessCode", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <p className="text-xs text-slate-500">Administrator accounts require an access code and are subject to enhanced security review.</p>
+            </>
+          ) : (
+            <>
+              <label className="block text-sm font-semibold">
+                Organization name
+                <input maxLength={200} value={profile.organizationName} onChange={(event) => updateProfile("organizationName", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Organization type
+                <input maxLength={120} value={profile.organizationType} onChange={(event) => updateProfile("organizationType", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Registration number
+                <input maxLength={120} value={profile.organizationRegistrationNumber} onChange={(event) => updateProfile("organizationRegistrationNumber", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Organization email
+                <input type="email" maxLength={254} value={profile.orgEmail} onChange={(event) => updateProfile("orgEmail", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Role in organization
                 <input maxLength={160} value={profile.role} onChange={(event) => updateProfile("role", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
               </label>
               <label className="block text-sm font-semibold">

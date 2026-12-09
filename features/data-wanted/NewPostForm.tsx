@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { themes } from "../../features/datasets/catalogue";
+import { Input, Textarea, Select, Button, Badge } from "../../components/ui";
 
 type NewPostFormProps = {
   themes: typeof themes;
@@ -21,62 +22,104 @@ type NewPostFormProps = {
   onCancel: () => void;
 };
 
-const fieldClass = "mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]";
+const formatOptions = [
+  { value: "GeoTIFF", label: "GeoTIFF" },
+  { value: "PDF", label: "PDF" },
+  { value: "Shapefile", label: "Shapefile" },
+  { value: "GeoJSON", label: "GeoJSON" },
+  { value: "CSV", label: "CSV" },
+  { value: "Excel", label: "Excel" },
+  { value: "KML", label: "KML" },
+  { value: "GeoPackage", label: "GeoPackage" },
+  { value: "IFC", label: "IFC" },
+  { value: "LAS", label: "LAS" },
+  { value: "LAZ", label: "LAZ" },
+];
 
 export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCancel }: NewPostFormProps) {
   return (
-    <section className="border border-[#dbe3eb] bg-white p-5">
-      <h2 className="text-lg font-bold text-[#0b1c30] mb-4">Post a new data need</h2>
+    <section className="border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl p-5">
+      <h2 className="text-lg font-bold text-[#0D3C25] text-balance mb-4">Post a new data need</h2>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-[#334155]">Theme
-            <select value={newPost.themeId} onChange={(e) => onChange("themeId", e.target.value)} className={fieldClass}>
-              <option value="">Select theme</option>
-              {themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.name}</option>)}
+          <Select
+            label="Theme"
+            id="new-post-theme"
+            value={newPost.themeId}
+            onChange={(e) => onChange("themeId", e.target.value)}
+            options={[{ value: "", label: "Select theme" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]}
+          />
+          <Select
+            label="Sub-theme"
+            id="new-post-sub-theme"
+            value={newPost.subThemeId}
+            onChange={(e) => onChange("subThemeId", e.target.value)}
+            disabled={!newPost.themeId}
+            options={[{ value: "", label: "Select sub-theme" }, ...(newPost.themeId ? themes.find((t) => t.id === newPost.themeId)?.subThemes.map((sub) => ({ value: sub.id, label: sub.name })) || [] : [])]}
+          />
+          <Input
+            label="County / location"
+            id="new-post-county"
+            value={newPost.county}
+            onChange={(e) => onChange("county", e.target.value)}
+            placeholder="e.g. Kisumu County"
+            className="sm:col-span-2"
+          />
+          <Input
+            label="Time period start"
+            id="new-post-time-start"
+            type="date"
+            value={newPost.timePeriodStart}
+            onChange={(e) => onChange("timePeriodStart", e.target.value)}
+          />
+          <Input
+            label="Time period end"
+            id="new-post-time-end"
+            type="date"
+            value={newPost.timePeriodEnd}
+            onChange={(e) => onChange("timePeriodEnd", e.target.value)}
+          />
+          <label htmlFor="new-post-formats" className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+            Preferred formats
+            <select
+              id="new-post-formats"
+              multiple
+              value={newPost.preferredFormats}
+              onChange={(e) => {
+                const selected = Array.from(e.target.selectedOptions).map((o) => o.value);
+                onChange("preferredFormats", selected);
+              }}
+              className="mt-1.5 h-24 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+            >
+              {formatOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
+            <span className="mt-1 block text-xs text-[#0D3C25]/50">Hold Ctrl/Cmd to select multiple</span>
           </label>
-          <label className="text-xs font-semibold text-[#334155]">Sub-theme
-            <select value={newPost.subThemeId} onChange={(e) => onChange("subThemeId", e.target.value)} className={fieldClass} disabled={!newPost.themeId}>
-              <option value="">Select sub-theme</option>
-              {newPost.themeId ? themes.find(t => t.id === newPost.themeId)?.subThemes.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>) : null}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-[#334155] sm:col-span-2">County / location
-            <input value={newPost.county} onChange={(e) => onChange("county", e.target.value)} className={fieldClass} placeholder="e.g. Kisumu County" />
-          </label>
-          <label className="text-xs font-semibold text-[#334155]">Time period start
-            <input type="date" value={newPost.timePeriodStart} onChange={(e) => onChange("timePeriodStart", e.target.value)} className={fieldClass} />
-          </label>
-          <label className="text-xs font-semibold text-[#334155]">Time period end
-            <input type="date" value={newPost.timePeriodEnd} onChange={(e) => onChange("timePeriodEnd", e.target.value)} className={fieldClass} />
-          </label>
-          <label className="text-xs font-semibold text-[#334155] sm:col-span-2">Preferred formats
-            <select multiple value={newPost.preferredFormats} onChange={(e) => {
-              const selected = Array.from(e.target.selectedOptions).map(o => o.value);
-              onChange("preferredFormats", selected);
-            }} className="mt-1 h-24 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]">
-              <option value="GeoTIFF">GeoTIFF</option>
-              <option value="PDF">PDF</option>
-              <option value="Shapefile">Shapefile</option>
-              <option value="GeoJSON">GeoJSON</option>
-              <option value="CSV">CSV</option>
-              <option value="Excel">Excel</option>
-              <option value="KML">KML</option>
-              <option value="GeoPackage">GeoPackage</option>
-              <option value="IFC">IFC</option>
-              <option value="LAS">LAS</option>
-              <option value="LAZ">LAZ</option>
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-[#334155] sm:col-span-2">Description
-            <textarea required value={newPost.description} onChange={(e) => onChange("description", e.target.value)} className="mt-1 min-h-24 w-full rounded border border-[#cbd5e1] bg-white p-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]" placeholder="What data do you need? Be specific about the area, topic, and any known details." />
-          </label>
-          <label className="text-xs font-semibold text-[#334155] sm:col-span-2">Purpose
-            <textarea required value={newPost.purpose} onChange={(e) => onChange("purpose", e.target.value)} className="mt-1 min-h-20 w-full rounded border border-[#cbd5e1] bg-white p-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]" placeholder="What will you use this data for?" />
-          </label>
+          <Textarea
+            label="Description"
+            id="new-post-description"
+            required
+            value={newPost.description}
+            onChange={(e) => onChange("description", e.target.value)}
+            placeholder="What data do you need? Be specific about the area, topic, and any known details."
+            className="sm:col-span-2"
+          />
+          <Textarea
+            label="Purpose"
+            id="new-post-purpose"
+            required
+            value={newPost.purpose}
+            onChange={(e) => onChange("purpose", e.target.value)}
+            placeholder="What will you use this data for?"
+            className="sm:col-span-2"
+          />
           <div className="flex gap-2">
-            <button type="submit" className="rounded bg-[#006194] px-4 py-2 text-xs font-semibold text-white hover:bg-[#00527c]">Post data need</button>
-            <button type="button" onClick={onCancel} className="rounded border border-[#cbd5e1] px-4 py-2 text-xs font-semibold text-[#475569]">Cancel</button>
+            <Button type="submit" variant="primary">Post data need</Button>
+            <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
           </div>
         </div>
       </form>

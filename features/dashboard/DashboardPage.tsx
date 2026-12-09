@@ -58,9 +58,6 @@ type AccessRequest = {
   requested_format: DatasetFormat;
 };
 
-const fieldClass = "h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]";
-const buttonClass = "inline-flex min-h-9 items-center justify-center rounded bg-[#006194] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-50";
-
 export default function Dashboard() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [requests, setRequests] = useState<AccessRequest[]>([]);
@@ -82,7 +79,7 @@ export default function Dashboard() {
   });
   const [requestingDataset, setRequestingDataset] = useState<Dataset | null>(null);
   const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
-  const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | null>(null);
+  const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -246,59 +243,141 @@ export default function Dashboard() {
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
       <main className="min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-          <section className="flex flex-col justify-between gap-4 border-b border-[#dbe3eb] pb-5 sm:flex-row sm:items-end">
+          <section className="flex flex-col justify-between gap-4 border-b border-[#1E7A55]/20 pb-5 sm:flex-row sm:items-end">
             <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">National spatial data infrastructure</p>
-              <h1 className="text-2xl font-bold tracking-tight text-[#0b1c30]">Dataset catalogue</h1>
-              <p className="mt-1 max-w-2xl text-sm text-[#526174]">Browse open public data or request owner approval for restricted datasets. Metadata and format are shown for every record.</p>
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">National spatial data infrastructure</p>
+              <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Dataset catalogue</h1>
+              <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Browse open public data or request owner approval for restricted datasets. Metadata and format are shown for every record.</p>
             </div>
-            <Link href="/dashboard/upload" className={buttonClass}>Upload data · Manage requests</Link>
+            <Link href="/dashboard/upload" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#0D3C25]">
+              Upload data · Manage requests
+            </Link>
           </section>
 
-          <section className="border border-[#b8d8e9] bg-[#eff8fd] p-4">
+          <section className="border border-[#62F8B3]/30 bg-[#62F8B3]/5 p-4 rounded-xl">
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Dataset catalogue sections">
-              <button type="button" role="tab" aria-selected={activeSection === "all"} onClick={() => setActiveSection("all")} className={`rounded px-4 py-2 text-xs font-semibold ${activeSection === "all" ? "bg-[#006194] text-white" : "bg-white text-[#334155]"}`}>All datasets</button>
-              <button type="button" role="tab" aria-selected={activeSection === "open"} onClick={() => setActiveSection("open")} className={`rounded px-4 py-2 text-xs font-semibold ${activeSection === "open" ? "bg-[#28704c] text-white" : "bg-white text-[#334155]"}`}>Open Data · Public documents</button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === "all"}
+                aria-controls="all-panel"
+                id="all-tab"
+                onClick={() => setActiveSection("all")}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${activeSection === "all" ? "bg-[#0D3C25] text-[#F7F4EC]" : "bg-[#F7F4EC] text-[#0D3C25]/70 hover:bg-[#0D3C25]/5"}`}
+              >
+                All datasets
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === "open"}
+                aria-controls="open-panel"
+                id="open-tab"
+                onClick={() => setActiveSection("open")}
+                className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${activeSection === "open" ? "bg-[#1E7A55] text-[#F7F4EC]" : "bg-[#F7F4EC] text-[#0D3C25]/70 hover:bg-[#0D3C25]/5"}`}
+              >
+                Open Data · Public documents
+              </button>
             </div>
-            {activeSection === "open" && <p className="mt-3 text-xs leading-5 text-[#334155]">Open government plans, CIDPs, reports, and public datasets are available to everyone without an access request or fee.</p>}
+            {activeSection === "open" && (
+              <p className="mt-3 text-sm text-[#0D3C25]/70 text-pretty">
+                Open government plans, CIDPs, reports, and public datasets are available to everyone without an access request or fee.
+              </p>
+            )}
           </section>
 
-          {loadError && <p role="alert" className="border-l-2 border-rose-600 bg-rose-50 px-3 py-2 text-xs text-rose-900">{loadError}</p>}
-          {statusMessage && <p role="status" className="border-l-2 border-[#0284c7] bg-[#f1f8fc] px-3 py-2 text-xs text-[#334155]">{statusMessage}</p>}
+          {loadError && (
+            <p role="alert" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{loadError}</p>
+          )}
+          {statusMessage && (
+            <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>
+          )}
 
-          <section aria-label="Catalogue filters" className="grid gap-3 border border-[#dbe3eb] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-[11px] font-semibold text-[#334155]">Keyword
-              <input value={filters.keyword} onChange={(event) => updateFilter("keyword", event.target.value)} className={`${fieldClass} mt-1`} placeholder="Title, description, keyword" />
+          <section aria-label="Catalogue filters" className="grid gap-3 border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label htmlFor="filter-keyword" className="text-xs font-semibold text-[#0D3C25]/70">
+              Keyword
+              <input
+                id="filter-keyword"
+                value={filters.keyword}
+                onChange={(event) => updateFilter("keyword", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                placeholder="Title, description, keyword"
+              />
             </label>
-            <label className="text-[11px] font-semibold text-[#334155]">Document type
-              <select value={filters.documentType} onChange={(event) => updateFilter("documentType", event.target.value)} className={`${fieldClass} mt-1`}>
+            <label htmlFor="filter-documentType" className="text-xs font-semibold text-[#0D3C25]/70">
+              Document type
+              <select
+                id="filter-documentType"
+                value={filters.documentType}
+                onChange={(event) => updateFilter("documentType", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              >
                 <option value="">All document types</option>
                 {documentTypes.map((type) => <option key={type}>{type}</option>)}
               </select>
             </label>
-            <label className="text-[11px] font-semibold text-[#334155]">Year
-              <select value={filters.year} onChange={(event) => updateFilter("year", event.target.value)} className={`${fieldClass} mt-1`}>
+            <label htmlFor="filter-year" className="text-xs font-semibold text-[#0D3C25]/70">
+              Year
+              <select
+                id="filter-year"
+                value={filters.year}
+                onChange={(event) => updateFilter("year", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              >
                 <option value="">All years</option>
                 {Array.from(new Set(datasets.map((dataset) => dataset.year))).sort((a, b) => b - a).map((year) => <option key={year}>{year}</option>)}
               </select>
             </label>
-            <label className="text-[11px] font-semibold text-[#334155]">County / location
-              <input value={filters.county} onChange={(event) => updateFilter("county", event.target.value)} className={`${fieldClass} mt-1`} placeholder="e.g. Kisumu" />
+            <label htmlFor="filter-county" className="text-xs font-semibold text-[#0D3C25]/70">
+              County / location
+              <input
+                id="filter-county"
+                value={filters.county}
+                onChange={(event) => updateFilter("county", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                placeholder="e.g. Kisumu"
+              />
             </label>
-            <label className="text-[11px] font-semibold text-[#334155]">Data format
-              <select value={filters.format} onChange={(event) => updateFilter("format", event.target.value)} className={`${fieldClass} mt-1`}>
+            <label htmlFor="filter-format" className="text-xs font-semibold text-[#0D3C25]/70">
+              Data format
+              <select
+                id="filter-format"
+                value={filters.format}
+                onChange={(event) => updateFilter("format", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              >
                 <option value="">All formats</option>
                 {datasetFormats.map((format) => <option key={format.value}>{format.value}</option>)}
               </select>
             </label>
-            <label className="text-[11px] font-semibold text-[#334155]">Uploader / organization
-              <input value={filters.organization} onChange={(event) => updateFilter("organization", event.target.value)} className={`${fieldClass} mt-1`} placeholder="Organization name" />
+            <label htmlFor="filter-organization" className="text-xs font-semibold text-[#0D3C25]/70">
+              Uploader / organization
+              <input
+                id="filter-organization"
+                value={filters.organization}
+                onChange={(event) => updateFilter("organization", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                placeholder="Organization name"
+              />
             </label>
-            <label className="text-[11px] font-semibold text-[#334155]">Publisher
-              <input value={filters.publisher} onChange={(event) => updateFilter("publisher", event.target.value)} className={`${fieldClass} mt-1`} placeholder="Publisher name" />
+            <label htmlFor="filter-publisher" className="text-xs font-semibold text-[#0D3C25]/70">
+              Publisher
+              <input
+                id="filter-publisher"
+                value={filters.publisher}
+                onChange={(event) => updateFilter("publisher", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                placeholder="Publisher name"
+              />
             </label>
-            <label className="text-[11px] font-semibold text-[#334155]">Access level
-              <select value={filters.access} onChange={(event) => updateFilter("access", event.target.value)} className={`${fieldClass} mt-1`}>
+            <label htmlFor="filter-access" className="text-xs font-semibold text-[#0D3C25]/70">
+              Access level
+              <select
+                id="filter-access"
+                value={filters.access}
+                onChange={(event) => updateFilter("access", event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              >
                 <option value="">Open and Restricted</option>
                 <option value="open">Open</option>
                 <option value="restricted">Restricted</option>
@@ -308,8 +387,8 @@ export default function Dashboard() {
 
           <section className="space-y-3" aria-label={activeSection === "open" ? "Open datasets" : "All datasets"}>
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#0b1c30]">{activeSection === "open" ? "Open Data" : "All datasets"}</h2>
-              <span className="text-xs text-[#64748b]">{filteredDatasets.length} records</span>
+              <h2 className="text-sm font-bold text-[#0D3C25]">{activeSection === "open" ? "Open Data" : "All datasets"}</h2>
+              <span className="text-xs text-[#0D3C25]/50 tabular-nums">{filteredDatasets.length} records</span>
             </div>
             {filteredDatasets.map((dataset) => {
               const request = requestForDataset(dataset.id);
@@ -331,7 +410,23 @@ export default function Dashboard() {
                 />
               );
             })}
-            {filteredDatasets.length === 0 && <p className="border border-dashed border-[#cbd5e1] bg-white px-4 py-10 text-center text-sm text-[#64748b]">{loadError ? "Catalogue data is unavailable until the database migration is applied." : "No datasets match the selected filters."}</p>}
+            {filteredDatasets.length === 0 && (
+              <div className="border border-dashed border-[#1E7A55]/30 bg-[#F7F4EC] rounded-xl px-4 py-10 text-center">
+                <p className="text-sm text-[#0D3C25]/70">
+                  {loadError ? "Catalogue data is unavailable until the database migration is applied." : "No datasets match the selected filters."}
+                </p>
+                {!loadError && (
+                  <button
+                    type="button"
+                    onClick={() => setFilters({ keyword: "", documentType: "", year: "", county: "", format: "", organization: "", publisher: "", access: "" })}
+                    className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25]"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            )}
           </section>
         </div>
       </main>

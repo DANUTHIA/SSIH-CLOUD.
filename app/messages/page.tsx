@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
+import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Badge, Modal } from "../../components/ui";
+import { useRealtimeMessages } from "../../features/realtime/useRealtimeSubscription";
 
 type Thread = {
   id: string;
@@ -33,7 +35,7 @@ function MessagesContent() {
   const searchParams = useSearchParams();
   const threadId = searchParams.get("thread");
   const router = useRouter();
-  
+
   const [userEmail, setUserEmail] = useState("");
   const [organization, setOrganization] = useState("");
   const [threads, setThreads] = useState<Thread[]>([]);
@@ -131,7 +133,7 @@ function MessagesContent() {
         .select("user_id, full_name:user_metadata->full_name, email")
         .in("account_category", ["professional", "organization"])
         .eq("access_status", "approved");
-      
+
       setProviders((providersData ?? []).map((p: any) => ({
         id: p.user_id,
         name: p.full_name || p.email,
@@ -149,12 +151,28 @@ function MessagesContent() {
     return () => { active = false; };
   }, [router, threadId]);
 
+  // Realtime messages subscription
+  useRealtimeMessages(currentUserId, (newMessage) => {
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === newMessage.id)) return prev;
+      return [...prev, newMessage];
+    });
+    // Update thread's last message and unread count
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === newMessage.threadId
+          ? { ...t, lastMessage: { content: newMessage.content, senderId: newMessage.senderId, createdAt: newMessage.createdAt }, unreadCount: t.unreadCount + 1, updatedAt: newMessage.createdAt }
+          : t
+      )
+    );
+  });
+
   useEffect(() => {
     if (!activeThread) {
       setMessages([]);
       return;
     }
-    
+
     const loadMessages = async () => {
       if (!supabase) return;
       const { data, error } = await supabase
@@ -162,52 +180,52 @@ function MessagesContent() {
         .select("*")
         .eq("thread_id", activeThread.id)
         .order("created_at", { ascending: true });
-      
+
       if (error) {
         setError(`Could not load messages: ${error.message}`);
         return;
       }
-      
+
       setMessages(data ?? []);
-      
+
       // Mark as read
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      
+
       await supabase
         .from("messages")
         .update({ read_at: new Date().toISOString() })
         .eq("thread_id", activeThread.id)
         .neq("sender_id", user.id)
         .is("read_at", null);
-      
+
       // Update thread unread count
       setThreads(prev => prev.map(t => t.id === activeThread.id ? { ...t, unreadCount: 0 } : t));
     };
-    
+
     void loadMessages();
   }, [activeThread]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() || !activeThread || !supabase) return;
-    
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      
+
       await supabase.from("messages").insert({
         thread_id: activeThread.id,
         sender_id: user.id,
         content: newMessage.trim(),
         message_type: "text",
       });
-      
+
       await supabase
         .from("message_threads")
         .update({ updated_at: new Date().toISOString() })
         .eq("id", activeThread.id);
-      
+
       setNewMessage("");
     } catch (err) {
       setError("Failed to send message");
@@ -217,14 +235,14 @@ function MessagesContent() {
   const handleCreateThread = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newThreadForm.providerId || !newThreadForm.initialMessage.trim() || !supabase) return;
-    
+
     try {
       const session = await supabase.auth.getSession();
       if (!session?.data?.session?.access_token) return;
-      
+
       const response = await fetch("/api/messages/threads", {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.data.session.access_token}`
         },
@@ -235,17 +253,17 @@ function MessagesContent() {
           datasetId: newThreadForm.datasetId || null,
         }),
       });
-      
+
       if (!response.ok) throw new Error("Failed to create thread");
-      
+
       const { threadId } = await response.json();
       setShowNewThread(false);
       setNewThreadForm({ providerId: "", subject: "", initialMessage: "", datasetId: "" });
-      
+
       // Reload threads
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      
+
       const { data: threadsData } = await supabase
         .from("message_threads")
         .select(`
@@ -261,7 +279,7 @@ function MessagesContent() {
         `)
         .or(`student_id.eq.${user.id},provider_id.eq.${user.id}`)
         .order("updated_at", { ascending: false });
-      
+
       if (threadsData) {
         const formattedThreads = threadsData.map((t: any) => {
           const msgs = t.messages ?? [];
@@ -294,45 +312,45 @@ function MessagesContent() {
   };
 
   if (isLoading) {
-    return <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}><div className="p-8 text-slate-500">Loading messages…</div></WorkspaceShell>;
+    return <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}><div className="p-8 text-[#0D3C25]/50">Loading messages…</div></WorkspaceShell>;
   }
 
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
       <main className="min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-          <section className="flex flex-col justify-between gap-4 border-b border-[#dbe3eb] pb-5 sm:flex-row sm:items-end">
+          <section className="flex flex-col justify-between gap-4 border-b border-[#1E7A55]/20 pb-5 sm:flex-row sm:items-end">
             <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Messages</p>
-              <h1 className="text-2xl font-bold tracking-tight text-[#0b1c30]">Conversations</h1>
-              <p className="mt-1 max-w-2xl text-sm text-[#526174]">Communicate with data providers. Students and researchers can start conversations about datasets or request information.</p>
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Messages</p>
+              <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Conversations</h1>
+              <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Communicate with data providers. Students and researchers can start conversations about datasets or request information.</p>
             </div>
-            <button onClick={() => setShowNewThread(true)} className="rounded bg-[#006194] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00527c]">New conversation</button>
+            <Button variant="primary" onClick={() => setShowNewThread(true)}>New conversation</Button>
           </section>
 
-          {error && <p role="alert" className="border-l-2 border-rose-600 bg-rose-50 px-3 py-2 text-xs text-rose-900">{error}</p>}
+          {error && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">{error}</p>}
 
           <section className="grid gap-4 lg:grid-cols-[320px_1fr]">
             {/* Threads list */}
-            <aside className="space-y-2 overflow-y-auto max-h-[calc(100vh-8rem)] p-4 border border-[#dbe3eb] bg-white rounded-lg sticky top-20">
-              <h2 className="text-sm font-bold text-[#0b1c30] mb-3">Conversations</h2>
+            <aside className="space-y-2 overflow-y-auto max-h-[calc(100vh-8rem)] p-4 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl sticky top-20">
+              <h2 className="text-sm font-bold text-[#0D3C25] mb-3">Conversations</h2>
               {threads.length === 0 ? (
-                <p className="text-sm text-slate-500">No conversations yet. Start a new one!</p>
+                <p className="text-sm text-[#0D3C25]/60">No conversations yet. Start a new one!</p>
               ) : (
                 threads.map((thread) => (
                   <button
                     key={thread.id}
                     onClick={() => setActiveThread(thread)}
-                    className={`w-full text-left p-3 rounded border transition ${activeThread?.id === thread.id ? "border-sky-600 bg-sky-50" : "border-slate-200 hover:bg-slate-50"}`}
+                    className={`w-full text-left p-3 rounded-lg border transition-colors duration-200 ${activeThread?.id === thread.id ? "border-[#62F8B3] bg-[#62F8B3]/10" : "border-[#1E7A55]/20 hover:bg-[#0D3C25]/5"}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#0b1c30] truncate">{thread.subject}</p>
-                        <p className="text-[10px] text-slate-500 truncate mt-1">{thread.lastMessage?.content || "No messages yet"}</p>
+                        <p className="text-xs font-semibold text-[#0D3C25] truncate">{thread.subject}</p>
+                        <p className="text-[10px] text-[#0D3C25]/50 truncate mt-1">{thread.lastMessage?.content || "No messages yet"}</p>
                       </div>
-                      {thread.unreadCount > 0 && <span className="text-[10px] font-bold bg-sky-600 text-white px-1.5 py-0.5 rounded">{thread.unreadCount}</span>}
+                      {thread.unreadCount > 0 && <span className="text-[10px] font-bold bg-[#62F8B3] text-[#F7F4EC] px-1.5 py-0.5 rounded-full">{thread.unreadCount}</span>}
                     </div>
-                    <p className="mt-1 text-[10px] text-slate-400">{new Date(thread.updatedAt).toLocaleString()}</p>
+                    <p className="mt-1 text-[10px] text-[#0D3C25]/40">{new Date(thread.updatedAt).toLocaleString()}</p>
                   </button>
                 ))
               )}
@@ -341,45 +359,49 @@ function MessagesContent() {
             {/* Message view */}
             {activeThread ? (
               <section className="space-y-4">
-                <div className="flex items-center justify-between p-4 border border-[#dbe3eb] bg-white rounded-lg">
-                  <div>
-                    <h2 className="text-sm font-bold text-[#0b1c30]">{activeThread.subject}</h2>
-                    <p className="text-xs text-slate-500">Conversation with {activeThread.participant.role}</p>
-                  </div>
-                  <span className={`rounded border px-2 py-1 text-[10px] font-bold uppercase ${activeThread.status === "open" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-700"}`}>{activeThread.status}</span>
-                </div>
+                <Card>
+                  <CardHeader
+                    title={activeThread.subject}
+                    subtitle={`Conversation with ${activeThread.participant.role}`}
+                    badge={<Badge variant={activeThread.status === "open" ? "success" : "default"} size="sm">{activeThread.status}</Badge>}
+                  />
+                </Card>
 
-                <div className="h-[500px] overflow-y-auto space-y-3 p-4 border border-[#dbe3eb] bg-white rounded-lg">
-                  {messages.map((message) => {
-                    const isOwn = message.senderId === currentUserId;
-                    return (
-                      <div key={message.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
-                        <div className={`max-w-[70%] rounded-lg px-3 py-2 text-xs ${isOwn ? "bg-sky-600 text-white rounded-br-none" : "bg-slate-100 text-slate-900 rounded-bl-none"}`}>
-                          <p>{message.content}</p>
-                          <p className={`mt-1 text-[9px] ${isOwn ? "text-sky-200" : "text-slate-400"}`}>{new Date(message.createdAt).toLocaleString()}</p>
+                <Card className="h-[500px] overflow-hidden">
+                  <div className="h-full overflow-y-auto space-y-3 p-4">
+                    {messages.map((message) => {
+                      const isOwn = message.senderId === currentUserId;
+                      return (
+                        <div key={message.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
+                          <div className={`max-w-[70%] rounded-xl px-3 py-2 text-xs ${isOwn ? "bg-[#0D3C25] text-[#F7F4EC] rounded-br-none" : "bg-[#F7F4EC] text-[#0D3C25] border border-[#1E7A55]/20 rounded-bl-none"}`}>
+                            <p>{message.content}</p>
+                            <p className={`mt-1 text-[9px] ${isOwn ? "text-[#62F8B3]/70" : "text-[#0D3C25]/40"}`}>{new Date(message.createdAt).toLocaleString()}</p>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                  {messages.length === 0 && <p className="text-center text-slate-500 text-sm py-10">No messages yet. Start the conversation!</p>}
-                </div>
+                      );
+                    })}
+                    {messages.length === 0 && <p className="text-center text-[#0D3C25]/50 text-sm py-10">No messages yet. Start the conversation!</p>}
+                  </div>
+                </Card>
 
                 <form onSubmit={handleSendMessage} className="flex gap-2">
-                  <input
+                  <Input
+                    id="new-message"
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
                     placeholder="Type a message..."
-                    className="flex-1 h-10 rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]"
+                    className="flex-1"
                     disabled={!activeThread}
+                    label="Message"
                   />
-                  <button type="submit" disabled={!newMessage.trim() || !activeThread} className="rounded bg-[#006194] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#00527c] disabled:opacity-50">Send</button>
+                  <Button type="submit" variant="primary" disabled={!newMessage.trim() || !activeThread}>Send</Button>
                 </form>
               </section>
             ) : (
-              <div className="border border-dashed border-[#cbd5e1] bg-white rounded-lg p-10 text-center">
-                <p className="text-sm text-slate-500">Select a conversation or start a new one</p>
-                <button onClick={() => setShowNewThread(true)} className="mt-3 inline-block text-sm font-semibold text-sky-800 underline">Start new conversation</button>
-              </div>
+              <Card className="border-dashed border-[#1E7A55]/30 text-center py-10">
+                <p className="text-sm text-[#0D3C25]/70">Select a conversation or start a new one</p>
+                <Button variant="ghost" size="sm" onClick={() => setShowNewThread(true)} className="mt-3">Start new conversation</Button>
+              </Card>
             )}
           </section>
         </div>
@@ -390,7 +412,7 @@ function MessagesContent() {
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-slate-500">Loading messages…</div>}>
+    <Suspense fallback={<div className="p-8 text-[#0D3C25]/50">Loading messages…</div>}>
       <MessagesContent />
     </Suspense>
   );

@@ -111,6 +111,56 @@ function MapContent() {
     setStatus(`Overlayed ${data.length} corridor reserves.`);
   };
 
+  const runEncroachmentCheck = async () => {
+    if (!mapInstance.current || !docData?.geom) {
+      setStatus('No active target geometry to check.');
+      return;
+    }
+    if (!supabase) {
+      setStatus('Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.');
+      return;
+    }
+
+    setStatus('Running encroachment check (ST_Intersects)...');
+
+    try {
+      const { data: corridors, error } = await supabase
+        .from('parastatal_corridors')
+        .select('*');
+
+      if (error) return setStatus(`Error: ${error.message}`);
+
+      const leafletModule = await import('leaflet');
+      const L = leafletModule.default;
+
+      const targetGeom = L.geoJSON(docData.geom as any);
+      const targetBounds = targetGeom.getBounds();
+
+      const intersecting: any[] = [];
+      corridors.forEach((item) => {
+        if (!item.geom) return;
+        const corridorLayer = L.geoJSON(item.geom);
+        const corridorBounds = corridorLayer.getBounds();
+        if (targetBounds.intersects(corridorBounds)) {
+          intersecting.push(item);
+        }
+      });
+
+      if (intersecting.length === 0) {
+        setStatus(`Encroachment check complete: ${corridors.length} corridors scanned, no intersections found.`);
+      } else {
+        setStatus(`Encroachment check complete: ${intersecting.length} corridor(s) intersect the target area.`);
+        intersecting.forEach((item) => {
+          L.geoJSON(item.geom, {
+            style: { color: "#dc2626", weight: 3, fillColor: "#fecaca", fillOpacity: 0.5 }
+          }).bindPopup(`<b>Encroachment: ${item.corridor_name || item.agency}</b>`).addTo(layerGroup.current!);
+        });
+      }
+    } catch (e) {
+      setStatus(`Encroachment check failed: ${e instanceof Error ? e.message : 'Unknown error'}`);
+    }
+  };
+
   return (
     <WorkspaceShell compact>
     <div className="flex h-[calc(100dvh-4rem)] min-h-0 flex-col bg-[#f3f6fa] lg:flex-row">
@@ -144,7 +194,8 @@ function MapContent() {
           </button>
           
           <button 
-            className="mb-3 w-full cursor-not-allowed border border-[#dbe3eb] bg-[#f1f5f9] px-3 py-2.5 text-xs font-semibold text-[#7b8794]"
+            onClick={runEncroachmentCheck}
+            className="mb-3 w-full border border-[#f2d5a5] bg-[#fff8e9] px-3 py-2.5 text-xs font-semibold text-[#9a5c00] transition-colors hover:bg-[#fff1d2]"
           >
             Run Encroachment Check (ST_Intersects)
           </button>

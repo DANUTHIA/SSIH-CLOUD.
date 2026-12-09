@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
         pathname: "/photo-1524661135-423995f22d0b",
         search: "",
       },
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+        port: "",
+        pathname: "/storage/v1/object/sign/**",
+      },
     ],
   },
 };

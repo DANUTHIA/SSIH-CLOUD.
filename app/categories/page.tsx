@@ -6,6 +6,7 @@ import { useEffect, useState, Suspense } from "react";
 import { supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { themes } from "../../features/datasets/catalogue";
+import { Card, CardHeader, CardMeta, CardMetaItem, Badge } from "../../components/ui";
 
 type Dataset = {
   id: string;
@@ -101,77 +102,77 @@ function CategoryContent() {
       <main className="min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[1500px]">
           <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-sm">
-            <Link href="/dashboard" className="text-sky-800 hover:underline">Catalogue</Link>
-            <span className="text-slate-400">/</span>
-            <Link href={`/categories?theme=${themeId}`} className="text-sky-800 hover:underline">{selectedTheme?.name ?? "Categories"}</Link>
+            <Link href="/dashboard" className="text-[#1E7A55] hover:text-[#0D3C25] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Catalogue</Link>
+            <span className="text-[#0D3C25]/40">/</span>
+            <Link href={`/categories?theme=${themeId}`} className="text-[#1E7A55] hover:text-[#0D3C25] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">{selectedTheme?.name ?? "Categories"}</Link>
             {subThemeId && (
               <>
-                <span className="text-slate-400">/</span>
-                <span className="text-slate-900 font-semibold">{selectedSubTheme?.name}</span>
+                <span className="text-[#0D3C25]/40">/</span>
+                <span className="text-[#0D3C25] font-semibold">{selectedSubTheme?.name}</span>
               </>
             )}
           </nav>
 
           <section className="mb-6">
-            <h1 className="text-2xl font-bold text-slate-900">{selectedTheme?.name ?? "Browse by Theme"}</h1>
-            {selectedSubTheme && <p className="mt-1 text-sm text-slate-600">{selectedSubTheme.name}</p>}
+            <h1 className="text-2xl font-bold text-[#0D3C25] text-balance">{selectedTheme?.name ?? "Browse by Theme"}</h1>
+            {selectedSubTheme && <p className="mt-1 text-sm text-[#0D3C25]/70 text-pretty">{selectedSubTheme.name}</p>}
           </section>
 
           {selectedTheme && !subThemeId && (
             <section className="mb-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 mb-3">Sub-themes</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-[#0D3C25]/50 mb-3">Sub-themes</h2>
               {selectedTheme.subThemes.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {selectedTheme.subThemes.map((sub) => (
-                    <Link key={sub.id} href={`/categories?theme=${themeId}&subTheme=${sub.id}`} className="rounded border border-slate-200 bg-white p-4 hover:border-sky-300 hover:shadow-md transition">
-                      <h3 className="font-semibold text-slate-900">{sub.name}</h3>
-                      <p className="mt-1 text-xs text-slate-500">Browse datasets</p>
+                    <Link key={sub.id} href={`/categories?theme=${themeId}&subTheme=${sub.id}`} className="border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl p-4 hover:border-[#62F8B3]/40 hover:shadow-[0_12px_35px_-28px_rgba(13,60,37,0.15)] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
+                      <h3 className="font-semibold text-[#0D3C25] text-balance">{sub.name}</h3>
+                      <p className="mt-1 text-xs text-[#0D3C25]/60">Browse datasets</p>
                     </Link>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">No sub-themes for this theme.</p>
+                <p className="text-sm text-[#0D3C25]/60">No sub-themes for this theme.</p>
               )}
             </section>
           )}
 
-          {error && <p role="alert" className="mb-4 rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-          {isLoading && <p className="text-sm text-slate-500">Loading datasets…</p>}
+          {error && <p role="alert" className="mb-4 rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-3 text-sm text-[#EF4444]">{error}</p>}
+          {isLoading && <p className="text-sm text-[#0D3C25]/50">Loading datasets…</p>}
 
           {!isLoading && !error && (
             <section className="space-y-3" aria-label="Datasets">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900">Datasets</h2>
-                <span className="text-xs text-slate-500">{datasets.length} records</span>
+                <h2 className="text-sm font-bold text-[#0D3C25]">Datasets</h2>
+                <span className="text-xs text-[#0D3C25]/50 tabular-nums">{datasets.length} records</span>
               </div>
               {datasets.length === 0 ? (
-                <div className="rounded border border-dashed border-slate-300 bg-white p-10 text-center">
-                  <p className="text-sm text-slate-500">No datasets in this category yet.</p>
-                  <Link href="/data-wanted" className="mt-3 inline-block text-sm font-semibold text-sky-800 underline">Post a data request on the Data Wanted board</Link>
-                </div>
+                <Card className="border-dashed border-[#1E7A55]/30">
+                  <p className="text-sm text-[#0D3C25]/70 text-center py-10">No datasets in this category yet.</p>
+                  <Link href="/data-wanted" className="mt-3 inline-block text-sm font-semibold text-[#1E7A55] underline hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Post a data request on the Data Wanted board</Link>
+                </Card>
               ) : (
                 datasets.map((dataset) => (
-                  <article key={dataset.id} className="border border-slate-200 bg-white p-4 sm:p-5">
-                    <div className="flex flex-col justify-between gap-3 sm:flex-row">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm font-bold text-slate-900">{dataset.title}</h3>
-                          <span className={`rounded border px-2 py-1 text-[10px] font-bold uppercase ${dataset.access_level === "open" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{dataset.access_level}</span>
-                        </div>
-                        <p className="mt-2 text-xs text-slate-600">{dataset.description}</p>
-                      </div>
-                    </div>
-                    <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-xs sm:grid-cols-4 lg:grid-cols-8">
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">Document type</span><span className="mt-1 text-slate-700 block sm:mt-0">{dataset.document_type}</span></div>
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">Year</span><span className="mt-1 text-slate-700 block sm:mt-0">{dataset.year}</span></div>
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">County</span><span className="mt-1 text-slate-700 block sm:mt-0">{dataset.county}</span></div>
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">Format</span><span className="mt-1 font-semibold text-sky-800 block sm:mt-0">{dataset.format}</span></div>
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">Uploader</span><span className="mt-1 text-slate-700 block sm:mt-0">{dataset.owner_organization}</span></div>
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">Version</span><span className="mt-1 text-slate-700 block sm:mt-0">{dataset.version ?? "—"}</span></div>
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">Publisher</span><span className="mt-1 text-slate-700 block sm:mt-0">{dataset.publisher ?? "—"}</span></div>
-                      <div><span className="text-[10px] font-semibold uppercase text-slate-500">File</span><span className="mt-1 truncate text-slate-700 block sm:mt-0">{dataset.file_name}</span></div>
-                    </dl>
-                  </article>
+                  <Card key={dataset.id}>
+                    <CardHeader
+                      title={dataset.title}
+                      badge={
+                        <Badge variant={dataset.access_level === "open" ? "success" : "warning"} size="sm">
+                          {dataset.access_level}
+                        </Badge>
+                      }
+                    />
+                    <p className="mt-2 text-sm leading-5 text-[#0D3C25]/70 text-pretty">{dataset.description}</p>
+                    <CardMeta>
+                      <CardMetaItem label="Document type" value={dataset.document_type} />
+                      <CardMetaItem label="Year" value={dataset.year} tabular />
+                      <CardMetaItem label="County" value={dataset.county} />
+                      <CardMetaItem label="Format" value={dataset.format} />
+                      <CardMetaItem label="Uploader" value={dataset.owner_organization} />
+                      <CardMetaItem label="Version" value={dataset.version ?? "—"} />
+                      <CardMetaItem label="Publisher" value={dataset.publisher ?? "—"} />
+                      <CardMetaItem label="File" value={dataset.file_name} />
+                    </CardMeta>
+                  </Card>
                 ))
               )}
             </section>
@@ -184,7 +185,7 @@ function CategoryContent() {
 
 export default function CategoryPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-slate-500">Loading category…</div>}>
+    <Suspense fallback={<div className="p-8 text-[#0D3C25]/50">Loading category…</div>}>
       <CategoryContent />
     </Suspense>
   );

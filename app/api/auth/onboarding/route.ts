@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireVerifiedUser } from "../../../../app/lib/auth-server";
 
-type Portal = "student" | "professional";
+type Portal = "student" | "researcher" | "professional" | "administrator" | "organization";
 
 function optionalText(value: unknown, maxLength: number): string | null | undefined {
   if (value === undefined || value === null || value === "") return null;
@@ -26,7 +26,8 @@ export async function POST(request: NextRequest) {
   }
 
   const body = payload as Record<string, unknown>;
-  if (body.portal !== "student" && body.portal !== "professional") {
+  const validPortals: Portal[] = ["student", "researcher", "professional", "administrator", "organization"];
+  if (!validPortals.includes(body.portal as Portal)) {
     return NextResponse.json({ error: "Choose a valid registration portal." }, { status: 400 });
   }
 
@@ -34,44 +35,91 @@ export async function POST(request: NextRequest) {
   const institution = optionalText(body.institution, 200);
   const program = optionalText(body.program, 200);
   const studentId = optionalText(body.studentId, 120);
+  const researcherEmail = optionalText(body.researcherEmail, 254);
+  const fieldOfStudy = optionalText(body.fieldOfStudy, 200);
+  const researcherId = optionalText(body.researcherId, 120);
   const organizationName = optionalText(body.organizationName, 200);
   const organizationType = optionalText(body.organizationType, 120);
+  const organizationRegistrationNumber = optionalText(body.organizationRegistrationNumber, 120);
   const occupation = optionalText(body.occupation, 160);
   const role = optionalText(body.role, 160);
   const phone = optionalText(body.phone, 40);
+  const adminEmail = optionalText(body.adminEmail, 254);
+  const adminAccessCode = optionalText(body.adminAccessCode, 120);
+  const orgEmail = optionalText(body.orgEmail, 254);
   const documentPath = optionalText(body.verificationDocumentPath, 1024);
 
-  if (
-    fullName === undefined || !fullName || fullName.length < 2
-    || institution === undefined || program === undefined || studentId === undefined
-    || organizationName === undefined || organizationType === undefined
-    || occupation === undefined || role === undefined || phone === undefined
-    || documentPath === undefined
-  ) {
-    return NextResponse.json({ error: "One or more registration fields are invalid." }, { status: 400 });
+  const portal: Portal = body.portal as Portal;
+
+  // Validate required fields per portal
+  if (portal === "student") {
+    if (!fullName || !institution || !program || !studentId) {
+      return NextResponse.json({ error: "Student registration requires full name, institution, program, and student ID." }, { status: 400 });
+    }
+  } else if (portal === "researcher") {
+    if (!fullName || !institution || !fieldOfStudy || !researcherId || !researcherEmail) {
+      return NextResponse.json({ error: "Researcher registration requires full name, institution, field of study, researcher ID, and researcher email." }, { status: 400 });
+    }
+  } else if (portal === "professional") {
+    if (!fullName || !organizationName || !organizationType || !occupation || !role || !phone) {
+      return NextResponse.json({ error: "Professional registration requires full name, organization name, organization type, occupation, role, and phone." }, { status: 400 });
+    }
+  } else if (portal === "administrator") {
+    if (!fullName || !adminEmail || !adminAccessCode) {
+      return NextResponse.json({ error: "Administrator registration requires full name, admin email, and admin access code." }, { status: 400 });
+    }
+    // Verify admin access code (in production, check against secure store)
+    if (adminAccessCode !== "SSIH-ADMIN-2024-SECURE") {
+      return NextResponse.json({ error: "Invalid admin access code." }, { status: 403 });
+    }
+  } else if (portal === "organization") {
+    if (!fullName || !organizationName || !organizationType || !organizationRegistrationNumber || !orgEmail || !role || !phone) {
+      return NextResponse.json({ error: "Organization registration requires full name, organization name, type, registration number, email, role, and phone." }, { status: 400 });
+    }
   }
+
   if (documentPath && documentPath.split("/")[0] !== result.user.id) {
     return NextResponse.json({ error: "The verification document must belong to this account." }, { status: 400 });
   }
 
-  const portal: Portal = body.portal;
+  const insertData: Record<string, unknown> = {
+    auth_user_id: result.user.id,
+    email: result.user.email,
+    portal,
+    full_name: fullName,
+    verification_document_path: documentPath,
+  };
+
+  if (portal === "student") {
+    insertData.institution = institution;
+    insertData.program = program;
+    insertData.student_id = studentId;
+  } else if (portal === "researcher") {
+    insertData.institution = institution;
+    insertData.field_of_study = fieldOfStudy;
+    insertData.researcher_id = researcherId;
+    insertData.researcher_email = researcherEmail;
+  } else if (portal === "professional") {
+    insertData.organization_name = organizationName;
+    insertData.organization_type = organizationType;
+    insertData.occupation = occupation;
+    insertData.role = role;
+    insertData.phone = phone;
+  } else if (portal === "administrator") {
+    insertData.admin_email = adminEmail;
+    insertData.admin_access_code = adminAccessCode;
+  } else if (portal === "organization") {
+    insertData.organization_name = organizationName;
+    insertData.organization_type = organizationType;
+    insertData.organization_registration_number = organizationRegistrationNumber;
+    insertData.org_email = orgEmail;
+    insertData.role = role;
+    insertData.phone = phone;
+  }
+
   const { data, error } = await result.supabase
     .from("registration_applications")
-    .insert({
-      auth_user_id: result.user.id,
-      email: result.user.email,
-      portal,
-      full_name: fullName,
-      institution: portal === "student" ? institution : null,
-      program: portal === "student" ? program : null,
-      student_id: portal === "student" ? studentId : null,
-      organization_name: portal === "professional" ? organizationName : null,
-      organization_type: portal === "professional" ? organizationType : null,
-      occupation: portal === "professional" ? occupation : null,
-      role: portal === "professional" ? role : null,
-      phone: portal === "professional" ? phone : null,
-      verification_document_path: documentPath,
-    })
+    .insert(insertData)
     .select("id, status")
     .single();
 

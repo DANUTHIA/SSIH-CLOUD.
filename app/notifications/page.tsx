@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { useTranslation } from "react-i18next";
+import { Card, CardHeader, CardActions, Button, Badge, Tag } from "../../components/ui";
 
 type Notification = {
   id: string;
@@ -25,14 +26,14 @@ const typeLabels: Record<Notification["type"], string> = {
   security: "Security",
 };
 
-const typeColors: Record<Notification["type"], string> = {
-  access_request: "bg-sky-50 text-sky-900 border-sky-200",
-  access_decision: "bg-emerald-50 text-emerald-900 border-emerald-200",
-  payment: "bg-amber-50 text-amber-900 border-amber-200",
-  message: "bg-indigo-50 text-indigo-900 border-indigo-200",
-  alert: "bg-purple-50 text-purple-900 border-purple-200",
-  report: "bg-rose-50 text-rose-900 border-rose-200",
-  security: "bg-red-50 text-red-900 border-red-200",
+const typeBadgeVariant: Record<Notification["type"], "default" | "success" | "warning" | "danger" | "info"> = {
+  access_request: "info",
+  access_decision: "success",
+  payment: "warning",
+  message: "info",
+  alert: "info",
+  report: "danger",
+  security: "danger",
 };
 
 export default function NotificationCentrePage() {
@@ -71,9 +72,9 @@ export default function NotificationCentrePage() {
       // Load notifications from hub_audit_log for this user
       const { data, error } = await client
         .from("hub_audit_log")
-        .select("id, action, table_name, record_id, old_data, new_data, user_id, created_at")
-        .eq("user_id", user?.id)
-        .order("created_at", { ascending: false })
+        .select("id, action, resource_type, resource_id, old_status, new_status, actor_id, occurred_at")
+        .eq("actor_id", user?.id)
+        .order("occurred_at", { ascending: false })
         .limit(100);
 
       if (!active) return;
@@ -83,38 +84,51 @@ export default function NotificationCentrePage() {
       }
 
       // Transform audit log entries to notifications
-      const mappedNotifications = (data ?? []).map(entry => {
+      const mappedNotifications = await Promise.all((data ?? []).map(async (entry) => {
         let type: Notification["type"] = "security";
         let title = "Activity";
-        let body = `${entry.action} on ${entry.table_name}`;
+        let body = `${entry.action} on ${entry.resource_type}`;
 
-        if (entry.table_name === "dataset_access_requests") {
+        if (entry.resource_type === "dataset_access_requests") {
           if (entry.action === "INSERT") {
             type = "access_request";
             title = "New access request";
-            body = `Access request for dataset ${entry.record_id}`;
-          } else if (entry.action === "UPDATE" && entry.new_data?.status === "approved") {
+            body = `Access request for dataset ${entry.resource_id}`;
+          } else if (entry.action === "UPDATE" && entry.new_status === "approved") {
             type = "access_decision";
             title = "Access approved";
-            body = `Your request for dataset ${entry.record_id} was approved`;
-          } else if (entry.action === "UPDATE" && entry.new_data?.status === "denied") {
+            body = `Your request for dataset ${entry.resource_id} was approved`;
+          } else if (entry.action === "UPDATE" && entry.new_status === "denied") {
             type = "access_decision";
             title = "Access denied";
-            body = `Your request for dataset ${entry.record_id} was denied`;
+            body = `Your request for dataset ${entry.resource_id} was denied`;
           }
-        } else if (entry.table_name === "payments") {
+        } else if (entry.resource_type === "payments") {
           type = "payment";
           title = "Payment confirmed";
-          body = `Payment of ${entry.new_data?.amount_kes || "KES"} confirmed`;
-        } else if (entry.table_name === "messages") {
+          // new_data/old_data were dropped from hub_audit_log; amount_kes is not in
+          // old_status/new_status, so fetch the payment row to preserve the amount.
+          let amountKes = "KES";
+          try {
+            const { data: payment } = await client
+              .from("payments")
+              .select("amount_kes")
+              .eq("id", entry.resource_id)
+              .maybeSingle();
+            if (payment?.amount_kes != null) amountKes = `KES ${payment.amount_kes}`;
+          } catch {
+            // payment row unavailable; amount falls back to "KES" (approximated)
+          }
+          body = `Payment of ${amountKes} confirmed`;
+        } else if (entry.resource_type === "messages") {
           type = "message";
           title = "New message";
           body = "New message received";
-        } else if (entry.table_name === "search_alerts") {
+        } else if (entry.resource_type === "search_alerts") {
           type = "alert";
           title = "Saved search alert";
           body = "A new dataset matches your saved search";
-        } else if (entry.table_name === "dataset_problem_reports") {
+        } else if (entry.resource_type === "dataset_problem_reports") {
           type = "report";
           title = "Problem reported";
           body = "A problem was reported on your dataset";
@@ -126,9 +140,9 @@ export default function NotificationCentrePage() {
           title,
           body,
           read: false, // In a real app, you'd track read status per user
-          created_at: entry.created_at,
+          created_at: entry.occurred_at,
         };
-      });
+      }));
 
       setNotifications(mappedNotifications);
       setIsLoading(false);
@@ -156,104 +170,77 @@ export default function NotificationCentrePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f3f6fa] px-5 py-10 text-[#0b1c30] sm:px-8">
-      <section className="mx-auto max-w-3xl">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#006194]">Notification centre</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">Notifications</h1>
-          </div>
-          {unreadCount > 0 && (
-            <button
-              onClick={markAllAsRead}
-              className="text-xs font-semibold text-[#006194] hover:text-[#00527c]"
-            >
-              Mark all as read
-            </button>
-          )}
-        </div>
+    <WorkspaceShell userEmail={userEmail} onSignOut={() => { clearDemoSession(); supabase?.auth.signOut(); }}>
+      <main className="min-h-[calc(100vh-4rem)] px-5 py-10 sm:px-8">
+        <section className="mx-auto max-w-3xl">
+          <Card>
+            <CardHeader
+              title="Notifications"
+              subtitle={unreadCount > 0 && <Button variant="ghost" size="sm" onClick={markAllAsRead}>Mark all as read</Button>}
+              badge={<Badge variant="info" size="sm">{notifications.length} total</Badge>}
+            />
 
-        <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
-          <button
-            onClick={() => setFilter("all")}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-              filter === "all"
-                ? "bg-[#006194] text-white"
-                : "bg-white border border-[#cbd5e1] text-[#334155] hover:bg-[#f1f5f9]"
-            }`}
-          >
-            All ({notifications.length})
-          </button>
-          {Object.entries(typeLabels).map(([key, label]) => {
-            const type = key as Notification["type"];
-            const count = notifications.filter((n) => n.type === type).length;
-            const unreadOfType = notifications.filter((n) => n.type === type && !n.read).length;
-            return (
-              <button
-                key={type}
-                onClick={() => setFilter(type)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  filter === type
-                    ? "bg-[#006194] text-white"
-                    : "bg-white border border-[#cbd5e1] text-[#334155] hover:bg-[#f1f5f9]"
-                }`}
-              >
-                {label} ({count}){unreadOfType > 0 && ` · ${unreadOfType} new`}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mb-4 text-xs font-semibold uppercase tracking-wide text-[#718096]">
-          {unreadCount} unread
-        </div>
-
-        <div className="space-y-2">
-          {filtered.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-8">No notifications.</p>
-          ) : (
-            filtered.map((notification) => (
-              <div
-                key={notification.id}
-                onClick={() => {
-                  markAsRead(notification.id);
-                  if (notification.link) window.location.href = notification.link;
-                }}
-                className={`cursor-pointer rounded border p-3 transition-colors hover:bg-[#f1f5f9] ${
-                  notification.read
-                    ? "border-[#cbd5e1] bg-white"
-                    : "border-[#0284c7] bg-[#eaf5fb]"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold ${typeColors[notification.type]}`}
-                    >
-                      {notification.type.charAt(0).toUpperCase()}
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold text-[#0f172a]">{notification.title}</p>
-                      <p className="mt-1 text-xs text-[#526174]">{notification.body}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-[10px]">
-                    <span className="text-[#64748b]">{new Date(notification.created_at).toLocaleDateString()}</span>
-                    {!notification.read && (
-                      <span className="h-2 w-2 rounded-full bg-[#0284c7]" />
-                    )}
-                  </div>
-                </div>
+            <CardActions className="mb-4">
+              <div className="flex gap-2 overflow-x-auto pb-2">
+                <Button variant={filter === "all" ? "primary" : "secondary"} size="sm" onClick={() => setFilter("all")}>
+                  All ({notifications.length})
+                </Button>
+                {Object.entries(typeLabels).map(([key, label]) => {
+                  const type = key as Notification["type"];
+                  const count = notifications.filter((n) => n.type === type).length;
+                  const unreadOfType = notifications.filter((n) => n.type === type && !n.read).length;
+                  return (
+                    <Button key={type} variant={filter === type ? "primary" : "secondary"} size="sm" onClick={() => setFilter(type)}>
+                      {label} ({count}){unreadOfType > 0 && ` · ${unreadOfType} new`}
+                    </Button>
+                  );
+                })}
               </div>
-            ))
-          )}
-        </div>
+            </CardActions>
 
-        <p className="mt-6 text-[10px] text-[#64748b]">
-          Security and payment notifications (new-device sign-in, payment confirmation, access revocation) are always delivered and cannot be switched off.
-          Manage email delivery per category in your account settings.
-        </p>
-      </section>
-    </main>
+            <div className="mb-4 text-xs font-semibold uppercase tracking-wide text-[#0D3C25]/50">
+              {unreadCount} unread
+            </div>
+
+            <div className="space-y-2">
+              {filtered.length === 0 ? (
+                <p className="text-sm text-[#0D3C25]/60 text-center py-8">No notifications.</p>
+              ) : (
+                filtered.map((notification) => (
+                  <Card
+                    key={notification.id}
+                    padded={false}
+                    className={`p-3 cursor-pointer transition-colors ${notification.read ? "bg-[#F7F4EC]" : "bg-[#62F8B3]/5 border-[#62F8B3]/30"}`}
+                    onClick={() => {
+                      markAsRead(notification.id);
+                      if (notification.link) window.location.href = notification.link;
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={typeBadgeVariant[notification.type]} size="sm">{notification.type.charAt(0).toUpperCase()}</Badge>
+                        <div>
+                          <p className="text-sm font-semibold text-[#0D3C25]">{notification.title}</p>
+                          <p className="mt-1 text-xs text-[#0D3C25]/70">{notification.body}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px]">
+                        <span className="text-[#0D3C25]/40">{new Date(notification.created_at).toLocaleDateString()}</span>
+                        {!notification.read && <span className="h-2 w-2 rounded-full bg-[#62F8B3]" aria-hidden="true" />}
+                      </div>
+                    </div>
+                  </Card>
+                ))
+              )}
+            </div>
+
+            <p className="mt-6 text-[10px] text-[#0D3C25]/50">
+              Security and payment notifications (new-device sign-in, payment confirmation, access revocation) are always delivered and cannot be switched off.
+              Manage email delivery per category in your account settings.
+            </p>
+          </Card>
+        </section>
+      </main>
+    </WorkspaceShell>
   );
 }

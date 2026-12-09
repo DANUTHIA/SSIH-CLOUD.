@@ -117,21 +117,40 @@ const properHandler = async (req: Request) => {
     // Get audit logs for the month
     const { data: auditLogs } = await supabase
       .from("hub_audit_log")
-      .select("action, table_name, record_id, created_at, new_data, user_id")
-      .in("table_name", ["platform_datasets", "dataset_access_requests", "dataset_access_grants", "payments"])
-      .gte("created_at", monthStart.toISOString())
-      .lt("created_at", monthEnd.toISOString());
-    
+      .select("action, resource_type, resource_id, old_status, new_status, actor_id, occurred_at")
+      .in("resource_type", ["platform_datasets", "dataset_access_requests", "dataset_access_grants", "payments"])
+      .gte("occurred_at", monthStart.toISOString())
+      .lt("occurred_at", monthEnd.toISOString());
+
+    // Enrich non-platform_datasets audit rows with their source records so we can
+    // recover dataset_id and fields no longer stored in the audit log
+    // (old_data/new_data were dropped; only old_status/new_status remain).
+    const enrichment = new Map<string, {
+      dataset_id?: string;
+      grant_type?: string;
+      amount_kes?: number;
+      requester_organization?: string;
+    }>();
+    const idsByType: Record<string, string[]> = {};
+    for (const log of (auditLogs ?? [])) {
+      if (log.resource_type !== "platform_datasets") {
+        (idsByType[log.resource_type] ??= []).push(log.resource_id);
+      }
+    }
+    for (const [type, ids] of Object.entries(idsByType)) {
+      if (ids.length === 0) continue;
+      const { data: rows } = await supabase.from(type).select("*").in("id", ids);
+      for (const row of (rows ?? [])) {
+        enrichment.set(row.id, row);
+      }
+    }
+
     // Filter to owner's datasets
     const relevantLogs = (auditLogs ?? []).filter(log => {
-      if (log.table_name === "platform_datasets") return datasetIds.includes(log.record_id);
-      if (log.table_name === "dataset_access_requests" || log.table_name === "dataset_access_grants") {
-        return log.new_data && datasetIds.includes(log.new_data.dataset_id);
-      }
-      if (log.table_name === "payments") {
-        return log.new_data && datasetIds.includes(log.new_data.dataset_id);
-      }
-      return false;
+      if (log.resource_type === "platform_datasets") return datasetIds.includes(log.resource_id);
+      const row = enrichment.get(log.resource_id);
+      const datasetId = row?.dataset_id;
+      return datasetId && datasetIds.includes(datasetId);
     });
     
     // Calculate metrics
@@ -145,49 +164,49 @@ const properHandler = async (req: Request) => {
     const datasetMetrics: Record<string, { requests: number; downloads: number; revenue: number }> = {};
     
     for (const log of relevantLogs) {
-      const dataset = datasets.find(d => d.id === log.record_id);
+      const dataset = datasets.find(d => d.id === log.resource_id);
       
-      if (log.table_name === "platform_datasets" && log.action === "INSERT") {
+      if (log.resource_type === "platform_datasets" && log.action === "INSERT") {
         totalUploads++;
       }
       
-      if (log.table_name === "dataset_access_requests" && log.action === "INSERT") {
+      if (log.resource_type === "dataset_access_requests" && log.action === "INSERT") {
         totalRequests++;
         
-        if (log.new_data?.status === "approved") {
+        if (log.new_status === "approved") {
           // Count as approved request
         }
       }
       
-      if (log.table_name === "dataset_access_grants" && log.action === "INSERT" && log.new_data?.grant_type === "full") {
+      if (log.resource_type === "dataset_access_grants" && log.action === "INSERT" && enrichment.get(log.resource_id)?.grant_type === "full") {
         totalDownloads++;
       }
       
-      if (log.table_name === "payments" && log.action === "INSERT" && log.new_data?.status === "completed") {
-        totalRevenueKes += log.new_data.amount_kes || 0;
+      if (log.resource_type === "payments" && log.action === "INSERT" && log.new_status === "completed") {
+        totalRevenueKes += enrichment.get(log.resource_id)?.amount_kes || 0;
       }
       
       // Track demand by category/county/org
-      if (log.table_name === "dataset_access_requests" && log.action === "INSERT" && dataset) {
+      if (log.resource_type === "dataset_access_requests" && log.action === "INSERT" && dataset) {
         const cat = dataset.document_type;
         demandByCategory[cat] = (demandByCategory[cat] || 0) + 1;
         
         const county = dataset.county;
         demandByCounty[county] = (demandByCounty[county] || 0) + 1;
         
-        const orgName = log.new_data?.requester_organization;
+        const orgName = enrichment.get(log.resource_id)?.requester_organization;
         if (orgName) {
           if (!orgUsage[orgName]) orgUsage[orgName] = { name: orgName, requests: 0, downloads: 0 };
           orgUsage[orgName].requests++;
         }
       }
       
-      if (log.table_name === "dataset_access_grants" && log.action === "INSERT" && log.new_data?.grant_type === "full" && dataset) {
+      if (log.resource_type === "dataset_access_grants" && log.action === "INSERT" && enrichment.get(log.resource_id)?.grant_type === "full" && dataset) {
         const county = dataset.county;
         demandByCounty[county] = (demandByCounty[county] || 0) + 1;
         
-        if (orgUsage[log.new_data?.requester_organization]) {
-          orgUsage[log.new_data?.requester_organization].downloads++;
+        if (orgUsage[enrichment.get(log.resource_id)?.requester_organization]) {
+          orgUsage[enrichment.get(log.resource_id)?.requester_organization].downloads++;
         }
       }
       
@@ -196,14 +215,14 @@ const properHandler = async (req: Request) => {
         if (!datasetMetrics[dataset.id]) {
           datasetMetrics[dataset.id] = { title: dataset.title, requests: 0, downloads: 0, revenue: 0 };
         }
-        if (log.table_name === "dataset_access_requests" && log.action === "INSERT") {
+        if (log.resource_type === "dataset_access_requests" && log.action === "INSERT") {
           datasetMetrics[dataset.id].requests++;
         }
-        if (log.table_name === "dataset_access_grants" && log.action === "INSERT" && log.new_data?.grant_type === "full") {
+        if (log.resource_type === "dataset_access_grants" && log.action === "INSERT" && enrichment.get(log.resource_id)?.grant_type === "full") {
           datasetMetrics[dataset.id].downloads++;
         }
-        if (log.table_name === "payments" && log.action === "INSERT" && log.new_data?.status === "completed") {
-          datasetMetrics[dataset.id].revenue += log.new_data.amount_kes || 0;
+        if (log.resource_type === "payments" && log.action === "INSERT" && log.new_status === "completed") {
+          datasetMetrics[dataset.id].revenue += enrichment.get(log.resource_id)?.amount_kes || 0;
         }
       }
     }

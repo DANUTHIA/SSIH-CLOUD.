@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../app/lib/supabase";
+import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge } from "../../components/ui";
 
 type PersonalData = {
   auth_user: {
@@ -154,129 +155,119 @@ export default function AccountSettingsPage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f3f6fa] p-6 text-sm text-slate-600">
-        <div className="rounded border border-[#dbe3eb] bg-white p-6">Loading account settings…</div>
+      <main className="flex min-h-dvh items-center justify-center bg-[#F7F4EC] p-6 text-sm text-[#0D3C25]/60">
+        <Card className="max-w-md">Loading account settings…</Card>
       </main>
     );
   }
 
   if (error) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f3f6fa] p-6 text-[#0b1c30]">
-        <section className="w-full max-w-md rounded border border-[#fecaca] bg-[#fef2f2] p-6">
-          <h1 className="text-xl font-bold text-[#991b1b]">Error</h1>
-          <p className="mt-2 text-sm text-[#991b1b]">{error}</p>
-          <Link href="/dashboard" className="mt-5 inline-block text-sm font-semibold text-[#006194] underline">Return to dashboard</Link>
-        </section>
+      <main className="flex min-h-dvh items-center justify-center bg-[#F7F4EC] p-6 text-[#0D3C25]">
+        <Card className="w-full max-w-md border-[#FCA5A5]/60 bg-[#FEF2F2]">
+          <CardHeader title="Error" badge={<Badge variant="danger" size="sm">Error</Badge>} />
+          <p className="text-sm text-[#EF4444]">{error}</p>
+          <CardActions>
+            <Link href="/dashboard" className="text-sm font-semibold text-[#1E7A55] underline hover:text-[#0D3C25]">Return to dashboard</Link>
+          </CardActions>
+        </Card>
       </main>
     );
   }
 
   if (!data) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f3f6fa] p-6 text-[#0b1c30]">
-        <section className="w-full max-w-md rounded border border-[#dbe3eb] bg-white p-6">
-          <h1 className="text-xl font-bold text-[#0b1c30]">No account data</h1>
-          <p className="mt-2 text-sm text-[#526174]">Unable to load your personal data.</p>
-          <Link href="/dashboard" className="mt-5 inline-block text-sm font-semibold text-[#006194] underline">Return to dashboard</Link>
-        </section>
+      <main className="flex min-h-dvh items-center justify-center bg-[#F7F4EC] p-6 text-[#0D3C25]">
+        <Card className="w-full max-w-md">
+          <CardHeader title="No account data" />
+          <p className="text-sm text-[#0D3C25]/70">Unable to load your personal data.</p>
+          <CardActions>
+            <Link href="/dashboard" className="text-sm font-semibold text-[#1E7A55] underline hover:text-[#0D3C25]">Return to dashboard</Link>
+          </CardActions>
+        </Card>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f3f6fa] px-5 py-10 text-[#0b1c30] sm:px-8">
+    <main className="min-h-dvh bg-[#F7F4EC] px-5 py-10 text-[#0D3C25] sm:px-8">
       <section className="mx-auto max-w-3xl">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#006194]">Account</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">Account settings</h1>
-          </div>
-          <Link href="/dashboard" className="text-xs font-semibold text-[#006194] hover:text-[#00527c]">Back to dashboard</Link>
-        </div>
+        <Card>
+          <CardHeader
+            title="Account settings"
+            subtitle={<Link href="/dashboard" className="text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25] underline">Back to dashboard</Link>}
+          />
 
-        {notice && (
-          <p className="mb-6 rounded border border-[#bbf7d0] bg-[#ecfdf5] px-3 py-2 text-xs text-[#166534]" role="status">{notice}</p>
-        )}
-        {error && (
-          <p className="mb-6 rounded border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-xs text-[#991b1b]" role="alert">{error}</p>
-        )}
+          {notice && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{notice}</p>}
+          {error && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">{error}</p>}
 
-        <section className="rounded-2xl border border-[#dbe3eb] bg-white p-6 sm:p-8">
-          <h2 className="text-lg font-bold mb-6">Your personal data</h2>
+          <section>
+            <h2 className="text-lg font-bold text-[#0D3C25] text-balance mb-6">Your personal data</h2>
 
-          <div className="space-y-4">
-            <div className="border-b border-[#e2e8f0] pb-4">
-              <p className="text-[10px] font-bold uppercase tracking-wide text-[#718096]">Auth account</p>
-              <p className="mt-1 text-sm text-[#334155]"><strong>Email:</strong> {data.auth_user?.email ?? "Not available"}</p>
-              <p className="mt-1 text-sm text-[#334155]"><strong>User ID:</strong> {data.auth_user?.id ?? "Not available"}</p>
-              <p className="mt-1 text-sm text-[#334155]"><strong>Email confirmed:</strong> {data.auth_user?.email_confirmed_at ? "Yes" : "No"}</p>
-              <p className="mt-1 text-sm text-[#334155]"><strong>Account created:</strong> {data.auth_user?.created_at ?? "Not available"}</p>
+            <div className="space-y-4">
+              <CardHeader title="Auth account" badge={<Badge variant="default" size="sm">Auth</Badge>} />
+              <CardMeta>
+                <CardMetaItem label="Email" value={data.auth_user?.email ?? "Not available"} />
+                <CardMetaItem label="User ID" value={data.auth_user?.id ?? "Not available"} />
+                <CardMetaItem label="Email confirmed" value={data.auth_user?.email_confirmed_at ? "Yes" : "No"} />
+                <CardMetaItem label="Account created" value={data.auth_user?.created_at ?? "Not available"} />
+              </CardMeta>
+
+              {data.registration_application && (
+                <>
+                  <CardHeader title="Registration application" badge={<Badge variant="info" size="sm">Application</Badge>} />
+                  <CardMeta>
+                    <CardMetaItem label="Full name" value={data.registration_application.full_name} />
+                    <CardMetaItem label="Portal" value={data.registration_application.portal} />
+                    <CardMetaItem label="Organization" value={data.registration_application.organization_name ?? "Not stated"} />
+                    <CardMetaItem label="Phone" value={data.registration_application.phone ?? "Not stated"} />
+                    <CardMetaItem label="Status" value={<Badge variant={data.registration_application.status === "approved" ? "success" : data.registration_application.status === "pending" ? "warning" : "default"} size="sm">{data.registration_application.status}</Badge>} />
+                    <CardMetaItem label="Submitted" value={data.registration_application.submitted_at ?? "Not available"} />
+                  </CardMeta>
+                </>
+              )}
+
+              {data.user_authorization && (
+                <>
+                  <CardHeader title="Access authorization" badge={<Badge variant="success" size="sm">Authorized</Badge>} />
+                  <CardMeta>
+                    <CardMetaItem label="Role" value={data.user_authorization.role} />
+                    <CardMetaItem label="Access status" value={<Badge variant={data.user_authorization.access_status === "approved" ? "success" : data.user_authorization.access_status === "pending" ? "warning" : "default"} size="sm">{data.user_authorization.access_status}</Badge>} />
+                    <CardMetaItem label="Active" value={data.user_authorization.is_active ? "Yes" : "No"} />
+                    <CardMetaItem label="Granted" value={data.user_authorization.granted_at ?? "Not available"} />
+                  </CardMeta>
+                </>
+              )}
+
+              {data.owned_datasets.length > 0 && (
+                <>
+                  <CardHeader title="Datasets you own" badge={<Badge variant="warning" size="sm">{data.owned_datasets.length}</Badge>} />
+                  <p className="text-sm text-[#0D3C25]/70">{data.owned_datasets.length} dataset(s) owned — account deletion is blocked until these are withdrawn or transferred.</p>
+                  <ul className="mt-2 text-sm text-[#0D3C25]/70 list-disc list-inside space-y-1">
+                    {data.owned_datasets.map((ds) => (
+                      <li key={ds.id}>{ds.title} ({ds.access_level})</li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
 
-            {data.registration_application && (
-              <div className="border-b border-[#e2e8f0] pb-4">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-[#718096]">Registration application</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Full name:</strong> {data.registration_application.full_name}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Portal:</strong> {data.registration_application.portal}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Organization:</strong> {data.registration_application.organization_name ?? "Not stated"}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Phone:</strong> {data.registration_application.phone ?? "Not stated"}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Status:</strong> {data.registration_application.status}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Submitted:</strong> {data.registration_application.submitted_at ?? "Not available"}</p>
-              </div>
-            )}
+            <CardActions>
+              <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+                {exporting ? "Exporting…" : "Export personal data (JSON)"}
+              </Button>
+              <Button variant="danger" onClick={handleDelete} disabled={deleting || data.owned_datasets.length > 0}>
+                {deleting ? "Deleting…" : "Delete my account"}
+              </Button>
+            </CardActions>
 
-            {data.user_authorization && (
-              <div className="border-b border-[#e2e8f0] pb-4">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-[#718096]">Access authorization</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Role:</strong> {data.user_authorization.role}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Access status:</strong> {data.user_authorization.access_status}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Active:</strong> {data.user_authorization.is_active ? "Yes" : "No"}</p>
-                <p className="mt-1 text-sm text-[#334155]"><strong>Granted:</strong> {data.user_authorization.granted_at ?? "Not available"}</p>
-              </div>
-            )}
-
-            {data.owned_datasets.length > 0 && (
-              <div className="border-b border-[#e2e8f0] pb-4">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-[#718096]">Datasets you own</p>
-                <p className="mt-1 text-sm text-[#334155]">{data.owned_datasets.length} dataset(s) owned — account deletion is blocked until these are withdrawn or transferred.</p>
-                <ul className="mt-2 text-sm text-[#526174] list-disc list-inside space-y-1">
-                  {data.owned_datasets.map((ds) => (
-                    <li key={ds.id}>{ds.title} ({ds.access_level})</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <button
-              onClick={handleExport}
-              disabled={exporting}
-              className="inline-flex h-11 items-center justify-center rounded-md border border-[#cbd5e1] bg-white px-4 text-xs font-semibold text-[#334155] disabled:opacity-60 transition-colors hover:bg-[#f1f5f9]"
-            >
-              {exporting ? "Exporting…" : "Export personal data (JSON)"}
-            </button>
-
-            <button
-              onClick={handleDelete}
-              disabled={deleting || data.owned_datasets.length > 0}
-              className={`inline-flex h-11 items-center justify-center rounded-md border px-4 text-xs font-semibold transition-colors disabled:opacity-60 ${
-                data.owned_datasets.length > 0
-                  ? "border-[#cbd5e1] bg-[#f1f5f9] text-[#9ca3af] cursor-not-allowed"
-                  : "border-[#fecaca] text-[#991b1b] hover:bg-[#fef2f2]"
-              }`}
-            >
-              {deleting ? "Deleting…" : "Delete my account"}
-            </button>
-          </div>
-
-          <p className="mt-4 text-[10px] text-[#64748b]">
-            Exporting downloads a JSON file containing your personal data as stored by the platform. Deleting your account
-            removes or anonymises your personal data. Payment records and audit logs that the platform must legally keep
-            are retained in anonymised form. If you own datasets, you must withdraw or transfer them before deletion.
-          </p>
-        </section>
+            <p className="mt-4 text-xs text-[#0D3C25]/50 text-pretty">
+              Exporting downloads a JSON file containing your personal data as stored by the platform. Deleting your account
+              removes or anonymises your personal data. Payment records and audit logs that the platform must legally keep
+              are retained in anonymised form. If you own datasets, you must withdraw or transfer them before deletion.
+            </p>
+          </section>
+        </Card>
       </section>
     </main>
   );

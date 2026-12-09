@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../app/lib/supabase";
 import { adminKeys, loadAdminApprovals } from "./admin-queries";
+import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Textarea, Badge, Tag } from "../../components/ui";
 
 type RegistrationApplication = {
   id: string;
@@ -58,63 +59,72 @@ export default function AdminApprovals() {
     reviewMutation.mutate({ id, status: reviewAction, notes: reviewNotes.trim() });
   };
 
-  if (isLoading) return <p className="p-6 text-sm text-slate-600">Loading approvals…</p>;
-  if (error) return <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error.message}</p>;
+  if (isLoading) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading approvals…</div>;
+  if (error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{error.message}</p>;
   const applications = data?.applications ?? [];
 
   return (
     <div className="space-y-5">
       <section>
-        <p className="text-xs font-bold uppercase tracking-widest text-sky-800">Administration</p>
-        <h2 className="mt-1 text-2xl font-bold">Registration approvals</h2>
-        <p className="mt-2 text-sm text-slate-600">Review pending registration applications. Every decision is recorded and the applicant is notified.</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-[#1E7A55]">Administration</p>
+        <h2 className="mt-1 text-2xl font-bold text-[#0D3C25] text-balance">Registration approvals</h2>
+        <p className="mt-2 text-sm text-[#0D3C25]/70 text-pretty">Review pending registration applications. Every decision is recorded and the applicant is notified.</p>
       </section>
 
-      {errorMessage && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">{errorMessage}</p>}
-      {successMessage && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{successMessage}</p>}
+      {errorMessage && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-3 text-sm text-[#EF4444]">{errorMessage}</p>}
+      {successMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 p-3 text-sm text-[#0D3C25]">{successMessage}</p>}
 
       <section className="space-y-3">
-        {applications.length === 0 && <p className="text-sm text-slate-500">No pending applications.</p>}
+        {applications.length === 0 && <p className="text-sm text-[#0D3C25]/60">No pending applications.</p>}
         {applications.filter((a) => a.status === "pending").map((app) => (
-          <article key={app.id} className="border border-slate-200 bg-white p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1 text-sm text-slate-700">
-                <p className="font-semibold text-slate-900">{app.full_name}</p>
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-sky-800">{app.portal === "student" ? "Student" : "Professional / Organisation"}</p>
-                <p>{app.email}</p>
-                {app.organization_name && <p>Organisation: {app.organization_name} ({app.organization_type ?? "—"})</p>}
-                {app.occupation && <p>Occupation: {app.occupation}</p>}
-                <p className="text-[10px] text-slate-500">Submitted {new Date(app.submitted_at).toLocaleString()}</p>
-              </div>
-              {reviewingId === app.id ? (
-                <div className="flex flex-col gap-2 w-full sm:w-auto">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Review notes
-                    <textarea value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 focus:border-sky-500 focus:outline-none" rows={3} placeholder="Required: reason for approval or rejection" />
+          <Card key={app.id}>
+            <CardHeader
+              title={app.full_name}
+              badge={<Badge variant="info" size="sm">{app.portal === "student" ? "Student" : "Professional / Organisation"}</Badge>}
+            />
+            <CardMeta>
+              <CardMetaItem label="Email" value={app.email} />
+              {app.organization_name && <CardMetaItem label="Organization" value={`${app.organization_name} (${app.organization_type ?? "—"})`} />}
+              {app.occupation && <CardMetaItem label="Occupation" value={app.occupation} />}
+              <CardMetaItem label="Submitted" value={new Date(app.submitted_at).toLocaleString()} />
+            </CardMeta>
+
+            {reviewingId === app.id ? (
+              <Card>
+                <Textarea
+                  label="Review notes (required)"
+                  id={`review-notes-${app.id}`}
+                  value={reviewNotes}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                  placeholder="Reason for approval or rejection"
+                  className="mb-3"
+                  rows={3}
+                />
+                <div className="flex items-center gap-4 mb-3">
+                  <label className="flex items-center gap-1 text-sm text-[#0D3C25]/70">
+                    <input type="radio" name={`action-${app.id}`} value="approved" checked={reviewAction === "approved"} onChange={() => setReviewAction("approved")} className="text-[#0D3C25] focus:ring-[#62F8B3]" />
+                    Approve
                   </label>
-                  <div className="flex gap-2">
-                    <label className="flex items-center gap-1 text-sm">
-                      <input type="radio" name="action" value="approved" checked={reviewAction === "approved"} onChange={() => setReviewAction("approved")} />
-                      Approve
-                    </label>
-                    <label className="flex items-center gap-1 text-sm">
-                      <input type="radio" name="action" value="rejected" checked={reviewAction === "rejected"} onChange={() => setReviewAction("rejected")} />
-                      Reject
-                    </label>
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => handleReview(app.id)} className="h-9 rounded bg-sky-900 px-3 text-xs font-semibold text-white hover:bg-sky-800">Submit review</button>
-                    <button onClick={() => setReviewingId(null)} className="h-9 rounded border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-                  </div>
+                  <label className="flex items-center gap-1 text-sm text-[#0D3C25]/70">
+                    <input type="radio" name={`action-${app.id}`} value="rejected" checked={reviewAction === "rejected"} onChange={() => setReviewAction("rejected")} className="text-[#0D3C25] focus:ring-[#62F8B3]" />
+                    Reject
+                  </label>
                 </div>
-              ) : (
-                <button onClick={() => setReviewingId(app.id)} className="h-9 rounded bg-sky-900 px-3 text-xs font-semibold text-white hover:bg-sky-800">Review</button>
-              )}
-            </div>
-            {app.verificationDocumentUrl && !app.verificationDocumentUnavailable && (
-              <p className="mt-2 text-xs text-sky-800">Verification document available</p>
+                <CardActions>
+                  <Button variant="primary" onClick={() => handleReview(app.id)}>Submit review</Button>
+                  <Button variant="ghost" onClick={() => setReviewingId(null)}>Cancel</Button>
+                </CardActions>
+              </Card>
+            ) : (
+              <CardActions>
+                <Button variant="primary" size="sm" onClick={() => setReviewingId(app.id)}>Review</Button>
+              </CardActions>
             )}
-          </article>
+
+            {app.verificationDocumentUrl && !app.verificationDocumentUnavailable && (
+              <Tag variant="outlined" className="mt-3">Verification document available</Tag>
+            )}
+          </Card>
         ))}
       </section>
     </div>

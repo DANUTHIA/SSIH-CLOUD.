@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -49,6 +49,7 @@ type Dataset = {
     transform?: string;
   }> | null;
   problem_reports_count: number;
+  geom?: GeoJSON.Geometry;
 };
 
 type AccessRequest = {
@@ -58,8 +59,12 @@ type AccessRequest = {
   requested_format: DatasetFormat;
 };
 
-const fieldClass = "mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]";
-const buttonClass = "inline-flex min-h-9 items-center justify-center rounded bg-[#006194] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-50";
+type SpatialSearchResult = {
+  results: Dataset[];
+  total: number;
+  limit: number;
+  offset: number;
+};
 
 export default function SpatialSearchPage() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
@@ -81,10 +86,68 @@ export default function SpatialSearchPage() {
   });
   const [requestingDataset, setRequestingDataset] = useState<Dataset | null>(null);
   const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
-  const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | null>(null);
-  const [spatialFilter, setSpatialFilter] = useState<GeoJSON.Polygon | null>(null);
+  const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
+  const [spatialFilter, setSpatialFilter] = useState<GeoJSON.Polygon | GeoJSON.MultiPolygon | null>(null);
   const [drawMode, setDrawMode] = useState<"none" | "rectangle" | "polygon">("none");
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [searchPage, setSearchPage] = useState(0);
   const router = useRouter();
+
+  const performSpatialSearch = useCallback(async () => {
+    if (!supabase || !userId) return;
+    if (!spatialFilter) return;
+
+    setIsSearching(true);
+    setStatusMessage("Searching datasets in area...");
+
+    try {
+      const response = await fetch("/api/search/spatial", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          geometry: spatialFilter,
+          filters: {
+            documentType: filters.documentType || undefined,
+            year: filters.year ? parseInt(filters.year) : undefined,
+            county: filters.county || undefined,
+            format: filters.format || undefined,
+            organization: filters.organization || undefined,
+            publisher: filters.publisher || undefined,
+            access: filters.access || undefined,
+            keyword: filters.keyword || undefined,
+          },
+          limit: 50,
+          offset: searchPage * 50,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: "Search failed" }));
+        throw new Error(error.error || "Spatial search failed");
+      }
+
+      const data: SpatialSearchResult = await response.json();
+      setDatasets(data.results);
+      setSearchTotal(data.total);
+      setStatusMessage(`Found ${data.total} dataset(s) in the selected area.`);
+    } catch (e) {
+      setStatusMessage(`Search error: ${e instanceof Error ? e.message : "Unknown error"}`);
+    } finally {
+      setIsSearching(false);
+    }
+  }, [supabase, userId, spatialFilter, filters, searchPage]);
+
+  useEffect(() => {
+    if (spatialFilter) {
+      performSpatialSearch();
+    } else {
+      setDatasets([]);
+      setSearchTotal(0);
+    }
+  }, [performSpatialSearch]);
 
   useEffect(() => {
     let active = true;
@@ -170,42 +233,9 @@ export default function SpatialSearchPage() {
     };
   }, [router]);
 
-  const filteredDatasets = useMemo(() => {
-    return datasets.filter((dataset) => {
-      const keyword = filters.keyword.trim().toLowerCase();
-      const matchesKeyword = !keyword || [
-        dataset.title,
-        dataset.document_type,
-        dataset.year,
-        dataset.county,
-        dataset.format,
-        dataset.owner_organization,
-        dataset.publisher,
-        dataset.description,
-      ].join(" ").toLowerCase().includes(keyword);
-      
-      // Spatial filter placeholder - would use PostGIS ST_Intersects in production
-      let matchesSpatial = true;
-      if (spatialFilter && dataset.extent) {
-        matchesSpatial = true;
-      }
-      
-      return matchesKeyword
-        && matchesSpatial
-        && (!filters.documentType || dataset.document_type === filters.documentType)
-        && (!filters.year || String(dataset.year) === filters.year)
-        && (!filters.county || dataset.county.toLowerCase().includes(filters.county.trim().toLowerCase()))
-        && (!filters.format || dataset.format === filters.format)
-        && (!filters.organization || dataset.owner_organization.toLowerCase().includes(filters.organization.trim().toLowerCase()))
-        && (!filters.publisher || (dataset.publisher?.toLowerCase().includes(filters.publisher.trim().toLowerCase()) ?? false))
-        && (!filters.access || dataset.access_level === filters.access);
-    });
-  }, [datasets, filters, spatialFilter]);
-
-  const requestForDataset = (datasetId: string) => requests.find((request) => request.dataset_id === datasetId);
-
   const updateFilter = (key: keyof typeof filters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
+    setSearchPage(0);
   };
 
   const handleRequestAccess = async (event: FormEvent<HTMLFormElement>) => {
@@ -252,59 +282,124 @@ export default function SpatialSearchPage() {
     router.replace("/login");
   };
 
+  const requestForDataset = (datasetId: string) => requests.find((request) => request.dataset_id === datasetId);
+
+  const clearSpatialFilter = () => {
+    setSpatialFilter(null);
+    setDrawMode("none");
+    setSearchPage(0);
+  };
+
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
       <main className="min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-          <section className="flex flex-col justify-between gap-4 border-b border-[#dbe3eb] pb-5 sm:flex-row sm:items-end">
+          <section className="flex flex-col justify-between gap-4 border-b border-[#1E7A55]/20 pb-5 sm:flex-row sm:items-end">
             <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Spatial search</p>
-              <h1 className="text-2xl font-bold tracking-tight text-[#0b1c30]">Search datasets by location</h1>
-              <p className="mt-1 max-w-2xl text-sm text-[#526174]">Draw an area on the map to find datasets that intersect with it. Combine with text and metadata filters for precise results.</p>
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Spatial search</p>
+              <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Search datasets by location</h1>
+              <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Draw an area on the map to find datasets that intersect with it. Combine with text and metadata filters for precise results.</p>
             </div>
           </section>
 
           <section className="grid gap-4 lg:grid-cols-[280px_1fr]">
             {/* Filters sidebar */}
-            <aside className="space-y-4 overflow-y-auto max-h-[calc(100vh-8rem)] p-4 border border-[#dbe3eb] bg-white rounded-lg sticky top-20">
+            <aside className="space-y-4 overflow-y-auto max-h-[calc(100vh-8rem)] p-4 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl sticky top-20">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#0b1c30]">Filters</h2>
-                <button onClick={() => { setFilters({ keyword: "", documentType: "", year: "", county: "", format: "", organization: "", publisher: "", access: "" }); setSpatialFilter(null); }} className="text-xs text-[#006194] hover:underline">Clear all</button>
+                <h2 className="text-sm font-bold text-[#0D3C25]">Filters</h2>
+                <button
+                  onClick={() => { setFilters({ keyword: "", documentType: "", year: "", county: "", format: "", organization: "", publisher: "", access: "" }); clearSpatialFilter(); }}
+                  className="text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                >
+                  Clear all
+                </button>
               </div>
 
               <div className="space-y-3">
-                <label className="text-[11px] font-semibold text-[#334155]">Keyword
-                  <input value={filters.keyword} onChange={(e) => updateFilter("keyword", e.target.value)} className={fieldClass} placeholder="Title, description, keyword" />
+                <label htmlFor="search-keyword" className="text-xs font-semibold text-[#0D3C25]/70">
+                  Keyword
+                  <input
+                    id="search-keyword"
+                    value={filters.keyword}
+                    onChange={(e) => updateFilter("keyword", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Title, description, keyword"
+                  />
                 </label>
-                <label className="text-[11px] font-semibold text-[#334155]">Document type
-                  <select value={filters.documentType} onChange={(e) => updateFilter("documentType", e.target.value)} className={fieldClass}>
+                <label htmlFor="search-documentType" className="text-xs font-semibold text-[#0D3C25]/70">
+                  Document type
+                  <select
+                    id="search-documentType"
+                    value={filters.documentType}
+                    onChange={(e) => updateFilter("documentType", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  >
                     <option value="">All document types</option>
                     {documentTypes.map((type) => <option key={type}>{type}</option>)}
                   </select>
                 </label>
-                <label className="text-[11px] font-semibold text-[#334155]">Year
-                  <select value={filters.year} onChange={(e) => updateFilter("year", e.target.value)} className={fieldClass}>
+                <label htmlFor="search-year" className="text-xs font-semibold text-[#0D3C25]/70">
+                  Year
+                  <select
+                    id="search-year"
+                    value={filters.year}
+                    onChange={(e) => updateFilter("year", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  >
                     <option value="">All years</option>
                     {Array.from(new Set(datasets.map((d) => d.year))).sort((a, b) => b - a).map((year) => <option key={year}>{year}</option>)}
                   </select>
                 </label>
-                <label className="text-[11px] font-semibold text-[#334155]">County / location
-                  <input value={filters.county} onChange={(e) => updateFilter("county", e.target.value)} className={fieldClass} placeholder="e.g. Kisumu" />
+                <label htmlFor="search-county" className="text-xs font-semibold text-[#0D3C25]/70">
+                  County / location
+                  <input
+                    id="search-county"
+                    value={filters.county}
+                    onChange={(e) => updateFilter("county", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="e.g. Kisumu"
+                  />
                 </label>
-                <label className="text-[11px] font-semibold text-[#334155]">Data format
-                  <select value={filters.format} onChange={(e) => updateFilter("format", e.target.value)} className={fieldClass}>
+                <label htmlFor="search-format" className="text-xs font-semibold text-[#0D3C25]/70">
+                  Data format
+                  <select
+                    id="search-format"
+                    value={filters.format}
+                    onChange={(e) => updateFilter("format", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  >
                     <option value="">All formats</option>
                     {datasetFormats.map((format) => <option key={format.value}>{format.value}</option>)}
                   </select>
                 </label>
-                <label className="text-[11px] font-semibold text-[#334155]">Uploader / organization
-                  <input value={filters.organization} onChange={(e) => updateFilter("organization", e.target.value)} className={fieldClass} placeholder="Organization name" />
+                <label htmlFor="search-organization" className="text-xs font-semibold text-[#0D3C25]/70">
+                  Uploader / organization
+                  <input
+                    id="search-organization"
+                    value={filters.organization}
+                    onChange={(e) => updateFilter("organization", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Organization name"
+                  />
                 </label>
-                <label className="text-[11px] font-semibold text-[#334155]">Publisher
-                  <input value={filters.publisher} onChange={(e) => updateFilter("publisher", e.target.value)} className={fieldClass} placeholder="Publisher name" />
+                <label htmlFor="search-publisher" className="text-xs font-semibold text-[#0D3C25]/70">
+                  Publisher
+                  <input
+                    id="search-publisher"
+                    value={filters.publisher}
+                    onChange={(e) => updateFilter("publisher", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Publisher name"
+                  />
                 </label>
-                <label className="text-[11px] font-semibold text-[#334155]">Access level
-                  <select value={filters.access} onChange={(e) => updateFilter("access", e.target.value)} className={fieldClass}>
+                <label htmlFor="search-access" className="text-xs font-semibold text-[#0D3C25]/70">
+                  Access level
+                  <select
+                    id="search-access"
+                    value={filters.access}
+                    onChange={(e) => updateFilter("access", e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  >
                     <option value="">Open and Restricted</option>
                     <option value="open">Open</option>
                     <option value="restricted">Restricted</option>
@@ -312,20 +407,39 @@ export default function SpatialSearchPage() {
                 </label>
               </div>
 
-              <div className="pt-4 border-t border-[#e2e8f0]">
-                <h3 className="text-sm font-bold text-[#0b1c30] mb-3">Spatial filter</h3>
+              <div className="pt-4 border-t border-[#1E7A55]/20">
+                <h3 className="text-sm font-bold text-[#0D3C25] mb-3">Spatial filter</h3>
                 <div className="flex gap-2">
-                  <button onClick={() => setDrawMode("rectangle")} disabled={drawMode !== "none"} className={`flex-1 h-10 rounded border text-xs font-semibold ${drawMode === "rectangle" ? "bg-[#006194] text-white border-[#006194]" : "text-[#334155] border-[#cbd5e1] hover:bg-white"}`}>Draw rectangle</button>
-                  <button onClick={() => setDrawMode("polygon")} disabled={drawMode !== "none"} className={`flex-1 h-10 rounded border text-xs font-semibold ${drawMode === "polygon" ? "bg-[#006194] text-white border-[#006194]" : "text-[#334155] border-[#cbd5e1] hover:bg-white"}`}>Draw polygon</button>
+                  <button
+                    onClick={() => setDrawMode("rectangle")}
+                    disabled={drawMode !== "none"}
+                    className={`flex-1 h-10 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${drawMode === "rectangle" ? "bg-[#0D3C25] text-[#F7F4EC] border-[#0D3C25]" : "text-[#0D3C25]/70 border-[#1E7A55]/30 hover:bg-[#0D3C25]/5"}`}
+                    aria-pressed={drawMode === "rectangle"}
+                  >
+                    Draw rectangle
+                  </button>
+                  <button
+                    onClick={() => setDrawMode("polygon")}
+                    disabled={drawMode !== "none"}
+                    className={`flex-1 h-10 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${drawMode === "polygon" ? "bg-[#0D3C25] text-[#F7F4EC] border-[#0D3C25]" : "text-[#0D3C25]/70 border-[#1E7A55]/30 hover:bg-[#0D3C25]/5"}`}
+                    aria-pressed={drawMode === "polygon"}
+                  >
+                    Draw polygon
+                  </button>
                 </div>
                 {drawMode !== "none" && (
-                  <button onClick={() => { setDrawMode("none"); setSpatialFilter(null); }} className="mt-2 w-full h-10 rounded border border-[#fecaca] bg-white text-rose-700 text-xs font-semibold hover:bg-rose-50">Clear spatial filter</button>
+                  <button
+                    onClick={clearSpatialFilter}
+                    className="mt-2 w-full h-10 rounded-lg border border-[#62F8B3]/40 bg-[#F7F4EC] text-[#1E7A55] text-xs font-semibold transition-colors duration-200 hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                  >
+                    Clear spatial filter
+                  </button>
                 )}
                 {spatialFilter && (
-                  <p className="mt-2 text-xs text-[#28704c]">Spatial filter active — {drawMode} drawn</p>
+                  <p className="mt-2 text-xs text-[#1E7A55]">Spatial filter active — {drawMode} drawn</p>
                 )}
-                <div className="mt-3 h-64 rounded border border-[#dbe3eb] bg-slate-50 flex items-center justify-center text-slate-500 text-sm">
-                  Map drawing area (Leaflet/MapLibre integration)
+                <div className="mt-3 h-64 rounded-lg border border-[#1E7A55]/20 bg-[#F7F4EC] flex items-center justify-center text-[#0D3C25]/50 text-sm" aria-label="Map drawing area placeholder - Leaflet/MapLibre integration pending">
+                  Map drawing area (map integration pending)
                 </div>
               </div>
             </aside>
@@ -333,12 +447,13 @@ export default function SpatialSearchPage() {
             {/* Results */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#0b1c30]">Search results</h2>
-                <span className="text-xs text-[#64748b]">{filteredDatasets.length} records</span>
+                <h2 className="text-sm font-bold text-[#0D3C25]">Search results</h2>
+                <span className="text-xs text-[#0D3C25]/50 tabular-nums">{searchTotal || datasets.length} record(s)</span>
               </div>
-              {loadError && <p role="alert" className="border-l-2 border-rose-600 bg-rose-50 px-3 py-2 text-xs text-rose-900">{loadError}</p>}
-              {statusMessage && <p role="status" className="border-l-2 border-[#0284c7] bg-[#f1f8fc] px-3 py-2 text-xs text-[#334155]">{statusMessage}</p>}
-              {filteredDatasets.map((dataset) => {
+              {loadError && <p role="alert" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{loadError}</p>}
+              {statusMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>}
+              {isSearching && <div className="h-2 bg-[#62F8B3]/20 animate-pulse" aria-hidden="true" />}
+              {datasets.map((dataset) => {
                 const request = requestForDataset(dataset.id);
                 return (
                   <DatasetCard
@@ -358,7 +473,28 @@ export default function SpatialSearchPage() {
                   />
                 );
               })}
-              {filteredDatasets.length === 0 && <p className="border border-dashed border-[#cbd5e1] bg-white px-4 py-10 text-center text-sm text-[#64748b]">{loadError ? "Catalogue data is unavailable until the database migration is applied." : "No datasets match the selected filters."}</p>}
+              {datasets.length === 0 && !isSearching && (
+                <div className="border border-dashed border-[#1E7A55]/30 bg-[#F7F4EC] rounded-xl px-4 py-10 text-center">
+                  <p className="text-sm text-[#0D3C25]/70">{loadError ? "Catalogue data is unavailable until the database migration is applied." : spatialFilter ? "No datasets found in the selected area." : "Draw a spatial filter to search for datasets."}</p>
+                  {!loadError && !spatialFilter && (
+                    <button
+                      type="button"
+                      onClick={() => { setFilters({ keyword: "", documentType: "", year: "", county: "", format: "", organization: "", publisher: "", access: "" }); clearSpatialFilter(); }}
+                      className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25]"
+                    >
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              )}
+              {searchTotal > 50 && (
+                <div className="flex items-center justify-center gap-2">
+                  <Button variant="ghost" size="sm" disabled={searchPage === 0} onClick={() => setSearchPage(p => p - 1)}>Previous</Button>
+                  <span className="text-xs text-[#0D3C25]/50">Page {searchPage + 1}</span>
+                  <Button variant="ghost" size="sm" disabled={(searchPage + 1) * 50 >= searchTotal} onClick={() => setSearchPage(p => p + 1)}>Next</Button>
+                </div>
+              )}
             </section>
           </section>
         </div>

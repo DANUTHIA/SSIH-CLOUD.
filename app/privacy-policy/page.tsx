@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Card, CardHeader, CardActions, Button, Tag } from "../../components/ui";
 
 const sections = [
   {
@@ -40,41 +41,40 @@ const sections = [
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="bg-[#f3f6fa] text-[#0b1c30]">
+    <main className="min-h-dvh bg-[#F7F4EC] text-[#0D3C25]">
       <div className="mx-auto max-w-4xl px-5 py-12 sm:px-8">
-        <div className="mb-8">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#006194]">Legal</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Privacy Policy</h1>
-          <p className="mt-3 text-sm text-[#526174]">Last updated: 5 November 2026</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#dbe3eb] bg-white p-6 shadow-[0_10px_30px_rgba(15,23,42,0.04)] sm:p-8">
-          <p className="text-base leading-7 text-[#334155]">
-            This Privacy Policy explains how Sovereign Spatial collects, uses, stores, and protects personal information when you access or use our website, dashboards, applications, and related services (the “Services”). By using the Services, you agree to this policy.
+        <Card>
+          <CardHeader
+            title="Privacy Policy"
+            subtitle="Last updated: 5 November 2026"
+            badge={<Tag variant="outlined">Legal</Tag>}
+          />
+          <p className="text-base leading-7 text-[#0D3C25]/70 text-pretty">
+            This Privacy Policy explains how Sovereign Spatial collects, uses, stores, and protects personal information when you access or use our website, dashboards, applications, and related services (the "Services"). By using the Services, you agree to this policy.
           </p>
 
           <div className="mt-8 space-y-7">
             {sections.map((section) => (
               <section key={section.title}>
-                <h2 className="text-lg font-bold text-[#0f172a]">{section.title}</h2>
-                <p className="mt-2 text-sm leading-7 text-[#334155]">{section.body}</p>
+                <h2 className="text-lg font-bold text-[#0D3C25] text-balance">{section.title}</h2>
+                <p className="mt-2 text-sm leading-7 text-[#0D3C25]/70 text-pretty">{section.body}</p>
               </section>
             ))}
           </div>
 
-          <div className="mt-8 rounded-xl border border-[#dbe3eb] bg-[#f8fbff] p-4 text-sm leading-7 text-[#334155]">
-            <p className="font-semibold text-[#0f172a]">Contact us</p>
-            <p className="mt-2">Sovereign Spatial</p>
-            <p>Email: privacy@yourdomain.com</p>
-            <p>Replace this with your official privacy contact address before publication.</p>
-          </div>
+          <Card className="mt-8 border-[#62F8B3]/30 bg-[#62F8B3]/5">
+            <p className="font-semibold text-[#0D3C25]">Contact us</p>
+            <p className="mt-2 text-sm text-[#0D3C25]/70">Sovereign Spatial</p>
+            <p className="text-sm text-[#0D3C25]/70">Email: privacy@yourdomain.com</p>
+            <p className="text-sm text-[#0D3C25]/50">Replace this with your official privacy contact address before publication.</p>
+          </Card>
 
-          <div className="mt-8">
-            <Link href="/" className="inline-flex h-11 items-center justify-center rounded bg-[#006194] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c]">
+          <CardActions>
+            <Link href="/" className="inline-flex h-10 items-center justify-center rounded-lg border border-[#62F8B3]/40 bg-[#F7F4EC] px-4 text-xs font-semibold text-[#1E7A55] transition-colors duration-200 hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
               Back to home
             </Link>
-          </div>
-        </div>
+          </CardActions>
+        </Card>
       </div>
     </main>
   );

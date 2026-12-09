@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
 import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 
-type SignUpPath = "student" | "researcher" | "professional";
+type SignUpPath = "student" | "researcher" | "professional" | "administrator" | "organization";
 
 type StudentFormState = {
   fullName: string;
@@ -34,6 +34,26 @@ type ProfessionalFormState = {
   organizationName: string;
   organizationType: string;
   professionalEmail: string;
+  phone: string;
+  role: string;
+  password: string;
+  confirmPassword: string;
+};
+
+type AdministratorFormState = {
+  fullName: string;
+  adminEmail: string;
+  adminAccessCode: string;
+  password: string;
+  confirmPassword: string;
+};
+
+type OrganizationFormState = {
+  fullName: string;
+  organizationName: string;
+  organizationType: string;
+  organizationRegistrationNumber: string;
+  orgEmail: string;
   phone: string;
   role: string;
   password: string;
@@ -72,6 +92,26 @@ const professionalDefaults: ProfessionalFormState = {
   confirmPassword: "",
 };
 
+const administratorDefaults: AdministratorFormState = {
+  fullName: "",
+  adminEmail: "",
+  adminAccessCode: "",
+  password: "",
+  confirmPassword: "",
+};
+
+const organizationDefaults: OrganizationFormState = {
+  fullName: "",
+  organizationName: "",
+  organizationType: "",
+  organizationRegistrationNumber: "",
+  orgEmail: "",
+  phone: "",
+  role: "",
+  password: "",
+  confirmPassword: "",
+};
+
 function validatePasswordStrength(password: string): string | null {
   if (password.length < 8) {
     return "Password must be at least 8 characters long.";
@@ -85,12 +125,83 @@ function validatePasswordStrength(password: string): string | null {
   return null;
 }
 
+function C2Mark({ className = "h-9 w-9" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 100"
+      fill="none"
+      className={className}
+      role="img"
+      aria-label="SSIH logo"
+    >
+      <rect width="100" height="100" rx="16" fill="#0D3C25" />
+      <path
+        d="M25 50 C30 35, 45 35, 50 50 C55 65, 70 65, 75 50"
+        stroke="#62F8B3"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <circle cx="30" cy="42" r="5" fill="#62F8B3" />
+      <circle cx="50" cy="50" r="5" fill="#62F8B3" />
+      <circle cx="70" cy="58" r="5" fill="#62F8B3" />
+      <circle cx="40" cy="58" r="5" fill="#62F8B3" />
+      <circle cx="60" cy="42" r="5" fill="#62F8B3" />
+      <circle cx="50" cy="50" r="8" fill="none" stroke="#62F8B3" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function AssemblingKenyaMap({ className = "w-full h-[280px]" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 400 280"
+      fill="none"
+      className={className}
+      preserveAspectRatio="xMidYMid slice"
+      role="img"
+      aria-label="Kenya map fragments assembling into complete map with nodes lighting up"
+    >
+      <rect width="400" height="280" fill="#F7F4EC" />
+      <path d="M80 180c25-15 60-10 95-30 30-18 45-45 85-55 45-12 70 15 115-8 40-20 55-55 130-50" stroke="#1E7A55" strokeOpacity="0.3" strokeWidth="1.5" strokeDasharray="6 8" />
+      <path d="M70 200c20-12 50-25 80-45 25-15 35-40 70-50 40-12 60 5 100-3 35-8 45-35 115-30" stroke="#1E7A55" strokeOpacity="0.2" strokeWidth="1" />
+      <path d="M180 120 195 135 188 155 198 170 192 185 202 195 200 210 212 220" stroke="#62F8B3" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M180 120 195 135 188 155 198 170 192 185 202 195 200 210 212 220" stroke="#62F8B3" strokeWidth="0.8" strokeLinecap="round" strokeLinejoin="round" opacity="0.6" />
+      <circle cx="175" cy="115" r="5" fill="#62F8B3" stroke="#F7F4EC" strokeWidth="1.5" />
+      <circle cx="205" cy="205" r="5" fill="#62F8B3" stroke="#F7F4EC" strokeWidth="1.5" />
+      <circle cx="218" cy="270" r="5" fill="#62F8B3" stroke="#F7F4EC" strokeWidth="1.5" />
+      <circle cx="280" cy="140" r="3" fill="#F7F4EC" stroke="#62F8B3" strokeWidth="1" />
+      <circle cx="140" cy="160" r="3" fill="#F7F4EC" stroke="#62F8B3" strokeWidth="1" />
+      <circle cx="280" cy="140" r="8" stroke="#62F8B3" strokeOpacity="0.4" />
+      <circle cx="140" cy="160" r="8" stroke="#62F8B3" strokeOpacity="0.4" />
+      <circle cx="90" cy="210" r="4" fill="#62F8B3" />
+      <circle cx="130" cy="80" r="4" fill="#62F8B3" />
+      <circle cx="240" cy="60" r="4" fill="#62F8B3" />
+      <circle cx="330" cy="200" r="4" fill="#62F8B3" />
+      <circle cx="360" cy="100" r="4" fill="#62F8B3" />
+      <circle cx="260" cy="230" r="4" fill="#62F8B3" />
+      <circle cx="60" cy="140" r="4" fill="#62F8B3" />
+      <circle cx="380" cy="170" r="4" fill="#62F8B3" />
+      <rect x="60" y="40" width="280" height="200" rx="4" fill="none" stroke="#1E7A55" strokeWidth="1.5" strokeDasharray="8 4" />
+      <path d="M120 100 140 110 155 95" stroke="#62F8B3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+      <path d="M220 100 240 110 255 95" stroke="#62F8B3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+      <path d="M120 180 140 190 155 175" stroke="#62F8B3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+      <path d="M220 180 240 190 255 175" stroke="#62F8B3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+    </svg>
+  );
+}
+
 export default function SignUpPage() {
   const router = useRouter();
   const [selectedPath, setSelectedPath] = useState<SignUpPath>("student");
   const [studentForm, setStudentForm] = useState<StudentFormState>(studentDefaults);
   const [researcherForm, setResearcherForm] = useState<ResearcherFormState>(researcherDefaults);
   const [professionalForm, setProfessionalForm] = useState<ProfessionalFormState>(professionalDefaults);
+  const [administratorForm, setAdministratorForm] = useState<AdministratorFormState>(administratorDefaults);
+  const [organizationForm, setOrganizationForm] = useState<OrganizationFormState>(organizationDefaults);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -117,6 +228,14 @@ export default function SignUpPage() {
 
   const handleProfessionalChange = (field: keyof ProfessionalFormState, value: string) => {
     setProfessionalForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleAdministratorChange = (field: keyof AdministratorFormState, value: string) => {
+    setAdministratorForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleOrganizationChange = (field: keyof OrganizationFormState, value: string) => {
+    setOrganizationForm((current) => ({ ...current, [field]: value }));
   };
 
   const submitEmailSignUp = async (
@@ -302,385 +421,610 @@ export default function SignUpPage() {
     }
   };
 
-  const inputClassName =
-    "mt-1.5 h-11 w-full rounded-md border border-[#cbd5e1] bg-white px-3 text-sm text-[#0f172a] placeholder:text-[#94a3b8] focus:border-[#0284c7] focus:outline-none focus:ring-2 focus:ring-[#dbeefe]";
+  const handleAdministratorSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (rateLimitUntil && Date.now() < rateLimitUntil) {
+      setError("Too many sign-up attempts. Please wait a few minutes and try again.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      if (!supabase) {
+        throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+      }
+
+      const passwordError = validatePasswordStrength(administratorForm.password);
+      if (passwordError) throw new Error(passwordError);
+      if (administratorForm.password !== administratorForm.confirmPassword) {
+        throw new Error("Passwords do not match.");
+      }
+
+      if (!termsAccepted) {
+        throw new Error("You must accept the Terms and Conditions to register.");
+      }
+
+      const email = administratorForm.adminEmail.trim().toLowerCase();
+      await submitEmailSignUp(email, administratorForm.password, {
+        full_name: administratorForm.fullName.trim(),
+        user_type: "administrator",
+        admin_access_code: administratorForm.adminAccessCode.trim(),
+        terms_accepted: "true",
+        terms_accepted_at: new Date().toISOString(),
+      }, "administrator");
+    } catch (submitError: unknown) {
+      const message = submitError instanceof Error ? submitError.message : "Unable to submit administrator registration.";
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOrganizationSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (rateLimitUntil && Date.now() < rateLimitUntil) {
+      setError("Too many sign-up attempts. Please wait a few minutes and try again.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      if (!supabase) {
+        throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+      }
+
+      const passwordError = validatePasswordStrength(organizationForm.password);
+      if (passwordError) throw new Error(passwordError);
+      if (organizationForm.password !== organizationForm.confirmPassword) {
+        throw new Error("Passwords do not match.");
+      }
+
+      if (!termsAccepted) {
+        throw new Error("You must accept the Terms and Conditions to register.");
+      }
+
+      const email = organizationForm.orgEmail.trim().toLowerCase();
+      await submitEmailSignUp(email, organizationForm.password, {
+        full_name: organizationForm.fullName.trim(),
+        user_type: "organization",
+        organization_name: organizationForm.organizationName.trim(),
+        organization_type: organizationForm.organizationType.trim(),
+        organization_registration_number: organizationForm.organizationRegistrationNumber.trim(),
+        role: organizationForm.role.trim(),
+        phone: organizationForm.phone.trim(),
+        terms_accepted: "true",
+        terms_accepted_at: new Date().toISOString(),
+      }, "organization");
+    } catch (submitError: unknown) {
+      const message = submitError instanceof Error ? submitError.message : "Unable to submit organization registration.";
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const inputId = (field: string) => `signup-${selectedPath}-${field}`;
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f3f6fa] text-[#0b1c30]">
-      <div
-        className="absolute inset-0 bg-cover bg-center opacity-90"
-        style={{
-          backgroundImage: "url('/Gemini_Generated_Image_ymun4iymun4iymun.jfif')",
-        }}
-      />
-      <div className="absolute inset-0 bg-[#f3f6fa]/35" />
-
-      <header className="relative z-10 flex h-16 items-center justify-between border-b border-[#cbd5e1] bg-white/80 px-5 backdrop-blur-sm sm:px-8">
-        <Link href="/" className="flex items-center gap-3" aria-label="Sovereign Spatial home">
-          <span className="flex h-9 w-9 items-center justify-center rounded bg-[#006194] text-[10px] font-bold tracking-wide text-white">KE</span>
+    <main className="relative min-h-dvh overflow-hidden bg-[#F7F4EC] text-[#0D3C25]">
+      <header className="relative z-10 flex h-16 items-center justify-between border-b border-[#1E7A55]/20 bg-[#F7F4EC] px-5 sm:px-8">
+        <Link href="/" className="flex items-center gap-3" aria-label="Sovereign Spatial Intelligence Hub home">
+          <C2Mark />
           <span>
             <span className="block text-xs font-bold uppercase tracking-wide">Sovereign Spatial</span>
-            <span className="hidden text-[11px] text-[#64748b] sm:block">Republic of Kenya National GIS Data Mesh</span>
+            <span className="hidden text-xs text-[#0D3C25]/60 sm:block">Kenya National GIS Data Mesh</span>
           </span>
         </Link>
-        <Link href="/login" className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#006194] hover:text-[#00527c]">
+        <Link href="/login" className="text-xs font-semibold uppercase tracking-wide text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
           Sign in
         </Link>
       </header>
 
       <div className="relative z-10 mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl items-center gap-8 px-5 py-8 md:grid-cols-[0.9fr_1.1fr] md:px-8">
-        <section className="max-w-xl rounded-2xl border border-white/60 bg-white/75 p-6 shadow-[0_10px_30px_rgba(15,23,42,0.04)] backdrop-blur-sm sm:p-8">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#006194]">Create account</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-[#0f172a] sm:text-4xl">
+        <section className="max-w-xl rounded-2xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-6 shadow-[0_10px_30px_rgba(13,60,37,0.08)] sm:p-8">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Create account</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-[#0D3C25] sm:text-4xl text-balance">
             Join the national geospatial data platform
           </h1>
-          <p className="mt-4 text-sm leading-6 text-[#526174]">
+          <p className="mt-4 text-base leading-6 text-[#0D3C25]/70 text-pretty">
             Choose the access path that matches your role and complete the registration steps required for secure onboarding.
           </p>
 
-          <div className="mt-8 rounded-xl border border-[#dbe3eb] bg-[#f8fbff] p-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#006194]">
+          <div className="mt-8 rounded-xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">
               {selectedPath === "student" ? "Student onboarding" : "Professional onboarding"}
             </p>
-            <ul className="mt-3 space-y-3 text-sm text-[#334155]">
+            <ul className="mt-3 space-y-3 text-sm text-[#0D3C25]/70 text-pretty">
               {selectedPath === "student" ? (
                 <>
-                  <li>• Complete your personal and academic details.</li>
-                  <li>• Upload a valid student ID, admission letter, or institutional proof.</li>
-                  <li>• Await administrative review before platform access is approved.</li>
+                  <li>Complete your personal and academic details.</li>
+                  <li>Upload a valid student ID, admission letter, or institutional proof.</li>
+                  <li>Await administrative review before platform access is approved.</li>
                 </>
               ) : (
                 <>
-                  <li>• Confirm your occupation, office role, and organisation details.</li>
-                  <li>• Provide a professional email and official contact information.</li>
-                  <li>• Submit credentials for account validation and onboarding review.</li>
+                  <li>Confirm your occupation, office role, and organisation details.</li>
+                  <li>Provide a professional email and official contact information.</li>
+                  <li>Submit credentials for account validation and onboarding review.</li>
                 </>
               )}
             </ul>
           </div>
 
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-[#dbe3eb] bg-white/80 p-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Fast pathway</p>
-              <p className="mt-2 text-sm font-semibold text-[#0f172a]">Students</p>
+          <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Fast pathway</p>
+              <p className="mt-2 text-sm font-semibold text-[#0D3C25]">Students</p>
             </div>
-            <div className="rounded-xl border border-[#dbe3eb] bg-white/80 p-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Verified access</p>
-              <p className="mt-2 text-sm font-semibold text-[#0f172a]">Professionals & organisations</p>
+            <div className="rounded-xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Research access</p>
+              <p className="mt-2 text-sm font-semibold text-[#0D3C25]">Researchers</p>
+            </div>
+            <div className="rounded-xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Verified access</p>
+              <p className="mt-2 text-sm font-semibold text-[#0D3C25]">Professionals & organisations</p>
+            </div>
+            <div className="rounded-xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-3 sm:col-span-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-[#EF4444]">Restricted access</p>
+              <p className="mt-2 text-sm font-semibold text-[#0D3C25]">Administrators · Organization/NGO representatives (invitation required)</p>
             </div>
           </div>
         </section>
 
-        <section className="w-full rounded-2xl border border-[#dbe3eb] bg-white/90 p-5 shadow-[0_12px_35px_rgba(15,23,42,0.06)] backdrop-blur-sm sm:p-7">
-          <div className="grid gap-2 rounded-xl border border-[#dbe3eb] bg-[#f8fbff] p-1 sm:grid-cols-3">
+        <section className="w-full rounded-2xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-5 shadow-[0_12px_35px_rgba(13,60,37,0.1)] sm:p-7">
+          <div className="grid gap-2 rounded-xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-1 sm:grid-cols-5" role="tablist" aria-label="Account type selection">
             <button
               type="button"
+              role="tab"
+              aria-selected={selectedPath === "student"}
+              aria-controls="student-panel"
+              id="student-tab"
               onClick={() => setSelectedPath("student")}
-              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors ${
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${
                 selectedPath === "student"
-                  ? "bg-[#006194] text-white shadow-sm"
-                  : "text-[#334155] hover:bg-white"
+                  ? "bg-[#0D3C25] text-[#F7F4EC] shadow-sm"
+                  : "text-[#0D3C25]/70 hover:bg-[#0D3C25]/5"
               }`}
             >
               Student
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={selectedPath === "researcher"}
+              aria-controls="researcher-panel"
+              id="researcher-tab"
               onClick={() => setSelectedPath("researcher")}
-              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors ${
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${
                 selectedPath === "researcher"
-                  ? "bg-[#006194] text-white shadow-sm"
-                  : "text-[#334155] hover:bg-white"
+                  ? "bg-[#0D3C25] text-[#F7F4EC] shadow-sm"
+                  : "text-[#0D3C25]/70 hover:bg-[#0D3C25]/5"
               }`}
             >
               Researcher
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={selectedPath === "professional"}
+              aria-controls="professional-panel"
+              id="professional-tab"
               onClick={() => setSelectedPath("professional")}
-              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors ${
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${
                 selectedPath === "professional"
-                  ? "bg-[#006194] text-white shadow-sm"
-                  : "text-[#334155] hover:bg-white"
+                  ? "bg-[#0D3C25] text-[#F7F4EC] shadow-sm"
+                  : "text-[#0D3C25]/70 hover:bg-[#0D3C25]/5"
               }`}
             >
               Professional & Organisation
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedPath === "administrator"}
+              aria-controls="administrator-panel"
+              id="administrator-tab"
+              onClick={() => setSelectedPath("administrator")}
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EF4444] ${
+                selectedPath === "administrator"
+                  ? "bg-[#EF4444] text-white shadow-sm"
+                  : "text-[#0D3C25]/70 hover:bg-[#EF4444]/5"
+              }`}
+            >
+              Administrator
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedPath === "organization"}
+              aria-controls="organization-panel"
+              id="organization-tab"
+              onClick={() => setSelectedPath("organization")}
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55] ${
+                selectedPath === "organization"
+                  ? "bg-[#1E7A55] text-[#F7F4EC] shadow-sm"
+                  : "text-[#0D3C25]/70 hover:bg-[#1E7A55]/5"
+              }`}
+            >
+              Organization / NGO
+            </button>
           </div>
 
-          {error ? <p className="mt-4 rounded-md border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-xs text-[#991b1b]">{error}</p> : null}
-          {success ? <p className="mt-4 rounded-md border border-[#bbf7d0] bg-[#ecfdf5] px-3 py-2 text-xs text-[#166534]">{success}</p> : null}
+          {error && (
+            <p id="signup-error" role="alert" className="mt-4 rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">
+              {error}
+            </p>
+          )}
+          {success && (
+            <p id="signup-success" role="status" className="mt-4 rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">
+              {success}
+            </p>
+          )}
 
-          <div className="mt-5 border-b border-[#e2e8f0] pb-5">
-            <p className="text-center text-xs text-[#64748b]">Create your account with Google</p>
+          <div className="mt-5 border-b border-[#1E7A55]/20 pb-5">
+            <p className="text-center text-sm text-[#0D3C25]/60">Create your account with Google</p>
             <ContinueWithGoogleButton />
-            <p className="mt-2 text-center text-[11px] text-[#64748b]">You will still choose a portal and submit the information required for approval.</p>
+            <p className="mt-2 text-center text-xs text-[#0D3C25]/60">You will still choose a portal and submit the information required for approval.</p>
           </div>
 
           {selectedPath === "student" ? (
-            <form onSubmit={handleStudentSubmit} className="mt-6">
+            <form onSubmit={handleStudentSubmit} id="student-panel" role="tabpanel" aria-labelledby="student-tab" className="mt-6">
               <div className="mb-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Student registration</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0f172a]">Create your student account</h2>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Student registration</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Create your student account</h2>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("fullName")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Full name
                   <input
+                    id={inputId("fullName")}
                     type="text"
                     value={studentForm.fullName}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("fullName", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Jane Wanjiku"
+                    aria-describedby={`${inputId("fullName")}-hint`}
                   />
+                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter your full legal name</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("institution")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Institution / university
                   <input
+                    id={inputId("institution")}
                     type="text"
                     value={studentForm.institution}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("institution", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="University of Nairobi"
+                    aria-describedby={`${inputId("institution")}-hint`}
                   />
+                  <span id={`${inputId("institution")}-hint`} className="sr-only">Enter your institution or university name</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("studentEmail")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Student email
                   <input
+                    id={inputId("studentEmail")}
                     type="email"
                     value={studentForm.studentEmail}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("studentEmail", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="student@students.uonbi.ac.ke"
+                    aria-describedby={`${inputId("studentEmail")}-hint`}
                   />
+                  <span id={`${inputId("studentEmail")}-hint`} className="sr-only">Enter your student email address</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("program")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Program / course
                   <input
+                    id={inputId("program")}
                     type="text"
                     value={studentForm.program}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("program", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Geospatial Engineering"
+                    aria-describedby={`${inputId("program")}-hint`}
                   />
+                  <span id={`${inputId("program")}-hint`} className="sr-only">Enter your program or course of study</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("studentId")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Student identity / registration number
                   <input
+                    id={inputId("studentId")}
                     type="text"
                     value={studentForm.studentId}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("studentId", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="UON/2024/12345"
+                    aria-describedby={`${inputId("studentId")}-hint`}
                   />
+                  <span id={`${inputId("studentId")}-hint`} className="sr-only">Enter your student ID or registration number</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Password
                   <input
+                    id={inputId("password")}
                     type="password"
                     value={studentForm.password}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("password", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Create a password"
+                    aria-describedby={`${inputId("password")}-hint`}
+                    autoComplete="new-password"
                   />
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Confirm password
                   <input
+                    id={inputId("confirmPassword")}
                     type="password"
                     value={studentForm.confirmPassword}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("confirmPassword", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Repeat password"
+                    aria-describedby={`${inputId("confirmPassword")}-hint`}
+                    autoComplete="new-password"
                   />
+                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
                 </label>
 
-                <p className="text-[11px] text-[#64748b] sm:col-span-2">After confirming your email, you can attach your student ID or enrollment proof before submitting your application for review.</p>
+                <p id={`${inputId("proof-hint")}`} className="text-sm text-[#0D3C25]/60 sm:col-span-2">After confirming your email, you can attach your student ID or enrollment proof before submitting your application for review.</p>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={termsAccepted}
-                    onChange={(event) => setTermsAccepted(event.target.checked)}
-                    className="mt-0.5"
-                  />
-                  I have read and accept the <Link href="/terms-and-conditions" className="text-[#006194] hover:text-[#00527c] underline">Terms and Conditions</Link> and <Link href="/privacy-policy" className="text-[#006194] hover:text-[#00527c] underline">Privacy Policy</Link>.
-                </label>
-
+                <fieldset className="sm:col-span-2" aria-describedby={`${inputId("terms-hint")}`}>
+                  <legend className="sr-only">Terms and conditions acceptance</legend>
+                  <label htmlFor={inputId("terms")} className="flex items-start gap-2 text-xs font-semibold text-[#0D3C25]/70">
+                    <input
+                      id={inputId("terms")}
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20"
+                      aria-describedby={`${inputId("terms-hint")}`}
+                    />
+                    I have read and accept the
+                    <Link href="/terms-and-conditions" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Terms and Conditions</Link>
+                    and
+                    <Link href="/privacy-policy" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Privacy Policy</Link>.
+                  </label>
+                  <span id={`${inputId("terms-hint")}`} className="sr-only">You must accept the terms and conditions to register</span>
+                </fieldset>
               </div>
 
-              <button type="submit" disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
+              <button
+                type="submit"
+                disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted}
+                className="mt-6 h-11 w-full rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#0D3C25]"
+                aria-describedby={!termsAccepted ? `${inputId("terms-hint")}` : rateLimitUntil !== null ? "signup-error" : undefined}
+              >
                 {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit student registration"}
               </button>
             </form>
           ) : selectedPath === "researcher" ? (
-            <form onSubmit={handleResearcherSubmit} className="mt-6">
+            <form onSubmit={handleResearcherSubmit} id="researcher-panel" role="tabpanel" aria-labelledby="researcher-tab" className="mt-6">
               <div className="mb-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Researcher registration</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0f172a]">Create your researcher account</h2>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Researcher registration</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Create your researcher account</h2>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("fullName")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Full name
                   <input
+                    id={inputId("fullName")}
                     type="text"
                     value={researcherForm.fullName}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("fullName", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Dr. James Mwangi"
+                    aria-describedby={`${inputId("fullName")}-hint`}
                   />
+                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter your full legal name</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("institution")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Institution / research center
                   <input
+                    id={inputId("institution")}
                     type="text"
                     value={researcherForm.institution}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("institution", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Kenya Medical Research Institute"
+                    aria-describedby={`${inputId("institution")}-hint`}
                   />
+                  <span id={`${inputId("institution")}-hint`} className="sr-only">Enter your institution or research center name</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("researcherEmail")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Researcher email
                   <input
+                    id={inputId("researcherEmail")}
                     type="email"
                     value={researcherForm.researcherEmail}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("researcherEmail", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="researcher@kemri.go.ke"
+                    aria-describedby={`${inputId("researcherEmail")}-hint`}
                   />
+                  <span id={`${inputId("researcherEmail")}-hint`} className="sr-only">Enter your researcher email address</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("fieldOfStudy")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Field of study
                   <input
+                    id={inputId("fieldOfStudy")}
                     type="text"
                     value={researcherForm.fieldOfStudy}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("fieldOfStudy", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Epidemiology"
+                    aria-describedby={`${inputId("fieldOfStudy")}-hint`}
                   />
+                  <span id={`${inputId("fieldOfStudy")}-hint`} className="sr-only">Enter your field of study</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("researcherId")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Researcher identity / staff number
                   <input
+                    id={inputId("researcherId")}
                     type="text"
                     value={researcherForm.researcherId}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("researcherId", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="KEMRI/2024/RES-001"
+                    aria-describedby={`${inputId("researcherId")}-hint`}
                   />
+                  <span id={`${inputId("researcherId")}-hint`} className="sr-only">Enter your researcher ID or staff number</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Password
                   <input
+                    id={inputId("password")}
                     type="password"
                     value={researcherForm.password}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("password", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Create a password"
+                    aria-describedby={`${inputId("password")}-hint`}
+                    autoComplete="new-password"
                   />
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Confirm password
                   <input
+                    id={inputId("confirmPassword")}
                     type="password"
                     value={researcherForm.confirmPassword}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("confirmPassword", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Repeat password"
+                    aria-describedby={`${inputId("confirmPassword")}-hint`}
+                    autoComplete="new-password"
                   />
+                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
                 </label>
 
-                <p className="text-[11px] text-[#64748b] sm:col-span-2">After confirming your email, you can attach your institutional ID or research appointment letter before submitting your application for review.</p>
+                <p id={`${inputId("proof-hint")}`} className="text-sm text-[#0D3C25]/60 sm:col-span-2">After confirming your email, you can attach your institutional ID or research appointment letter before submitting your application for review.</p>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={termsAccepted}
-                    onChange={(event) => setTermsAccepted(event.target.checked)}
-                    className="mt-0.5"
-                  />
-                  I have read and accept the <Link href="/terms-and-conditions" className="text-[#006194] hover:text-[#00527c] underline">Terms and Conditions</Link> and <Link href="/privacy-policy" className="text-[#006194] hover:text-[#00527c] underline">Privacy Policy</Link>.
-                </label>
-
+                <fieldset className="sm:col-span-2" aria-describedby={`${inputId("terms-hint")}`}>
+                  <legend className="sr-only">Terms and conditions acceptance</legend>
+                  <label htmlFor={inputId("terms")} className="flex items-start gap-2 text-xs font-semibold text-[#0D3C25]/70">
+                    <input
+                      id={inputId("terms")}
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20"
+                      aria-describedby={`${inputId("terms-hint")}`}
+                    />
+                    I have read and accept the
+                    <Link href="/terms-and-conditions" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Terms and Conditions</Link>
+                    and
+                    <Link href="/privacy-policy" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Privacy Policy</Link>.
+                  </label>
+                  <span id={`${inputId("terms-hint")}`} className="sr-only">You must accept the terms and conditions to register</span>
+                </fieldset>
               </div>
 
-              <button type="submit" disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
+              <button
+                type="submit"
+                disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted}
+                className="mt-6 h-11 w-full rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#0D3C25]"
+                aria-describedby={!termsAccepted ? `${inputId("terms-hint")}` : rateLimitUntil !== null ? "signup-error" : undefined}
+              >
                 {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit researcher registration"}
               </button>
             </form>
-          ) : (
-            <form onSubmit={handleProfessionalSubmit} className="mt-6">
+          ) : selectedPath === "professional" ? (
+            <form onSubmit={handleProfessionalSubmit} id="professional-panel" role="tabpanel" aria-labelledby="professional-tab" className="mt-6">
               <div className="mb-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Professional registration</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0f172a]">Create your institutional account</h2>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Professional registration</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Create your institutional account</h2>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("fullName")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Full name
                   <input
+                    id={inputId("fullName")}
                     type="text"
                     value={professionalForm.fullName}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("fullName", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Dr. Grace Okoth"
+                    aria-describedby={`${inputId("fullName")}-hint`}
                   />
+                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter your full legal name</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("occupation")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Occupation / job title
                   <input
+                    id={inputId("occupation")}
                     type="text"
                     value={professionalForm.occupation}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("occupation", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="GIS Analyst"
+                    aria-describedby={`${inputId("occupation")}-hint`}
                   />
+                  <span id={`${inputId("occupation")}-hint`} className="sr-only">Enter your occupation or job title</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("role")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Role in organisation
                   <input
+                    id={inputId("role")}
                     type="text"
                     value={professionalForm.role}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("role", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Senior Data Manager"
+                    aria-describedby={`${inputId("role")}-hint`}
                   />
+                  <span id={`${inputId("role")}-hint`} className="sr-only">Enter your role in the organisation</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
+                <label htmlFor={inputId("organizationName")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
                   Organisation name
                   <input
+                    id={inputId("organizationName")}
                     type="text"
                     value={professionalForm.organizationName}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("organizationName", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Kenya National Bureau of Statistics"
+                    aria-describedby={`${inputId("organizationName")}-hint`}
                   />
+                  <span id={`${inputId("organizationName")}-hint`} className="sr-only">Enter your organisation name</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("organizationType")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Organisation type
                   <select
+                    id={inputId("organizationType")}
                     value={professionalForm.organizationType}
                     onChange={(event: ChangeEvent<HTMLSelectElement>) => handleProfessionalChange("organizationType", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    aria-describedby={`${inputId("organizationType")}-hint`}
                   >
                     <option value="">Select type</option>
                     <option value="Government agency">Government agency</option>
@@ -689,71 +1033,385 @@ export default function SignUpPage() {
                     <option value="NGO / development partner">NGO / development partner</option>
                     <option value="Research institute">Research institute</option>
                   </select>
+                  <span id={`${inputId("organizationType")}-hint`} className="sr-only">Select your organisation type</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("professionalEmail")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Professional email
                   <input
+                    id={inputId("professionalEmail")}
                     type="email"
                     value={professionalForm.professionalEmail}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("professionalEmail", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="name@organization.go.ke"
+                    aria-describedby={`${inputId("professionalEmail")}-hint`}
                   />
+                  <span id={`${inputId("professionalEmail")}-hint`} className="sr-only">Enter your professional email address</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("phone")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Primary contact number
                   <input
+                    id={inputId("phone")}
                     type="tel"
                     value={professionalForm.phone}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("phone", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="+254 712 345 678"
+                    aria-describedby={`${inputId("phone")}-hint`}
                   />
+                  <span id={`${inputId("phone")}-hint`} className="sr-only">Enter your primary contact number</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Password
                   <input
+                    id={inputId("password")}
                     type="password"
                     value={professionalForm.password}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("password", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Create a password"
+                    aria-describedby={`${inputId("password")}-hint`}
+                    autoComplete="new-password"
                   />
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
                 </label>
 
-                <label className="block text-xs font-semibold text-[#334155]">
+                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[#0D3C25]/70">
                   Confirm password
                   <input
+                    id={inputId("confirmPassword")}
                     type="password"
                     value={professionalForm.confirmPassword}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("confirmPassword", event.target.value)}
-                    className={inputClassName}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
                     placeholder="Repeat password"
+                    aria-describedby={`${inputId("confirmPassword")}-hint`}
+                    autoComplete="new-password"
                   />
+                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
                 </label>
 
-                <p className="text-[11px] text-[#64748b] sm:col-span-2">After confirming your email, you can attach professional credentials before submitting your application for review.</p>
+                <p id={`${inputId("proof-hint")}`} className="text-sm text-[#0D3C25]/60 sm:col-span-2">After confirming your email, you can attach professional credentials before submitting your application for review.</p>
 
-                <label className="block text-xs font-semibold text-[#334155] sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={termsAccepted}
-                    onChange={(event) => setTermsAccepted(event.target.checked)}
-                    className="mt-0.5"
-                  />
-                  I have read and accept the <Link href="/terms-and-conditions" className="text-[#006194] hover:text-[#00527c] underline">Terms and Conditions</Link> and <Link href="/privacy-policy" className="text-[#006194] hover:text-[#00527c] underline">Privacy Policy</Link>.
-                </label>
-
+                <fieldset className="sm:col-span-2" aria-describedby={`${inputId("terms-hint")}`}>
+                  <legend className="sr-only">Terms and conditions acceptance</legend>
+                  <label htmlFor={inputId("terms")} className="flex items-start gap-2 text-xs font-semibold text-[#0D3C25]/70">
+                    <input
+                      id={inputId("terms")}
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20"
+                      aria-describedby={`${inputId("terms-hint")}`}
+                    />
+                    I have read and accept the
+                    <Link href="/terms-and-conditions" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Terms and Conditions</Link>
+                    and
+                    <Link href="/privacy-policy" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Privacy Policy</Link>.
+                  </label>
+                  <span id={`${inputId("terms-hint")}`} className="sr-only">You must accept the terms and conditions to register</span>
+                </fieldset>
               </div>
 
-              <button type="submit" disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted} className="mt-6 h-11 w-full rounded-md bg-[#006194] px-4 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-60">
+              <button
+                type="submit"
+                disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted}
+                className="mt-6 h-11 w-full rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#0D3C25]"
+                aria-describedby={!termsAccepted ? `${inputId("terms-hint")}` : rateLimitUntil !== null ? "signup-error" : undefined}
+              >
                 {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit institutional registration"}
               </button>
             </form>
+          ) : selectedPath === "administrator" ? (
+            <form onSubmit={handleAdministratorSubmit} id="administrator-panel" role="tabpanel" aria-labelledby="administrator-tab" className="mt-6">
+              <div className="mb-4">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#EF4444]">Administrator registration</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Create your platform administrator account</h2>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label htmlFor={inputId("fullName")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+                  Full name
+                  <input
+                    id={inputId("fullName")}
+                    type="text"
+                    value={administratorForm.fullName}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("fullName", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Mark Omars"
+                    aria-describedby={`${inputId("fullName")}-hint`}
+                  />
+                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter your full legal name</span>
+                </label>
+
+                <label htmlFor={inputId("adminEmail")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+                  Administrator email
+                  <input
+                    id={inputId("adminEmail")}
+                    type="email"
+                    value={administratorForm.adminEmail}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("adminEmail", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="admin@ssih.go.ke"
+                    aria-describedby={`${inputId("adminEmail")}-hint`}
+                  />
+                  <span id={`${inputId("adminEmail")}-hint`} className="sr-only">Enter your administrator email address</span>
+                </label>
+
+                <label htmlFor={inputId("adminAccessCode")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+                  Admin access code
+                  <input
+                    id={inputId("adminAccessCode")}
+                    type="text"
+                    value={administratorForm.adminAccessCode}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("adminAccessCode", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="SSIH-ADMIN-XXXX"
+                    aria-describedby={`${inputId("adminAccessCode")}-hint`}
+                  />
+                  <span id={`${inputId("adminAccessCode")}-hint`} className="sr-only">Enter the admin access code provided by the platform</span>
+                </label>
+
+                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Password
+                  <input
+                    id={inputId("password")}
+                    type="password"
+                    value={administratorForm.password}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("password", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Create a password"
+                    aria-describedby={`${inputId("password")}-hint`}
+                    autoComplete="new-password"
+                  />
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                </label>
+
+                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Confirm password
+                  <input
+                    id={inputId("confirmPassword")}
+                    type="password"
+                    value={administratorForm.confirmPassword}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("confirmPassword", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Repeat password"
+                    aria-describedby={`${inputId("confirmPassword")}-hint`}
+                    autoComplete="new-password"
+                  />
+                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
+                </label>
+
+                <p id={`${inputId("proof-hint")}`} className="text-sm text-[#0D3C25]/60 sm:col-span-2">Administrator accounts require an access code and are subject to enhanced security review. 2FA will be enforced on first login.</p>
+
+                <fieldset className="sm:col-span-2" aria-describedby={`${inputId("terms-hint")}`}>
+                  <legend className="sr-only">Terms and conditions acceptance</legend>
+                  <label htmlFor={inputId("terms")} className="flex items-start gap-2 text-xs font-semibold text-[#0D3C25]/70">
+                    <input
+                      id={inputId("terms")}
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20"
+                      aria-describedby={`${inputId("terms-hint")}`}
+                    />
+                    I have read and accept the
+                    <Link href="/terms-and-conditions" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Terms and Conditions</Link>
+                    and
+                    <Link href="/privacy-policy" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Privacy Policy</Link>.
+                  </label>
+                  <span id={`${inputId("terms-hint")}`} className="sr-only">You must accept the terms and conditions to register</span>
+                </fieldset>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted}
+                className="mt-6 h-11 w-full rounded-lg bg-[#EF4444] px-4 text-xs font-semibold uppercase tracking-wide text-white transition-colors duration-200 hover:bg-[#DC2626] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EF4444] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#EF4444]"
+                aria-describedby={!termsAccepted ? `${inputId("terms-hint")}` : rateLimitUntil !== null ? "signup-error" : undefined}
+              >
+                {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit administrator registration"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleOrganizationSubmit} id="organization-panel" role="tabpanel" aria-labelledby="organization-tab" className="mt-6">
+              <div className="mb-4">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Organization / NGO registration</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Create your organization representative account</h2>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label htmlFor={inputId("fullName")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+                  Full name
+                  <input
+                    id={inputId("fullName")}
+                    type="text"
+                    value={organizationForm.fullName}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("fullName", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Jane Wanjiku"
+                    aria-describedby={`${inputId("fullName")}-hint`}
+                  />
+                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter your full legal name</span>
+                </label>
+
+                <label htmlFor={inputId("organizationName")} className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+                  Organisation name
+                  <input
+                    id={inputId("organizationName")}
+                    type="text"
+                    value={organizationForm.organizationName}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("organizationName", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Kenya Red Cross Society"
+                    aria-describedby={`${inputId("organizationName")}-hint`}
+                  />
+                  <span id={`${inputId("organizationName")}-hint`} className="sr-only">Enter your organisation name</span>
+                </label>
+
+                <label htmlFor={inputId("organizationType")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Organisation type
+                  <select
+                    id={inputId("organizationType")}
+                    value={organizationForm.organizationType}
+                    onChange={(event: ChangeEvent<HTMLSelectElement>) => handleOrganizationChange("organizationType", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    aria-describedby={`${inputId("organizationType")}-hint`}
+                  >
+                    <option value="">Select type</option>
+                    <option value="Government agency">Government agency</option>
+                    <option value="Academic institution">Academic institution</option>
+                    <option value="Private company">Private company</option>
+                    <option value="NGO / development partner">NGO / development partner</option>
+                    <option value="Research institute">Research institute</option>
+                    <option value="Community organization">Community organization</option>
+                    <option value="International organization">International organization</option>
+                  </select>
+                  <span id={`${inputId("organizationType")}-hint`} className="sr-only">Select your organisation type</span>
+                </label>
+
+                <label htmlFor={inputId("organizationRegistrationNumber")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Registration / incorporation number
+                  <input
+                    id={inputId("organizationRegistrationNumber")}
+                    type="text"
+                    value={organizationForm.organizationRegistrationNumber}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("organizationRegistrationNumber", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="OP.218/051/2024"
+                    aria-describedby={`${inputId("organizationRegistrationNumber")}-hint`}
+                  />
+                  <span id={`${inputId("organizationRegistrationNumber")}-hint`} className="sr-only">Enter your organisation registration number</span>
+                </label>
+
+                <label htmlFor={inputId("orgEmail")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Organisation email
+                  <input
+                    id={inputId("orgEmail")}
+                    type="email"
+                    value={organizationForm.orgEmail}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("orgEmail", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="info@kenyaredcross.org"
+                    aria-describedby={`${inputId("orgEmail")}-hint`}
+                  />
+                  <span id={`${inputId("orgEmail")}-hint`} className="sr-only">Enter your organisation email address</span>
+                </label>
+
+                <label htmlFor={inputId("phone")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Primary contact number
+                  <input
+                    id={inputId("phone")}
+                    type="tel"
+                    value={organizationForm.phone}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("phone", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="+254 712 345 678"
+                    aria-describedby={`${inputId("phone")}-hint`}
+                  />
+                  <span id={`${inputId("phone")}-hint`} className="sr-only">Enter your primary contact number</span>
+                </label>
+
+                <label htmlFor={inputId("role")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Role in organisation
+                  <input
+                    id={inputId("role")}
+                    type="text"
+                    value={organizationForm.role}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("role", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="GIS Coordinator"
+                    aria-describedby={`${inputId("role")}-hint`}
+                  />
+                  <span id={`${inputId("role")}-hint`} className="sr-only">Enter your role in the organisation</span>
+                </label>
+
+                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Password
+                  <input
+                    id={inputId("password")}
+                    type="password"
+                    value={organizationForm.password}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("password", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Create a password"
+                    aria-describedby={`${inputId("password")}-hint`}
+                    autoComplete="new-password"
+                  />
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                </label>
+
+                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[#0D3C25]/70">
+                  Confirm password
+                  <input
+                    id={inputId("confirmPassword")}
+                    type="password"
+                    value={organizationForm.confirmPassword}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("confirmPassword", event.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    placeholder="Repeat password"
+                    aria-describedby={`${inputId("confirmPassword")}-hint`}
+                    autoComplete="new-password"
+                  />
+                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
+                </label>
+
+                <p id={`${inputId("proof-hint")}`} className="text-sm text-[#0D3C25]/60 sm:col-span-2">After confirming your email, you can attach your organisation registration certificate before submitting your application for review.</p>
+
+                <fieldset className="sm:col-span-2" aria-describedby={`${inputId("terms-hint")}`}>
+                  <legend className="sr-only">Terms and conditions acceptance</legend>
+                  <label htmlFor={inputId("terms")} className="flex items-start gap-2 text-xs font-semibold text-[#0D3C25]/70">
+                    <input
+                      id={inputId("terms")}
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(event) => setTermsAccepted(event.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20"
+                      aria-describedby={`${inputId("terms-hint")}`}
+                    />
+                    I have read and accept the
+                    <Link href="/terms-and-conditions" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Terms and Conditions</Link>
+                    and
+                    <Link href="/privacy-policy" className="text-[#1E7A55] hover:text-[#0D3C25] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Privacy Policy</Link>.
+                  </label>
+                  <span id={`${inputId("terms-hint")}`} className="sr-only">You must accept the terms and conditions to register</span>
+                </fieldset>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted}
+                className="mt-6 h-11 w-full rounded-lg bg-[#1E7A55] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#1E7A55]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#1E7A55]"
+                aria-describedby={!termsAccepted ? `${inputId("terms-hint")}` : rateLimitUntil !== null ? "signup-error" : undefined}
+              >
+                {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit organization registration"}
+              </button>
+            </form>
           )}
+          <AssemblingKenyaMap className="absolute bottom-0 right-0 w-full max-w-md h-[280px] opacity-60 pointer-events-none md:bottom-10 md:right-10" />
         </section>
       </div>
     </main>

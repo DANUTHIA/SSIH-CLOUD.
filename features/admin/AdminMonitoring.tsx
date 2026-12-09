@@ -2,31 +2,34 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { adminKeys, loadAdminOverview } from "./admin-queries";
+import { Card, CardHeader, Badge, Tag } from "../../components/ui";
 
 export default function AdminMonitoring() {
   const query = useQuery({ queryKey: adminKeys.overview, queryFn: loadAdminOverview });
 
-  if (query.isPending) return <p className="p-6 text-sm text-slate-600">Checking monitoring configuration…</p>;
-  if (query.error) return <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-800">{query.error.message}</p>;
+  if (query.isPending) return <div className="p-6 text-sm text-[#0D3C25]/50">Checking monitoring configuration…</div>;
+  if (query.error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{query.error.message}</p>;
 
   return (
     <section className="space-y-4">
-      <header>
-        <p className="text-xs font-bold uppercase tracking-widest text-sky-800">System diagnostics</p>
-        <h2 className="mt-1 text-2xl font-bold">Monitoring console</h2>
-        <p className="mt-2 text-sm text-slate-600">Operational metrics must come from trusted backend observability services.</p>
-      </header>
+      <CardHeader
+        title="Monitoring console"
+        subtitle="Operational metrics must come from trusted backend observability services."
+        badge={<Badge variant="info" size="sm">System diagnostics</Badge>}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         {["API latency", "Georeferencing jobs", "Spatial processing queue", "Active database connections"].map((item) => (
-          <article key={item} className="rounded border border-slate-200 bg-white p-5">
-            <h3 className="font-semibold">{item}</h3>
-            <p className="mt-3 text-sm text-amber-800">Unavailable — no authorized monitoring endpoint is configured.</p>
-          </article>
+          <Card key={item} className="bg-[#F7F4EC]">
+            <CardHeader title={item} />
+            <Tag variant="outlined">Unavailable — no authorized monitoring endpoint is configured.</Tag>
+          </Card>
         ))}
       </div>
-      <p className="rounded border border-slate-200 bg-white p-4 text-xs text-slate-600">
-        Do not expose raw connection strings, credentials, or unrestricted backend logs through this console. Add a server-side metrics adapter with redaction and bounded queries before enabling live telemetry.
-      </p>
+      <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
+        <p className="text-xs text-[#0D3C25]/60 text-pretty">
+          Do not expose raw connection strings, credentials, or unrestricted backend logs through this console. Add a server-side metrics adapter with redaction and bounded queries before enabling live telemetry.
+        </p>
+      </Card>
     </section>
   );
 }

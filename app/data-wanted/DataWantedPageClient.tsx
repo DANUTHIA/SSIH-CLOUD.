@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { themes } from "../../features/datasets/catalogue";
-import DataWantedContent from "../../features/data-wanted/DataWantedContent";
+import DataWantedContent, { DataWantedContentProps } from "../../features/data-wanted/DataWantedContent";
 import NewPostForm from "../../features/data-wanted/NewPostForm";
+import { Card, Button, Input, Select, Textarea, Badge } from "../../components/ui";
 
 type Post = {
   id: string;
@@ -50,7 +51,7 @@ export default function DataWantedPageClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const postId = searchParams.get("post");
-  
+
   const [posts, setPosts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -76,7 +77,7 @@ export default function DataWantedPageClient() {
 
   const loadPostsList = async () => {
     if (!supabase) return;
-    
+
     let query = supabase
       .from("data_wanted_posts")
       .select(`
@@ -138,12 +139,9 @@ export default function DataWantedPageClient() {
   const handleCreatePost = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
-    
+
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 90);
 
     const { data, error } = await supabase.from("data_wanted_posts").insert({
       user_id: user.id,
@@ -170,60 +168,18 @@ export default function DataWantedPageClient() {
   };
 
   if (isLoading) {
-    return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-slate-500">Loading Data Wanted board…</div></WorkspaceShell>;
+    return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-[#0D3C25]/50">Loading Data Wanted board…</div></WorkspaceShell>;
   }
 
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={() => { clearDemoSession(); supabase?.auth.signOut(); router.replace("/login"); }}>
       <main>
-        <section className="flex flex-col justify-between gap-4 border-b border-[#dbe3eb] pb-5 sm:flex-row sm:items-end">
-          <div>
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#006194]">Data Wanted board</p>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0b1c30]">Data requests</h1>
-            <p className="mt-1 max-w-2xl text-sm text-[#526174]">Post your data needs or browse what others are looking for. Providers can respond with existing datasets or offer to create new data.</p>
-          </div>
-          <button onClick={() => setShowNewPost(true)} className="rounded bg-[#006194] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00527c]">Post a data need</button>
-        </section>
-
-        {error && <p role="alert" className="border-l-2 border-rose-600 bg-rose-50 px-3 py-2 text-xs text-rose-900">{error}</p>}
-        {statusMessage && <p role="status" className="border-l-2 border-[#0284c7] bg-[#f1f8fc] px-3 py-2 text-xs text-[#334155]">{statusMessage}</p>}
-
-        {/* Filters */}
-        <section className="grid gap-3 border border-[#dbe3eb] bg-white p-4 sm:grid-cols-4">
-          <label className="text-[11px] font-semibold text-[#334155]">Status
-            <select value={filters.status} onChange={(e) => setFilters({...filters, status: e.target.value})} className="mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]">
-              <option value="open">Open</option>
-              <option value="answered">Answered</option>
-              <option value="closed">Closed</option>
-              <option value="expired">Expired</option>
-            </select>
-          </label>
-          <label className="text-[11px] font-semibold text-[#334155]">County
-            <input value={filters.county} onChange={(e) => setFilters({...filters, county: e.target.value})} className="mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]" placeholder="e.g. Kisumu" />
-          </label>
-          <label className="text-[11px] font-semibold text-[#334155]">Theme
-            <select value={filters.themeId} onChange={(e) => setFilters({...filters, themeId: e.target.value})} className="mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]">
-              <option value="">All themes</option>
-              {themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.name}</option>)}
-            </select>
-          </label>
-          <label className="text-[11px] font-semibold text-[#334155]">Keyword
-            <input value={filters.keyword} onChange={(e) => setFilters({...filters, keyword: e.target.value})} className="mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]" placeholder="Search description, purpose..." />
-          </label>
-        </section>
-
-        {/* New post form */}
-        {showNewPost && (
-          <NewPostForm
-            themes={themes}
-            newPost={newPost}
-            onChange={(field, value) => setNewPost(prev => ({ ...prev, [field]: value }))}
-            onSubmit={handleCreatePost}
-            onCancel={() => setShowNewPost(false)}
-          />
-        )}
-
-        <DataWantedContent posts={posts} postId={postId} onPostCreated={() => { setShowNewPost(false); setStatusMessage("Post created successfully!"); }} loadPostsList={loadPostsList} />
+        <DataWantedContent
+          posts={posts}
+          postId={postId}
+          onPostCreated={() => { setShowNewPost(false); setStatusMessage("Post created successfully!"); }}
+          loadPostsList={loadPostsList}
+        />
       </main>
     </WorkspaceShell>
   );

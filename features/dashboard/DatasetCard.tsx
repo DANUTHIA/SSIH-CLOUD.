@@ -58,7 +58,7 @@ type DatasetCardProps = {
   dataset: Dataset;
   request: AccessRequest | undefined;
   userId: string;
-  userAccountCategory: "student" | "researcher" | "professional" | null;
+  userAccountCategory: "student" | "researcher" | "professional" | "organization" | null;
   organization: string;
   requestingDataset: Dataset | null;
   requestForm: { purpose: string; format: string; licenceAccepted: boolean };
@@ -69,7 +69,9 @@ type DatasetCardProps = {
   onSetOrganization: (org: string) => void;
 };
 
-const buttonClass = "inline-flex min-h-9 items-center justify-center rounded bg-[#006194] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#00527c] disabled:cursor-not-allowed disabled:opacity-50";
+const buttonPrimary = "inline-flex min-h-10 items-center justify-center rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#0D3C25]";
+const buttonSecondary = "inline-flex min-h-10 items-center justify-center rounded-lg border border-[#62F8B3]/40 bg-[#F7F4EC] px-4 text-xs font-semibold text-[#1E7A55] transition-colors duration-200 hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-50";
+const buttonGhost = "inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-xs font-semibold text-[#0D3C25]/70 transition-colors duration-200 hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function DatasetCard({
   dataset,
@@ -92,9 +94,22 @@ export default function DatasetCard({
 
   let accessAction: ReactNode;
   if (canAccess) {
-    accessAction = <button type="button" onClick={() => void onAccess(dataset)} className={buttonClass}>Access / Download</button>;
+    accessAction = (
+      <button
+        type="button"
+        onClick={() => void onAccess(dataset)}
+        className={buttonPrimary}
+        aria-label={`Access dataset: ${dataset.title}`}
+      >
+        Access / Download
+      </button>
+    );
   } else if (request?.status === "pending") {
-    accessAction = <span className="rounded border border-[#f2d5a5] bg-[#fff8e9] px-3 py-2 text-xs font-semibold text-[#9a5c00]">Request pending</span>;
+    accessAction = (
+      <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
+        Request pending
+      </span>
+    );
   } else if (request?.status === "denied") {
     accessAction = (
       <button
@@ -103,7 +118,7 @@ export default function DatasetCard({
           onSetRequestingDataset(dataset);
           onSetRequestForm({ purpose: "", format: dataset.format, licenceAccepted: false });
         }}
-        className={buttonClass}
+        className={buttonPrimary}
       >
         Request again
       </button>
@@ -117,7 +132,7 @@ export default function DatasetCard({
             onSetRequestingDataset(dataset);
             onSetRequestForm({ purpose: "", format: dataset.format, licenceAccepted: false });
           }}
-          className={buttonClass}
+          className={buttonPrimary}
         >
           Request Access
         </button>
@@ -127,7 +142,7 @@ export default function DatasetCard({
             onClick={() => {
               window.location.href = `/messages?thread=provider-${dataset.owner_id}&dataset=${dataset.id}`;
             }}
-            className="rounded border border-[#006194] bg-white px-3 py-2 text-xs font-semibold text-[#006194] hover:bg-sky-50"
+            className={buttonSecondary}
           >
             Ask the provider
           </button>
@@ -137,7 +152,7 @@ export default function DatasetCard({
   }
 
   return (
-    <article className="border border-[#dbe3eb] bg-white p-4 sm:p-5">
+    <article className="border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 sm:p-5">
       {/* Preview panel */}
       <DatasetPreview
         datasetId={dataset.id}
@@ -145,41 +160,77 @@ export default function DatasetCard({
         previewStatus={dataset.preview_status}
         format={dataset.format}
         accessLevel={dataset.access_level}
+        filePath={dataset.storage_path}
         extent={dataset.extent}
         className="mb-4"
       />
-      
+
       <div className="flex flex-col justify-between gap-3 sm:flex-row">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-bold text-[#0b1c30]">{dataset.title}</h3>
-            <span className={`rounded border px-2 py-1 text-[10px] font-bold uppercase ${dataset.access_level === "open" ? "border-[#b8e3cc] bg-[#eef9f2] text-[#28704c]" : "border-[#f2d5a5] bg-[#fff8e9] text-[#9a5c00]"}`}>{dataset.access_level}</span>
+            <h3 className="text-sm font-bold text-[#0D3C25] text-balance">{dataset.title}</h3>
+            <span className={`inline-flex items-center rounded border px-2 py-1 text-[10px] font-bold uppercase ${
+              dataset.access_level === "open"
+                ? "border-[#62F8B3]/40 bg-[#62F8B3]/10 text-[#1E7A55]"
+                : "border-[#F7F4EC]/40 bg-[#0D3C25]/10 text-[#62F8B3]"
+            }`}>
+              {dataset.access_level}
+            </span>
           </div>
-          <p className="mt-2 text-xs leading-5 text-[#526174]">{dataset.description}</p>
+          <p className="mt-2 text-sm leading-5 text-[#0D3C25]/70 text-pretty">{dataset.description}</p>
         </div>
         <div className="flex shrink-0 items-start gap-2">
           {accessAction}
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#e2e8f0] pt-3 text-xs sm:grid-cols-4 lg:grid-cols-10">
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">Document type</span><span className="mt-1 text-[#334155] block sm:mt-0">{dataset.document_type}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">Year</span><span className="mt-1 text-[#334155] block sm:mt-0">{dataset.year}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">County / location</span><span className="mt-1 text-[#334155] block sm:mt-0">{dataset.county}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">Data format</span><span className="mt-1 font-semibold text-[#00527c] block sm:mt-0">{dataset.format}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">Uploader</span><span className="mt-1 text-[#334155] block sm:mt-0">{dataset.owner_organization}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">Version</span><span className="mt-1 text-[#334155] block sm:mt-0">{dataset.version ?? "—"}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">Publisher</span><span className="mt-1 text-[#334155] block sm:mt-0">{dataset.publisher ?? "—"}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">Licence</span><span className="mt-1 text-[#334155] block sm:mt-0">{dataset.licence ?? "—"}</span></div>
-        <div><span className="text-[10px] font-semibold uppercase text-[#718096]">File</span><span className="mt-1 truncate text-[#334155] block sm:mt-0">{dataset.file_name}</span></div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#1E7A55]/20 pt-3 text-xs sm:grid-cols-4 lg:grid-cols-10">
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Document type</span>
+          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.document_type}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Year</span>
+          <span className="mt-1 tabular-nums text-[#0D3C25]/70 block sm:mt-0">{dataset.year}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">County / location</span>
+          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.county}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Data format</span>
+          <span className="mt-1 font-semibold text-[#1E7A55] block sm:mt-0">{dataset.format}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Uploader</span>
+          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.owner_organization}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Version</span>
+          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.version ?? "—"}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Publisher</span>
+          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.publisher ?? "—"}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Licence</span>
+          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.licence ?? "—"}</span>
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">File</span>
+          <span className="mt-1 truncate text-[#0D3C25]/70 block sm:mt-0">{dataset.file_name}</span>
+        </div>
       </div>
 
       {/* Quality panel */}
       {dataset.quality && (
-        <details className="mt-4 border border-[#dbe3eb] bg-white rounded">
-          <summary className="p-3 text-xs font-semibold text-[#334155] cursor-pointer flex items-center gap-2">
-            <span>📋</span> Quality & Provenance
+        <details className="mt-4 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-lg">
+          <summary className="p-3 text-xs font-semibold text-[#0D3C25]/70 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-[#1E7A55]"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Quality & Provenance
           </summary>
-          <div className="px-3 pb-3 border-t border-[#e2e8f0] text-xs text-[#526174] space-y-2">
+          <div className="px-3 pb-3 border-t border-[#1E7A55]/20 text-xs text-[#0D3C25]/70 space-y-2">
             <div><strong>Positional accuracy:</strong> {dataset.quality.positional_accuracy || "Not stated"}</div>
             <div><strong>Completeness:</strong> {dataset.quality.completeness || "Not stated"}</div>
             <div><strong>Collection method:</strong> {dataset.quality.collection_method || "Not stated"}</div>
@@ -191,15 +242,16 @@ export default function DatasetCard({
 
       {/* Lineage history */}
       {dataset.lineage && dataset.lineage.length > 0 && (
-        <details className="mt-2 border border-[#dbe3eb] bg-white rounded">
-          <summary className="p-3 text-xs font-semibold text-[#334155] cursor-pointer flex items-center gap-2">
-            <span>🔗</span> Lineage History
+        <details className="mt-2 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-lg">
+          <summary className="p-3 text-xs font-semibold text-[#0D3C25]/70 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-[#1E7A55]"><path d="M13.827 12.172a4 4 0 010 5.656l-2.828 2.828a4 4 0 01-5.656 0M7 10H4a2 2 0 01-2-2V4a2 2 0 012-2h4M7 14H4a2 2 0 00-2 2v4a2 2 0 002 2h4M17 10h4a2 2 0 012 2v4a2 2 0 01-2 2h-4M17 14h4a2 2 0 002-2v-4a2 2 0 00-2-2h-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Lineage History
           </summary>
-          <div className="px-3 pb-3 border-t border-[#e2e8f0] text-xs text-[#526174] space-y-2">
+          <div className="px-3 pb-3 border-t border-[#1E7A55]/20 text-xs text-[#0D3C25]/70 space-y-2">
             {dataset.lineage.map((entry, i) => (
-              <div key={i} className="border-l-2 border-sky-200 pl-2">
+              <div key={i} className="border-l-2 border-[#62F8B3]/30 pl-2">
                 <div className="font-semibold">{entry.action}</div>
-                <div className="text-[10px] text-slate-500">{new Date(entry.date).toLocaleString()}</div>
+                <div className="text-[10px] text-[#0D3C25]/50">{new Date(entry.date).toLocaleString()}</div>
                 {entry.version && <div>Version: {entry.version}</div>}
                 {entry.method && <div>Method: {entry.method}</div>}
                 {entry.rmse && <div>RMSE: {entry.rmse}m</div>}
@@ -213,46 +265,94 @@ export default function DatasetCard({
       )}
 
       {/* Problem reporting */}
-      <div className="mt-3 border-t border-[#e2e8f0] pt-3">
+      <div className="mt-3 border-t border-[#1E7A55]/20 pt-3">
         <ReportProblemButton datasetId={dataset.id} currentCount={dataset.problem_reports_count ?? 0} />
       </div>
+
       {request && dataset.access_level === "restricted" && dataset.owner_id !== userId && (
-        <p className="mt-3 text-[11px] text-[#526174]">
+        <p className="mt-3 text-sm text-[#0D3C25]/70">
           Your request is <strong className="capitalize">{request.status}</strong>
           {request.status === "approved" && ` · Format ${request.requested_format} is ${compatible ? "compatible" : "not an exact format match"} with this dataset (${dataset.format}).`}
         </p>
       )}
+
       {requestingDataset?.id === dataset.id && (
-        <form onSubmit={onRequestAccess} className="mt-4 grid gap-3 border-t border-[#e2e8f0] pt-4 sm:grid-cols-2">
-          <p className="text-xs text-[#526174] sm:col-span-2">Requesting access from <strong>{dataset.owner_organization}</strong> for <strong>{dataset.title}</strong> ({dataset.format}). The owner will review your organization, purpose, and any access conditions.</p>
-          
+        <form onSubmit={onRequestAccess} className="mt-4 grid gap-3 border-t border-[#1E7A55]/20 pt-4 sm:grid-cols-2" id={`request-form-${dataset.id}`}>
+          <p className="text-sm text-[#0D3C25]/70 sm:col-span-2">Requesting access from <strong>{dataset.owner_organization}</strong> for <strong>{dataset.title}</strong> ({dataset.format}). The owner will review your organization, purpose, and any access conditions.</p>
+
           {/* Licence acceptance */}
           {dataset.licence && (
-            <fieldset className="sm:col-span-2 space-y-2 border border-[#dbe3eb] bg-[#f8fafc] p-4 rounded">
-              <legend className="text-xs font-semibold text-[#334155]">Licence terms · must accept to proceed</legend>
-              <p className="text-xs text-[#526174"><strong>{dataset.licence}</strong>{dataset.custom_licence_terms && ` · ${dataset.custom_licence_terms}`}</p>
-              <label className="flex items-center gap-2 text-xs text-[#334155]">
-                <input type="checkbox" required onChange={(event) => onSetRequestForm({ ...requestForm, licenceAccepted: event.target.checked })} />
+            <fieldset className="sm:col-span-2 space-y-2 border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 rounded-lg" aria-describedby={`licence-desc-${dataset.id}`}>
+              <legend className="text-xs font-semibold text-[#0D3C25]/70">Licence terms · must accept to proceed</legend>
+              <p id={`licence-desc-${dataset.id}`} className="text-xs text-[#0D3C25]/70"><strong>{dataset.licence}</strong>{dataset.custom_licence_terms && ` · ${dataset.custom_licence_terms}`}</p>
+              <label className="flex items-center gap-2 text-xs text-[#0D3C25]/70">
+                <input
+                  type="checkbox"
+                  required
+                  onChange={(event) => onSetRequestForm({ ...requestForm, licenceAccepted: event.target.checked })}
+                  className="h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20"
+                  aria-describedby={`licence-desc-${dataset.id}`}
+                />
                 I have read and accept the licence terms above
               </label>
             </fieldset>
           )}
-          
-          <label className="text-[11px] font-semibold text-[#334155]">Requesting organization
-            <input required minLength={2} value={organization} onChange={(event) => onSetOrganization(event.target.value)} className="mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]" placeholder="Your organization or institution" />
+
+          <label htmlFor={`org-${dataset.id}`} className="text-xs font-semibold text-[#0D3C25]/70">
+            Requesting organization
+            <input
+              id={`org-${dataset.id}`}
+              required
+              minLength={2}
+              value={organization}
+              onChange={(event) => onSetOrganization(event.target.value)}
+              className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              placeholder="Your organization or institution"
+            />
           </label>
-          <label className="text-[11px] font-semibold text-[#334155]">Format compatibility
-            <select required value={requestForm.format} onChange={(event) => onSetRequestForm({ ...requestForm, format: event.target.value })} className="mt-1 h-10 w-full rounded border border-[#cbd5e1] bg-white px-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]">
+
+          <label htmlFor={`format-${dataset.id}`} className="text-xs font-semibold text-[#0D3C25]/70">
+            Format compatibility
+            <select
+              id={`format-${dataset.id}`}
+              required
+              value={requestForm.format}
+              onChange={(event) => onSetRequestForm({ ...requestForm, format: event.target.value })}
+              className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+            >
               {datasetFormats.map((format) => <option key={format.value}>{format.value}</option>)}
             </select>
-            <span className="mt-1 block font-normal">{requestForm.format === dataset.format ? "Compatible: exact format match." : `Not an exact match; dataset is ${dataset.format}.`}</span>
+            <span className="mt-1 block font-normal text-xs text-[#0D3C25]/60">{requestForm.format === dataset.format ? "Compatible: exact format match." : `Not an exact match; dataset is ${dataset.format}.`}</span>
           </label>
-          <label className="text-[11px] font-semibold text-[#334155] sm:col-span-2">Intended use
-            <textarea required minLength={5} value={requestForm.purpose} onChange={(event) => onSetRequestForm({ ...requestForm, purpose: event.target.value })} className="mt-1 min-h-20 w-full rounded border border-[#cbd5e1] p-3 text-xs text-[#0f172a] focus:border-[#0284c7] focus:outline-none focus:ring-1 focus:ring-[#0284c7]" placeholder="Explain how you intend to use this dataset." />
+
+          <label htmlFor={`purpose-${dataset.id}`} className="text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+            Intended use
+            <textarea
+              id={`purpose-${dataset.id}`}
+              required
+              minLength={5}
+              value={requestForm.purpose}
+              onChange={(event) => onSetRequestForm({ ...requestForm, purpose: event.target.value })}
+              className="mt-1 min-h-20 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] p-3 text-xs text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              placeholder="Explain how you intend to use this dataset."
+            />
           </label>
+
           <div className="flex gap-2 sm:col-span-2">
-            <button type="submit" disabled={dataset.licence ? (licenceAccepted ? false : true) : false} className="rounded bg-[#006194] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#00527c] disabled:opacity-50 disabled:cursor-not-allowed">Send access request</button>
-            <button type="button" onClick={() => onSetRequestingDataset(null)} className="rounded border border-[#cbd5e1] px-4 py-2 text-xs font-semibold text-[#475569]">Cancel</button>
+            <button
+              type="submit"
+              disabled={dataset.licence ? (licenceAccepted ? false : true) : false}
+              className={buttonPrimary}
+            >
+              Send access request
+            </button>
+            <button
+              type="button"
+              onClick={() => onSetRequestingDataset(null)}
+              className={buttonGhost}
+            >
+              Cancel
+            </button>
           </div>
         </form>
       )}
@@ -294,40 +394,73 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
     <div className="flex items-center gap-3">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1 px-3 py-1.5 rounded border text-xs font-semibold transition ${
-          isFlagged ? "border-rose-300 bg-rose-50 text-rose-700" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${
+          isFlagged
+            ? "border-[#62F8B3]/40 bg-[#62F8B3]/10 text-[#1E7A55]"
+            : "border-[#1E7A55]/30 bg-[#F7F4EC] text-[#0D3C25]/70 hover:bg-[#0D3C25]/5"
         }`}
+        aria-expanded={isOpen}
+        aria-controls={`report-dialog-${datasetId}`}
       >
-        {isFlagged ? "⚠️" : "📋"} Report problem
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5">
+          <path d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        Report problem
       </button>
+
       {isFlagged && (
-        <span className="px-2 py-1 text-[9px] font-bold uppercase bg-rose-100 text-rose-700 rounded">Under review</span>
+        <span className="px-2 py-1 text-[9px] font-bold uppercase rounded bg-[#62F8B3]/10 text-[#1E7A55]">Under review</span>
       )}
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={() => setIsOpen(false)}>
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-sm font-bold text-slate-900 mb-3">Report a problem</h3>
+        <div id={`report-dialog-${datasetId}`} className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D3C25]/30 p-4" onClick={() => setIsOpen(false)} role="dialog" aria-modal="true" aria-labelledby={`report-title-${datasetId}`}>
+          <div className="bg-[#F7F4EC] rounded-xl shadow-xl max-w-md w-full p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 id={`report-title-${datasetId}`} className="text-sm font-bold text-[#0D3C25] mb-3">Report a problem</h3>
             <form onSubmit={handleSubmit} className="space-y-3">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor={`report-type-${datasetId}`} className="block text-xs font-semibold text-[#0D3C25]/70">
                 Problem type
-                <select value={reportType} onChange={(e) => setReportType(e.target.value as any)} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm">
+                <select
+                  id={`report-type-${datasetId}`}
+                  value={reportType}
+                  onChange={(e) => setReportType(e.target.value as any)}
+                  className="mt-1 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 py-2 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                >
                   <option value="wrong_location">Wrong location / misplaced data</option>
                   <option value="corrupt_file">Corrupt or unreadable file</option>
                   <option value="outdated_data">Outdated / superseded data</option>
                   <option value="other">Other issue</option>
                 </select>
               </label>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor={`report-desc-${datasetId}`} className="block text-xs font-semibold text-[#0D3C25]/70">
                 Description
-                <textarea value={description} onChange={(e) => setDescription(e.target.value)} required minLength={10} className="mt-1 min-h-24 w-full rounded border border-slate-300 px-3 py-2 text-sm" placeholder="Describe the problem in detail..." />
+                <textarea
+                  id={`report-desc-${datasetId}`}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  required
+                  minLength={10}
+                  className="mt-1 min-h-24 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 py-2 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  placeholder="Describe the problem in detail..."
+                />
               </label>
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setIsOpen(false)} className="px-4 py-2 text-sm font-semibold border border-slate-300 rounded hover:bg-slate-50">Cancel</button>
-                <button type="submit" disabled={isSubmitting || !description.trim()} className="px-4 py-2 text-sm font-semibold bg-sky-600 text-white rounded hover:bg-sky-700 disabled:opacity-50">{isSubmitting ? "Submitting..." : "Submit report"}</button>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className={buttonGhost}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !description.trim()}
+                  className={buttonPrimary}
+                >
+                  {isSubmitting ? "Submitting..." : "Submit report"}
+                </button>
               </div>
             </form>
-            {success && <p className="mt-3 text-center text-sm text-emerald-700">Report submitted. Thank you!</p>}
+            {success && <p className="mt-3 text-center text-sm text-[#1E7A55]">Report submitted. Thank you!</p>}
           </div>
         </div>
       )}

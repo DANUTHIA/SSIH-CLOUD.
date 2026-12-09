@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
       
       // Trigger preview generation
       try {
-        await fetch(`${supabaseUrl}/functions/v1/generate-preview`, {
+        const response = await fetch(`${supabaseUrl}/functions/v1/generate-preview`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -100,8 +100,20 @@ export async function POST(req: NextRequest) {
           },
           body: JSON.stringify({ datasetId: dataset.id, format: metadata.format, filePath: path })
         });
+        if (!response.ok) {
+          const bodyText = await response.text();
+          console.warn("Preview generation trigger failed:", response.status, bodyText);
+          await supabase.from("platform_datasets").update({
+            preview_status: "failed",
+            preview_error: `Preview trigger failed (${response.status}): ${bodyText}`,
+          }).eq("id", dataset.id);
+        }
       } catch (e) {
         console.warn("Preview generation trigger failed:", e);
+        await supabase.from("platform_datasets").update({
+          preview_status: "failed",
+          preview_error: e instanceof Error ? e.message : String(e),
+        }).eq("id", dataset.id);
       }
     }
     
