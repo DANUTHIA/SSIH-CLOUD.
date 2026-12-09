@@ -3,48 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../app/lib/supabase";
-import * as pdfjsLib from "pdfjs-dist";
 import { datasetFormats, documentTypes, licences, subThemes, themes, validateDatasetFile } from "../datasets/catalogue";
-
-// PDF.js worker served from CDN — avoids worker-bundling complexity under Next.js 16 Turbopack.
-pdfjsLib.GlobalWorkerOptions.workerSrc = "https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
-
-const PDF_TARGET_WIDTH = 600;
-const PDF_MAX_CANVAS_DIM = 1200;
-
-async function renderPdfFirstPageToPng(file) {
-  const arrayBuffer = await file.arrayBuffer();
-  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-  const pdf = await loadingTask.promise;
-  const page = await pdf.getPage(1);
-  const baseViewport = page.getViewport({ scale: 1 });
-  const scale = PDF_TARGET_WIDTH / baseViewport.width;
-  const viewport = page.getViewport({ scale });
-
-  let canvasWidth = viewport.width;
-  let canvasHeight = viewport.height;
-  if (canvasWidth > PDF_MAX_CANVAS_DIM || canvasHeight > PDF_MAX_CANVAS_DIM) {
-    const fit = Math.min(PDF_MAX_CANVAS_DIM / canvasWidth, PDF_MAX_CANVAS_DIM / canvasHeight);
-    canvasWidth *= fit;
-    canvasHeight *= fit;
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.floor(canvasWidth);
-  canvas.height = Math.floor(canvasHeight);
-
-  await page.render({
-    canvasContext: canvas.getContext("2d"),
-    viewport,
-  }).promise;
-
-  return await new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("Canvas toBlob returned null"))),
-      "image/png",
-    );
-  });
-}
+import { renderPdfFirstPageToPng } from "../datasets/pdfThumbnail";
 import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Select, Textarea, Badge, Tag } from "../../components/ui";
 
 const MapDigitizer = dynamic(() => import("../map-viewer/MapDigitizer"), {

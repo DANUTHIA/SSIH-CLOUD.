@@ -161,6 +161,7 @@ export default function DatasetCard({
         format={dataset.format}
         accessLevel={dataset.access_level}
         filePath={dataset.storage_path}
+        ownerId={dataset.owner_id}
         extent={dataset.extent}
         className="mb-4"
       />
