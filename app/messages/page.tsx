@@ -20,7 +20,7 @@ type Thread = {
   participant: { id: string; role: "student" | "provider" };
 };
 
-type Message = {
+type Message = Record<string, unknown> & {
   id: string;
   threadId: string;
   senderId: string;
@@ -152,7 +152,7 @@ function MessagesContent() {
   }, [router, threadId]);
 
   // Realtime messages subscription
-  useRealtimeMessages(currentUserId, (newMessage) => {
+  useRealtimeMessages<Message>(currentUserId, (newMessage) => {
     setMessages((prev) => {
       if (prev.some((m) => m.id === newMessage.id)) return prev;
       return [...prev, newMessage];

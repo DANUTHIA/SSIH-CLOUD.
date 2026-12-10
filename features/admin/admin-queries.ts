@@ -12,7 +12,16 @@ export type AdminSession = {
 export type AdminOverview = {
   pendingApplications: number;
   activeAuthorizations: number;
+  totalDatasets: number;
+  activeGrants: number;
+  failedPreviews: number;
+  pendingOrganizations: number;
   visibleDocuments: number;
+  auditLogCount: number;
+  uploadsPerWeek: { label: string; count: number }[];
+  datasetsByTheme: { theme: string; count: number }[];
+  accessRequestsByStatus: { status: string; count: number }[];
+  activity: { id: number; occurredAt: string; actor: string; description: string }[];
   monitoring: { available: boolean; reason: string };
 };
 

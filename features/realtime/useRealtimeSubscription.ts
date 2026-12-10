@@ -1,31 +1,30 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "../../app/lib/supabase";
-import type { SupabaseChannel } from "@supabase/supabase-js";
+import type { RealtimePostgresChangesPayload } from "@supabase/realtime-js";
 
 type RealtimeEvent = "INSERT" | "UPDATE" | "DELETE" | "*";
 
-interface RealtimeSubscriptionOptions<T> {
+interface RealtimeSubscriptionOptions<T extends Record<string, unknown>> {
   table: string;
   event?: RealtimeEvent;
   filter?: string;
   onInsert?: (payload: { new: T }) => void;
-  onUpdate?: (payload: { new: T; old: T }) => void;
-  onDelete?: (payload: { old: T }) => void;
+  onUpdate?: (payload: { new: T; old: Partial<T> }) => void;
+  onDelete?: (payload: { old: Partial<T> }) => void;
   onError?: (error: Error) => void;
   enabled?: boolean;
 }
 
-export function useRealtimeSubscription<T = Record<string, unknown>>(
+export function useRealtimeSubscription<T extends Record<string, unknown> = Record<string, unknown>>(
   options: RealtimeSubscriptionOptions<T>
 ) {
   const { table, event = "*", filter, onInsert, onUpdate, onDelete, onError, enabled = true } = options;
-  const channelRef = useRef<SupabaseChannel | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  const handlePayload = useCallback((payload: { eventType: string; new: T; old: T }) => {
+  const handlePayload = useCallback((payload: RealtimePostgresChangesPayload<T>) => {
     switch (payload.eventType) {
       case "INSERT":
         onInsert?.({ new: payload.new });
@@ -40,61 +39,51 @@ export function useRealtimeSubscription<T = Record<string, unknown>>(
   }, [onInsert, onUpdate, onDelete]);
 
   useEffect(() => {
-    if (!supabase || !enabled) return;
+    const client = supabase;
+    if (!client || !enabled) return;
 
     const channelName = `realtime:${table}:${event}:${filter || "all"}:${Date.now()}`;
-    const channel = supabase.channel(channelName, {
+    const channel = client.channel(channelName, {
       config: {
         broadcast: { self: false },
         presence: { key: "" },
       },
     });
 
-    let subscription: ReturnType<typeof channel.on> | null = null;
-
-    const setupSubscription = () => {
-      subscription = channel
-        .on(
-          "postgres_changes",
-          {
-            event,
-            schema: "public",
-            table,
-            filter,
-          },
-          handlePayload
-        )
-        .subscribe((status, err) => {
-          if (status === "SUBSCRIBED") {
-            setIsConnected(true);
-            setError(null);
-          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-            setIsConnected(false);
-            if (err) {
-              const error = new Error(`Realtime subscription error: ${err.message}`);
-              setError(error);
-              onError?.(error);
-            }
-          }
-        });
-    };
-
-    setupSubscription();
+    channel
+      .on<T>(
+        "postgres_changes",
+        {
+          event,
+          schema: "public",
+          table,
+          filter,
+        },
+        handlePayload
+      )
+      .subscribe((status, err) => {
+        if (status === "SUBSCRIBED") {
+          setIsConnected(true);
+          setError(null);
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setIsConnected(false);
+          const error = new Error(`Realtime subscription ${status.toLowerCase()}: ${err?.message ?? "No additional details were provided."}`);
+          setError(error);
+          onError?.(error);
+        }
+      });
 
     return () => {
-      if (subscription) {
-        channel.unsubscribe();
-      }
-      supabase.removeChannel(channel);
+      void client.removeChannel(channel);
       setIsConnected(false);
     };
-  }, [supabase, table, event, filter, enabled, handlePayload, onError]);
+  }, [table, event, filter, enabled, handlePayload, onError]);
 
   return { isConnected, error };
 }
 
-export function useRealtimeMessages(userId: string | null, onNewMessage: (message: any) => void) {
-  return useRealtimeSubscription({
+export function useRealtimeMessages<T extends Record<string, unknown>>(userId: string | null, onNewMessage: (message: T) => void) {
+  return useRealtimeSubscription<T>({
     table: "messages",
     event: "INSERT",
     filter: `recipient_id=eq.${userId}`,
@@ -103,8 +92,8 @@ export function useRealtimeMessages(userId: string | null, onNewMessage: (messag
   });
 }
 
-export function useRealtimeNotifications(userId: string | null, onNewNotification: (notification: any) => void) {
-  return useRealtimeSubscription({
+export function useRealtimeNotifications<T extends Record<string, unknown>>(userId: string | null, onNewNotification: (notification: T) => void) {
+  return useRealtimeSubscription<T>({
     table: "notifications",
     event: "INSERT",
     filter: `user_id=eq.${userId}`,
@@ -113,8 +102,8 @@ export function useRealtimeNotifications(userId: string | null, onNewNotificatio
   });
 }
 
-export function useRealtimeAccessRequests(userId: string | null, onRequestUpdate: (request: any) => void) {
-  return useRealtimeSubscription({
+export function useRealtimeAccessRequests<T extends Record<string, unknown>>(userId: string | null, onRequestUpdate: (request: Partial<T> & { eventType: string }) => void) {
+  return useRealtimeSubscription<T>({
     table: "dataset_access_requests",
     event: "*",
     filter: `requester_id=eq.${userId}`,
@@ -125,8 +114,8 @@ export function useRealtimeAccessRequests(userId: string | null, onRequestUpdate
   });
 }
 
-export function useRealtimeDatasetChanges(onDatasetChange: (dataset: any) => void) {
-  return useRealtimeSubscription({
+export function useRealtimeDatasetChanges<T extends Record<string, unknown>>(onDatasetChange: (dataset: Partial<T> & { eventType: string }) => void) {
+  return useRealtimeSubscription<T>({
     table: "platform_datasets",
     event: "*",
     onInsert: ({ new: dataset }) => onDatasetChange({ ...dataset, eventType: "INSERT" }),

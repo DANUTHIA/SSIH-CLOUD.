@@ -9,7 +9,7 @@ import { supabase } from "../../app/lib/supabase";
 import { adminKeys, loadAdminSession } from "./admin-queries";
 
 const navigation = [
-  { href: "/admin", label: "Overview", capability: null },
+  { href: "/admin", label: "Overview", capability: "users:manage" },
   { href: "/admin/users", label: "Users & access", capability: "users:manage" },
   { href: "/admin/approvals", label: "Approvals", capability: "approvals:review" },
   { href: "/admin/monitoring", label: "Monitoring", capability: "monitoring:read" },
@@ -102,13 +102,13 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+    <div className="min-h-screen bg-[#F7F4EC] text-[#0D3C25]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E7A55]/20 bg-white px-5 py-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-sky-800">Sovereign Spatial</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#1E7A55]">Sovereign Spatial</p>
           <h1 className="mt-1 text-lg font-bold">Administration</h1>
         </div>
-        <div className="text-right text-xs text-slate-600">
+        <div className="text-right text-xs text-[#0D3C25]/65">
           <p>{session?.email ?? "-"}</p>
           <p className="mt-1 font-semibold uppercase tracking-wide">{session?.role ?? "-"}</p>
         </div>
@@ -124,13 +124,13 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`shrink-0 rounded border px-3 py-2.5 text-sm font-medium ${active ? "border-sky-800 bg-sky-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+                  className={`shrink-0 rounded border px-3 py-2.5 text-sm font-medium ${active ? "border-[#0D3C25] bg-[#0D3C25] text-white" : "border-[#1E7A55]/20 bg-white text-[#0D3C25]/80 hover:bg-[#1E7A55]/5"}`}
                 >
                   {item.label}
                 </Link>
               );
             })}
-          <Link className="mt-0 rounded px-3 py-2.5 text-sm text-slate-600 underline md:mt-4" href="/dashboard">Back to workspace</Link>
+          <Link className="mt-0 rounded px-3 py-2.5 text-sm text-[#0D3C25]/65 underline md:mt-4" href="/dashboard">Back to workspace</Link>
         </nav>
         <main className="min-w-0">{children}</main>
       </div>

@@ -1,6 +1,39 @@
 export type AdminDatabase = {
   public: {
     Tables: {
+      dataset_access_grants: {
+        Row: {
+          id: string;
+          dataset_id: string;
+          starts_at: string;
+          expires_at: string | null;
+          revoked_at: string | null;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["dataset_access_grants"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["dataset_access_grants"]["Row"]>;
+        Relationships: [];
+      };
+      dataset_access_requests: {
+        Row: {
+          id: string;
+          dataset_id: string;
+          requester_id: string;
+          status: string;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["dataset_access_requests"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["dataset_access_requests"]["Row"]>;
+        Relationships: [];
+      };
+      dataset_categories: {
+        Row: {
+          id: string;
+          name: string;
+          parent_id: string | null;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["dataset_categories"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["dataset_categories"]["Row"]>;
+        Relationships: [];
+      };
       documents: {
         Row: {
           id: string;
@@ -17,6 +50,52 @@ export type AdminDatabase = {
         Insert: Partial<AdminDatabase["public"]["Tables"]["documents"]["Row"]>;
         Update: Partial<AdminDatabase["public"]["Tables"]["documents"]["Row"]>;
         Relationships: [];
+      };
+      hub_audit_log: {
+        Row: {
+          id: number;
+          action: string;
+          resource_type: string;
+          resource_id: string | null;
+          old_status: string | null;
+          new_status: string | null;
+          occurred_at: string;
+          actor_id: string | null;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["hub_audit_log"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["hub_audit_log"]["Row"]>;
+        Relationships: [];
+      };
+      organizations: {
+        Row: {
+          id: string;
+          verification_status: string;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["organizations"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["organizations"]["Row"]>;
+        Relationships: [];
+      };
+      platform_datasets: {
+        Row: {
+          id: string;
+          created_at: string;
+          owner_id: string;
+          storage_path: string;
+          theme_id: string | null;
+          sub_theme_id: string | null;
+          preview_status: string;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["platform_datasets"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["platform_datasets"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "platform_datasets_theme_id_fkey";
+            columns: ["theme_id"];
+            isOneToOne: false;
+            referencedRelation: "dataset_categories";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       registration_applications: {
         Row: {
@@ -55,6 +134,7 @@ export type AdminDatabase = {
           role: string;
           access_status: string;
           is_active: boolean;
+          is_platform_admin: boolean;
           granted_by: string | null;
           granted_at: string;
           revoked_at: string | null;
