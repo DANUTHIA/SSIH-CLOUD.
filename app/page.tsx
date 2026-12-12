@@ -1,5 +1,10 @@
+"use client";
+
+import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import AuthHashBanner from "./auth-hash-banner";
 
 const portalOptions = [
   {
@@ -215,8 +220,20 @@ function FrameworkIllustration() {
 }
 
 export default function Home() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const code = searchParams.get("code");
+    if (!code) return;
+    const destination = new URL("/auth/callback", window.location.origin);
+    destination.search = searchParams.toString();
+    router.replace(destination.toString());
+  }, [searchParams, router]);
+
   return (
     <main className="overflow-hidden bg-[#F7F4EC] text-[#0D3C25]">
+      <AuthHashBanner />
       <header className="relative z-20 border-b border-[#1E7A55]/20 bg-[#0D3C25] text-[#F7F4EC]">
         <nav aria-label="Main navigation" className="mx-auto flex h-18 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
           <Link href="/" className="group flex items-center gap-3" aria-label="Sovereign Spatial Intelligence Hub home">

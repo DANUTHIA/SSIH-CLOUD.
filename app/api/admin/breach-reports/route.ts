@@ -1,31 +1,19 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "../../../../app/lib/admin-server";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 export async function GET(req: NextRequest) {
   try {
+    const adminResult = await requireAdmin(req);
+    if ("response" in adminResult) return adminResult.response;
+
     const authHeader = req.headers.get("authorization");
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader || "" } }
     });
-    
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    
-    // Check if user is admin
-    const { data: userAuth } = await supabase
-      .from("user_authorizations")
-      .select("role")
-      .eq("user_id", user.id)
-      .single();
-    
-    if (!userAuth || !["admin", "super_admin"].includes(userAuth.role)) {
-      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
-    }
     
     const { data: reports, error } = await supabase
       .from("breach_reports")
@@ -55,22 +43,10 @@ export async function POST(req: NextRequest) {
       global: { headers: { Authorization: authHeader || "" } }
     });
     
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    
-    // Check if user is admin
-    const { data: userAuth } = await supabase
-      .from("user_authorizations")
-      .select("role")
-      .eq("user_id", user.id)
-      .single();
-    
-    if (!userAuth || !["admin", "super_admin"].includes(userAuth.role)) {
-      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
-    }
-    
+    const adminResult = await requireAdmin(req);
+    if ("response" in adminResult) return adminResult.response;
+    const { userId } = adminResult.principal;
+
     const { data: report, error } = await supabase
       .from("breach_reports")
       .insert({
@@ -78,7 +54,7 @@ export async function POST(req: NextRequest) {
         description,
         severity,
         affected_users_count: affectedUsersCount || 0,
-        reported_by: user.id,
+        reported_by: userId,
       })
       .select("id")
       .single();
@@ -106,26 +82,14 @@ export async function PUT(req: NextRequest) {
       global: { headers: { Authorization: authHeader || "" } }
     });
     
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    
-    // Check if user is admin
-    const { data: userAuth } = await supabase
-      .from("user_authorizations")
-      .select("role")
-      .eq("user_id", user.id)
-      .single();
-    
-    if (!userAuth || !["admin", "super_admin"].includes(userAuth.role)) {
-      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
-    }
-    
+    const adminResult = await requireAdmin(req);
+    if ("response" in adminResult) return adminResult.response;
+    const { userId } = adminResult.principal;
+
     const updates: any = { status };
     if (status === "resolved") {
       updates.resolved_at = new Date().toISOString();
-      updates.resolved_by = user.id;
+      updates.resolved_by = userId;
     }
     if (resolutionNotes) {
       updates.resolution_notes = resolutionNotes;

@@ -3,6 +3,7 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, hasVerifiedEmail } from "@/app/lib/supabase";
+import ContinueWithGoogleButton from "../../../features/auth/ContinueWithGoogleButton";
 
 function C2Mark({ className = "h-9 w-9" }) {
   return (
@@ -39,7 +40,7 @@ function AdminLoginContent() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => (searchParams.get("denied") === "1" ? "Admin access required." : ""));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [step, setStep] = useState<"credentials" | "2fa">("credentials");
   const [userId, setUserId] = useState<string | null>(null);
@@ -242,6 +243,8 @@ function AdminLoginContent() {
                 <span id="password-hint" className="sr-only">Enter your password</span>
               </div>
 
+              <ContinueWithGoogleButton next="/admin" />
+
               {error && (
                 <p id="login-error" role="alert" className="mt-4 rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">{error}</p>
               )}
@@ -257,6 +260,9 @@ function AdminLoginContent() {
               <div className="mt-4 flex items-center justify-between border-t border-[#1E7A55]/20 pt-4 text-xs text-[#0D3C25]/60">
                 <span>Not an admin?</span>
                 <a href="/login" className="font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">User portal</a>
+              </div>
+              <div className="mt-2 flex justify-center">
+                <a href="/auth/reset-password" className="font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Forgot password?</a>
               </div>
             </>
           ) : (

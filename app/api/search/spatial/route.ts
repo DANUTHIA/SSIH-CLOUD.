@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireVerifiedUser } from "../../../../app/lib/auth-server";
 import type { AdminDatabase } from "../../../../app/lib/admin-database";
+import { checkInMemoryRateLimit, clientIp, rateLimitResponse } from "../../../../app/lib/rate-limit";
 
 type Geometry = {
   type: "Point" | "Polygon" | "MultiPolygon";
@@ -10,6 +11,9 @@ type Geometry = {
 export async function POST(request: NextRequest) {
   const result = await requireVerifiedUser(request);
   if ("response" in result) return result.response;
+
+  const searchRateLimit = checkInMemoryRateLimit(`search:ip:${clientIp(request)}`, { limit: 60, windowMs: 60 * 1000 });
+  if (!searchRateLimit.allowed) return rateLimitResponse(searchRateLimit.retryAfter!);
 
   let payload: unknown;
   try {

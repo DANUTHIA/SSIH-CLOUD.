@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { checkInMemoryRateLimit, rateLimitResponse } from "../../../../../app/lib/rate-limit";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -25,6 +26,9 @@ export async function POST(
     if (userError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const downloadRateLimit = checkInMemoryRateLimit(`download:user:${user.id}`, { limit: 30, windowMs: 60 * 60 * 1000 });
+    if (!downloadRateLimit.allowed) return rateLimitResponse(downloadRateLimit.retryAfter!);
 
     if (!supabaseServiceKey) {
       console.error("Missing SUPABASE_SERVICE_ROLE_KEY environment variable.");

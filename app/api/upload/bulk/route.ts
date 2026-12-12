@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
+import { checkInMemoryRateLimit, rateLimitResponse } from "../../../../app/lib/rate-limit";
+import { validateUploadedFile, MAX_DATASET_BYTES } from "../../../../app/lib/upload-validation";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -19,6 +21,9 @@ export async function POST(req: NextRequest) {
     if (userError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const uploadRateLimit = checkInMemoryRateLimit(`upload:user:${user.id}`, { limit: 20, windowMs: 60 * 60 * 1000 });
+    if (!uploadRateLimit.allowed) return rateLimitResponse(uploadRateLimit.retryAfter!);
     
     // Parse shared metadata
     const sharedMetadata = JSON.parse(formData.get("sharedMetadata") as string);
@@ -44,7 +49,25 @@ export async function POST(req: NextRequest) {
         results.push({ file: file.name, success: false, error: "Empty file" });
         continue;
       }
-      
+
+      const overrideFormat = fileOverrides[i] && typeof fileOverrides[i] === "object" && "format" in fileOverrides[i]
+        ? (fileOverrides[i] as { format?: string }).format
+        : undefined;
+      const format = overrideFormat ?? metadata.format;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+      const validation = validateUploadedFile(file, {
+        kind: "dataset",
+        format,
+        maxBytes: MAX_DATASET_BYTES,
+        userId: user.id,
+        storagePath: path,
+      });
+      if (!validation.ok) {
+        results.push({ file: file.name, success: false, error: validation.reason });
+        continue;
+      }
+
       // Compute content hash for duplicate detection
       const arrayBuffer = await file.arrayBuffer();
       const contentSha256 = createHash("sha256").update(Buffer.from(arrayBuffer)).digest("hex");
@@ -68,9 +91,6 @@ export async function POST(req: NextRequest) {
       }
       
       // Upload file
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-      const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
-      
       const { error: uploadError } = await supabase.storage
         .from("spatial-uploads")
         .upload(path, file, { contentType: file.type || undefined, upsert: false });

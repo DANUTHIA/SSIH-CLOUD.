@@ -52,6 +52,23 @@ export async function GET(request: NextRequest) {
   }
 
   if (!error && userId) {
+    // Admin portal sign-in: only platform admins may complete the /admin flow
+    if (next.startsWith("/admin")) {
+      const { data: authData, error: authError } = await supabase
+        .from("user_authorizations")
+        .select("is_platform_admin, access_status, is_active")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (authError || !authData?.is_platform_admin || authData.access_status !== "approved" || !authData.is_active) {
+        await supabase.auth.signOut();
+        return NextResponse.redirect(new URL("/admin/login?denied=1", request.url));
+      }
+
+      await supabase.from("user_authorizations").update({ last_login_at: new Date().toISOString() }).eq("user_id", userId);
+      return NextResponse.redirect(new URL(next, request.url));
+    }
+
     const [authorizationResult, applicationResult] = await Promise.all([
       supabase
         .from("user_authorizations")

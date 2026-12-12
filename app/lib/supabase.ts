@@ -5,18 +5,22 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
-export const DEMO_ACCOUNTS = {
-  'demo.student@ssih.local': {
-    password: 'Demo123!',
-    portal: 'student',
-    name: 'Demo Student',
-  },
-  'demo.professional@ssih.local': {
-    password: 'Demo123!',
-    portal: 'professional',
-    name: 'Demo Professional',
-  },
-} as const;
+export const DEMO_LOGIN_ENABLED = process.env.NEXT_PUBLIC_DEMO_LOGIN === "true";
+
+export const DEMO_ACCOUNTS = DEMO_LOGIN_ENABLED
+  ? {
+      [process.env.DEMO_STUDENT_EMAIL ?? ""]: {
+        password: process.env.DEMO_STUDENT_PASSWORD ?? "",
+        portal: "student" as "student" | "professional",
+        name: "Demo Student",
+      },
+      [process.env.DEMO_PROFESSIONAL_EMAIL ?? ""]: {
+        password: process.env.DEMO_PROFESSIONAL_PASSWORD ?? "",
+        portal: "professional" as "student" | "professional",
+        name: "Demo Professional",
+      },
+    }
+  : {};
 
 export function getDemoSession() {
   if (typeof window === 'undefined') return null;

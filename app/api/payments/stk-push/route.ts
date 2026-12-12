@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { checkInMemoryRateLimit, rateLimitResponse } from "../../../../app/lib/rate-limit";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -78,6 +79,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const userRateLimit = checkInMemoryRateLimit(`stk-push:user:${user.id}`, { limit: 5, windowMs: 10 * 60 * 1000 });
+    if (!userRateLimit.allowed) return rateLimitResponse(userRateLimit.retryAfter!);
+
     // Server-only service-role client for all database operations
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!serviceRoleKey) {
@@ -122,7 +126,7 @@ export async function POST(req: NextRequest) {
     // Determine amount
     let amount: number;
     if (dataset.pricing_model === "fixed") {
-      if (!dataset.fixed_price_kes) {
+      if (dataset.fixed_price_kes == null || dataset.fixed_price_kes <= 0) {
         return NextResponse.json({ error: "Dataset price not set" }, { status: 400 });
       }
       amount = dataset.fixed_price_kes;
@@ -145,6 +149,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid pricing model" }, { status: 400 });
     }
     
+    // Duplicate pending payment guard: one pending payment per payer+dataset younger than 10 minutes
+    const { data: pendingPayment } = await supabaseService
+      .from("payments")
+      .select("id, mpesa_checkout_request_id, created_at")
+      .eq("dataset_id", datasetId)
+      .eq("payer_id", user.id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (pendingPayment) {
+      const createdAt = new Date(pendingPayment.created_at).getTime();
+      if (Date.now() - createdAt < 10 * 60 * 1000) {
+        return NextResponse.json({
+          error: "A pending payment already exists for this dataset",
+          paymentId: pendingPayment.id,
+          checkoutRequestId: pendingPayment.mpesa_checkout_request_id,
+        }, { status: 409 });
+      }
+    }
+
     // Create pending payment record
     const { data: payment, error: paymentError } = await supabaseService
       .from("payments")
@@ -216,6 +242,10 @@ export async function POST(req: NextRequest) {
     });
     
   } catch (error) {
+    const pgError = error as { code?: string } | undefined;
+    if (pgError?.code === "23505") {
+      return NextResponse.json({ error: "A payment with these details already exists" }, { status: 409 });
+    }
     console.error("STK Push error:", error);
     return NextResponse.json({ error: error instanceof Error ? error.message : "Internal server error" }, { status: 500 });
   }

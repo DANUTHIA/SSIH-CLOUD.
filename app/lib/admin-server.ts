@@ -13,12 +13,20 @@ export type AdminPrincipal = {
   email: string | null;
 };
 
-const allowedAdminEmail = "markomars4142@gmail.com";
-
 type AuthorizationResult =
   | { principal: AdminPrincipal; supabase: SupabaseClient<AdminDatabase> }
   | { response: NextResponse };
 
+/**
+ * Server-side admin gate.
+ * Exact logic: the user must (1) present a valid bearer session, (2) have a
+ * verified email, (3) have a user_authorizations row with is_platform_admin =
+ * true, access_status = "approved" and is_active = true, and (4) have the
+ * required role ("admin" for all admin routes; "admin" | "reviewer" for
+ * approvals). The hardcoded single-email allowlist is removed; admin access is
+ * driven entirely by the user_authorizations row, so an existing row such as
+ * Joseph's (is_platform_admin = true) keeps working.
+ */
 export async function requireAdmin(
   request: NextRequest,
   permission: "admin" | "approvals" = "admin",
@@ -44,16 +52,13 @@ export async function requireAdmin(
   if (authError || !user) {
     return { response: NextResponse.json({ error: "Invalid or expired session." }, { status: 401 }) };
   }
-  if (
-    !hasVerifiedEmail(user)
-    || user.email?.trim().toLowerCase() !== allowedAdminEmail
-  ) {
+  if (!hasVerifiedEmail(user)) {
     return { response: NextResponse.json({ error: "This account is not permitted to access administration." }, { status: 403 }) };
   }
 
   const { data: authorizationRow, error: authorizationError } = await supabase
     .from("user_authorizations")
-    .select("role, access_status, is_active")
+    .select("role, access_status, is_active, is_platform_admin")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -62,9 +67,11 @@ export async function requireAdmin(
     return { response: NextResponse.json({ error: "Unable to verify administrative access." }, { status: 503 }) };
   }
 
-  const role = authorizationRow?.role;
-  const allowed = authorizationRow?.access_status === "approved"
-    && authorizationRow.is_active
+  const role = authorizationRow?.role as AdminRole | undefined;
+  const allowed =
+    authorizationRow?.is_platform_admin === true
+    && authorizationRow.access_status === "approved"
+    && authorizationRow.is_active === true
     && (permission === "approvals"
       ? role === "admin" || role === "reviewer"
       : role === "admin");

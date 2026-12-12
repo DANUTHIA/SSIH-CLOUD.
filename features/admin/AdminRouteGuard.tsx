@@ -22,6 +22,7 @@ const navigation = [
 export default function AdminRouteGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const isLoginPage = pathname === "/admin/login";
   const sessionQuery = useQuery({
     queryKey: adminKeys.session,
     queryFn: loadAdminSession,
@@ -33,11 +34,26 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (sessionQuery.error instanceof AdminApiError && sessionQuery.error.status === 401) {
+      if (isLoginPage) return; // unauthenticated users may reach the admin login form
       router.replace("/login");
     }
-  }, [router, sessionQuery.error]);
+  }, [router, sessionQuery.error, isLoginPage]);
 
   const [isPlatformAdmin, setIsPlatformAdmin] = useState<boolean | null>(null);
+
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut().catch(() => undefined);
+    router.replace("/admin/login");
+  };
+
+  const redirecting = isLoginPage && Boolean(session?.userId) && session.role === "admin";
+
+  useEffect(() => {
+    if (redirecting) {
+      router.replace("/admin");
+    }
+  }, [redirecting, router]);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +92,30 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // --- /admin/login: no admin gate; the login form manages its own session ---
+  if (isLoginPage) {
+    // Authenticated non-admin: clear denial, no redirect loop
+    if (sessionQuery.error instanceof AdminApiError && sessionQuery.error.status === 403) {
+      return (
+        <main className="mx-auto max-w-2xl p-8">
+          <h1 className="text-xl font-bold text-slate-900">Administrative access required</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Your account is not authorized for platform administration.
+          </p>
+          <Link className="mt-5 inline-block text-sm font-semibold text-sky-800 underline" href="/login">
+            Return to login
+          </Link>
+        </main>
+      );
+    }
+    // Authenticated admin: go straight to /admin (navigation happens in effect)
+    if (redirecting) {
+      return null;
+    }
+    // Unauthenticated (or still verifying): render the login form
+    return <>{children}</>;
+  }
+
   if (sessionQuery.isPending || isPlatformAdmin === null) {
     return <main className="p-8 text-sm text-slate-600">Verifying administrative access…</main>;
   }
@@ -108,9 +148,15 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
           <p className="text-xs font-semibold uppercase tracking-widest text-[#1E7A55]">Sovereign Spatial</p>
           <h1 className="mt-1 text-lg font-bold">Administration</h1>
         </div>
-        <div className="text-right text-xs text-[#0D3C25]/65">
+        <div className="flex flex-col items-end gap-1 text-right text-xs text-[#0D3C25]/65">
           <p>{session?.email ?? "-"}</p>
           <p className="mt-1 font-semibold uppercase tracking-wide">{session?.role ?? "-"}</p>
+          <button
+            onClick={handleSignOut}
+            className="mt-1 rounded border border-[#1E7A55]/30 px-2.5 py-1 text-[10px] font-semibold text-[#0D3C25] transition-colors hover:bg-[#1E7A55]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+          >
+            Sign out
+          </button>
         </div>
       </header>
       <div className="mx-auto grid max-w-7xl gap-5 p-4 md:grid-cols-[210px_minmax(0,1fr)] md:p-6">

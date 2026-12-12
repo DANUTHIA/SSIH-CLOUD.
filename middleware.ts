@@ -55,6 +55,7 @@ export async function middleware(request: NextRequest) {
     if (!authData?.is_platform_admin || authData?.access_status !== "approved" || !authData?.is_active) {
       const redirectUrl = new URL("/admin/login", request.url);
       redirectUrl.searchParams.set("redirect", pathname);
+      redirectUrl.searchParams.set("denied", "1");
       return NextResponse.redirect(redirectUrl);
     }
 

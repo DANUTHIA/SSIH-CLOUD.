@@ -25,7 +25,7 @@ function formatGoogleAuthError(message: string) {
   return message;
 }
 
-export default function ContinueWithGoogleButton() {
+export default function ContinueWithGoogleButton({ next }: { next?: string } = {}) {
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,10 +39,11 @@ export default function ContinueWithGoogleButton() {
 
     setIsStarting(true);
     try {
+      const redirectTo = `${window.location.origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo,
           queryParams: {
             access_type: "offline",
             prompt: "consent",

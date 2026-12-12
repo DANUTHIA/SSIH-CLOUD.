@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { requireVerifiedUser } from "../../../../app/lib/auth-server";
+import { checkInMemoryRateLimit, clientIp, rateLimitResponse } from "../../../../app/lib/rate-limit";
 
 type Portal = "student" | "researcher" | "professional" | "administrator" | "organization";
 
@@ -23,6 +24,9 @@ function constantTimeEqual(a: string, b: string): boolean {
 export async function POST(request: NextRequest) {
   const result = await requireVerifiedUser(request);
   if ("response" in result) return result.response;
+
+  const ipRateLimit = checkInMemoryRateLimit(`onboarding:ip:${clientIp(request)}`, { limit: 5, windowMs: 60 * 60 * 1000 });
+  if (!ipRateLimit.allowed) return rateLimitResponse(ipRateLimit.retryAfter!);
 
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceRoleKey) {

@@ -3,7 +3,7 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getDemoSession, hasApprovedAccess, resolveDemoLogin, setDemoSession, supabase } from "../lib/supabase";
+import { getDemoSession, hasApprovedAccess, resolveDemoLogin, setDemoSession, supabase, DEMO_LOGIN_ENABLED } from "../lib/supabase";
 import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 
 const portalConfig = {
@@ -97,6 +97,7 @@ function LoginPageContent() {
       ? "Your account is awaiting administrative approval. You can sign in after it is approved."
       : ""
   ));
+  const [message] = useState(searchParams.get("reset-password") === "success" ? "Your password was reset successfully. Please sign in with your new password." : "");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -132,12 +133,14 @@ function LoginPageContent() {
     setIsSubmitting(true);
     setError("");
 
-    const demoLogin = resolveDemoLogin(email, password);
-    if (demoLogin) {
-      setDemoSession(demoLogin.email, demoLogin.name, demoLogin.portal);
-      setIsSubmitting(false);
-      router.replace("/dashboard");
-      return;
+    if (DEMO_LOGIN_ENABLED) {
+      const demoLogin = resolveDemoLogin(email, password);
+      if (demoLogin) {
+        setDemoSession(demoLogin.email, demoLogin.name, demoLogin.portal);
+        setIsSubmitting(false);
+        router.replace("/dashboard");
+        return;
+      }
     }
 
     if (!supabase) {
@@ -153,7 +156,7 @@ function LoginPageContent() {
       if (message.includes("invalid api key") || message.includes("api key") || (message.includes("project") && message.includes("not found"))) {
         setError("Supabase configuration is invalid or stale. Check the project URL and anon key in .env.local, then restart the app.");
       } else if (message.includes("invalid login credentials") || message.includes("email or password") || message.includes("invalid credentials")) {
-        setError("The email or password is incorrect. Please verify your account details and try again. Demo accounts: demo.student@ssih.local / demo.professional@ssih.local with password Demo123!.");
+        setError("The email or password is incorrect. Please verify your account details and try again.");
       } else if (message.includes("email not confirmed") || message.includes("email is not confirmed")) {
         setError("Confirm your email using the link we sent before signing in. Check your inbox and spam folder.");
       } else {
@@ -251,6 +254,9 @@ function LoginPageContent() {
           {error && (
             <p id="login-error" role="alert" className="mt-4 rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{error}</p>
           )}
+          {message && (
+            <p id="login-message" role="status" className="mt-4 rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{message}</p>
+          )}
 
           <button
             type="submit"
@@ -270,6 +276,9 @@ function LoginPageContent() {
           <div className="mt-4 flex items-center justify-between border-t border-[#1E7A55]/20 pt-4 text-xs text-[#0D3C25]/60">
             <span>Need an account?</span>
             <Link href="/signup" className="font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Create one</Link>
+          </div>
+          <div className="mt-2 flex justify-center">
+            <Link href="/auth/reset-password" className="font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Forgot password?</Link>
           </div>
 
           <p className="mt-4 text-xs leading-4 text-[#0D3C25]/50">Access is verified by the identity provider and database policies.</p>

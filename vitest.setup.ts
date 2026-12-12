@@ -50,10 +50,8 @@ vi.mock("@/app/lib/supabase", () => ({
     rpc: vi.fn(),
   },
   isSupabaseConfigured: true,
-  DEMO_ACCOUNTS: {
-    "demo.student@ssih.local": { password: "Demo123!", portal: "student", name: "Demo Student" },
-    "demo.professional@ssih.local": { password: "Demo123!", portal: "professional", name: "Demo Professional" },
-  },
+  DEMO_ACCOUNTS: {},
+  DEMO_LOGIN_ENABLED: false,
   getDemoSession: vi.fn(),
   setDemoSession: vi.fn(),
   clearDemoSession: vi.fn(),
