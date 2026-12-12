@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabase } from "../app/lib/supabase";
+import Greeting from "./Greeting";
 
 const navigation = [
   { label: "Dashboard & Mesh", href: "/dashboard", section: "governance" },
@@ -75,14 +76,16 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
             <span className="h-1.5 w-1.5 rounded-full bg-[#62F8B3]" />
             Spatial workspace
           </span>
-          {currentUserEmail && <span className="hidden max-w-48 truncate text-xs text-[#F7F4EC]/70 lg:block">{currentUserEmail}</span>}
           {currentUserEmail ? (
-            <button
+            <>
+              <Greeting />
+              <button
               onClick={handleSignOut}
               className="rounded border border-[#62F8B3]/30 px-3 py-1.5 text-xs font-semibold text-[#F7F4EC] transition-colors hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
             >
               Sign out
             </button>
+            </>
           ) : (
             <Link
               href="/login"

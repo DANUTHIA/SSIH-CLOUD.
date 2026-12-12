@@ -73,6 +73,7 @@ export async function GET(request: NextRequest) {
       const authorization = authorizationResult.data;
       const application = applicationResult.data;
       if (authorization?.access_status === "approved" && authorization.is_active) {
+        await supabase.from("user_authorizations").update({ last_login_at: new Date().toISOString() }).eq("user_id", userId);
         return NextResponse.redirect(new URL(next, request.url));
       }
       if (application?.status === "pending") {
