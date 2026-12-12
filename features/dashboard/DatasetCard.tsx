@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import Image from "next/image";
 import { supabase } from "@/app/lib/supabase";
 import { datasetFormats, type DatasetFormat, licences } from "../datasets/catalogue";
@@ -48,6 +48,8 @@ type Dataset = {
     transform?: string;
   }> | null;
   problem_reports_count: number;
+  pricing_model: string;
+  fixed_price_kes: number | null;
 };
 
 type AccessRequest = {
@@ -91,10 +93,57 @@ export default function DatasetCard({
   onSetOrganization,
 }: DatasetCardProps) {
   const compatible = request?.requested_format === dataset.format;
-  const canAccess = dataset.access_level === "open" || request?.status === "approved" || dataset.owner_id === userId;
   const isStudentOrResearcher = userAccountCategory === "student" || userAccountCategory === "researcher";
   const licenceAccepted = requestForm.licenceAccepted === true;
   const isOwner = dataset.owner_id === userId;
+
+  type PayStage = "idle" | "entering" | "sending" | "awaitingPin" | "success" | "failed";
+  const [payStage, setPayStage] = useState<PayStage>("idle");
+  const [payPhone, setPayPhone] = useState("");
+  const [payError, setPayError] = useState("");
+  const payPollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hasActiveGrant, setHasActiveGrant] = useState<boolean | null>(null);
+
+  const KENYAN_PHONE_REGEX = /^254[71]\d{8}$/;
+  const normalizeKenyanPhone = (phone: string): string => {
+    let cleaned = phone.replace(/\D/g, "");
+    if (cleaned.startsWith("0")) cleaned = "254" + cleaned.slice(1);
+    if (cleaned.startsWith("7") || cleaned.startsWith("1")) cleaned = "254" + cleaned;
+    if (!cleaned.startsWith("254")) cleaned = "254" + cleaned;
+    return cleaned;
+  };
+
+  const canAccess = dataset.access_level === "open" || request?.status === "approved" || isOwner || hasActiveGrant === true;
+  const payEligible = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "fixed" && Boolean(dataset.fixed_price_kes) && hasActiveGrant !== true && (!request || request.status === "denied");
+
+  useEffect(() => {
+    const active = true;
+    const checkActiveGrant = async () => {
+      if (dataset.access_level !== "restricted" || isOwner || !supabase || !userId) {
+        setHasActiveGrant(false);
+        return;
+      }
+      const { data } = await supabase
+        .from("dataset_access_grants")
+        .select("id, revoked_at, expires_at")
+        .eq("dataset_id", dataset.id)
+        .eq("grantee_id", userId)
+        .maybeSingle();
+      if (!active) return;
+      const grant = data as { revoked_at: string | null; expires_at: string | null } | undefined;
+      setHasActiveGrant(Boolean(grant && !grant.revoked_at && (!grant.expires_at || new Date(grant.expires_at) > new Date())));
+    };
+    void checkActiveGrant();
+  }, [dataset.id, userId, isOwner, dataset.access_level]);
+
+  useEffect(() => {
+    return () => {
+      if (payPollTimer.current !== null) {
+        clearTimeout(payPollTimer.current);
+        payPollTimer.current = null;
+      }
+    };
+  }, []);
 
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverLoading, setCoverLoading] = useState(false);
@@ -185,39 +234,191 @@ export default function DatasetCard({
     setChanging(false);
   };
 
-  let accessAction: ReactNode;
-  if (canAccess) {
-    accessAction = (
-      <button
-        type="button"
-        onClick={() => void onAccess(dataset)}
-        className={buttonPrimary}
-        aria-label={`Access dataset: ${dataset.title}`}
-      >
-        Access / Download
-      </button>
-    );
-  } else if (request?.status === "pending") {
-    accessAction = (
-      <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
-        Request pending
-      </span>
-    );
-  } else if (request?.status === "denied") {
-    accessAction = (
-      <button
-        type="button"
-        onClick={() => {
-          onSetRequestingDataset(dataset);
-          onSetRequestForm({ purpose: "", format: dataset.format, licenceAccepted: false });
-        }}
-        className={buttonPrimary}
-      >
-        Request again
-      </button>
-    );
-  } else {
-    accessAction = (
+  const startPaymentPolling = () => {
+    const maxPolls = 24; // 5 second interval, up to 2 minutes
+    let polls = 0;
+    const poll = async () => {
+      polls += 1;
+      const now = new Date();
+      if (!supabase) return;
+      const { data } = await supabase
+        .from("dataset_access_grants")
+        .select("id, revoked_at, expires_at")
+        .eq("dataset_id", dataset.id)
+        .eq("grantee_id", userId)
+        .maybeSingle();
+      const grant = data as { revoked_at: string | null; expires_at: string | null } | undefined;
+      const active = Boolean(grant && !grant.revoked_at && (!grant.expires_at || new Date(grant.expires_at) > now));
+      if (active) {
+        setPayStage("success");
+        setHasActiveGrant(true);
+        return;
+      }
+      if (polls >= maxPolls) {
+        setPayStage("failed");
+        setPayError("Payment not confirmed within 2 minutes. Please retry.");
+        return;
+      }
+      const timer = setTimeout(poll, 5000);
+      if (payPollTimer.current !== null) clearTimeout(payPollTimer.current);
+      payPollTimer.current = timer;
+    };
+    void poll();
+  };
+
+  const handlePay = async () => {
+    if (!supabase || !userId) {
+      setPayError("You must be signed in to pay.");
+      return;
+    }
+    const phone = normalizeKenyanPhone(payPhone);
+    if (!KENYAN_PHONE_REGEX.test(phone)) {
+      setPayError("Enter a valid Kenyan number, e.g. 2547XXXXXXXX.");
+      return;
+    }
+    setPayStage("sending");
+    setPayError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch("/api/payments/stk-push", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ datasetId: dataset.id, phoneNumber: phone }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setPayStage("failed");
+        setPayError(typeof body.error === "string" ? body.error : "STK push failed. Please try again.");
+        return;
+      }
+      setPayStage("awaitingPin");
+      startPaymentPolling();
+    } catch {
+      setPayStage("failed");
+      setPayError("STK push failed. Please try again.");
+    }
+  };
+
+  const accessAction = (() => {
+    if (canAccess) {
+      return (
+        <button
+          type="button"
+          onClick={() => void onAccess(dataset)}
+          className={buttonPrimary}
+          aria-label={`Access dataset: ${dataset.title}`}
+        >
+          Access / Download
+        </button>
+      );
+    }
+    if (request?.status === "pending") {
+      return (
+        <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
+          Request pending
+        </span>
+      );
+    }
+    if (payEligible) {
+      const paying = payStage === "sending" || payStage === "awaitingPin";
+      const formattedPhone = normalizeKenyanPhone(payPhone);
+      const phoneValid = KENYAN_PHONE_REGEX.test(formattedPhone);
+      return (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold text-[#0D3C25]/70">Price: KSh {dataset.fixed_price_kes}</span>
+          {payStage === "idle" && (
+            <button
+              type="button"
+              onClick={() => {
+                setPayPhone("");
+                setPayError("");
+                setPayStage("entering");
+              }}
+              className={buttonPrimary}
+              aria-label={`Pay with M-Pesa for ${dataset.title}`}
+            >
+              Pay with M-Pesa
+            </button>
+          )}
+          {payStage === "entering" && (
+            <div className="flex flex-col gap-2">
+              <input
+                id={`mpesa-phone-${dataset.id}`}
+                type="tel"
+                value={payPhone}
+                onChange={(event) => setPayPhone(event.target.value)}
+                placeholder="2547XXXXXXXX"
+                maxLength={13}
+                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                aria-label="M-Pesa phone number"
+              />
+              <button
+                type="button"
+                disabled={!phoneValid || paying}
+                onClick={handlePay}
+                className={buttonPrimary}
+              >
+                Pay with M-Pesa
+              </button>
+              {payError && <p className="text-xs text-[#991B1B]" role="alert">{payError}</p>}
+            </div>
+          )}
+          {payStage === "sending" && (
+            <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
+              Sending…
+            </span>
+          )}
+          {payStage === "awaitingPin" && (
+            <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
+              Check your phone for PIN prompt
+            </span>
+          )}
+          {payStage === "success" && (
+            <button
+              type="button"
+              onClick={() => void onAccess(dataset)}
+              className={buttonPrimary}
+              aria-label={`Access dataset: ${dataset.title}`}
+            >
+              Access / Download
+            </button>
+          )}
+          {payStage === "failed" && (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs text-[#991B1B]" role="alert">{payError || "Payment failed or was cancelled."}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPayError("");
+                  setPayStage("entering");
+                }}
+                className={buttonSecondary}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+    if (request?.status === "denied") {
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            onSetRequestingDataset(dataset);
+            onSetRequestForm({ purpose: "", format: dataset.format, licenceAccepted: false });
+          }}
+          className={buttonPrimary}
+        >
+          Request again
+        </button>
+      );
+    }
+    return (
       <div className="flex flex-col gap-2">
         <button
           type="button"
@@ -242,7 +443,7 @@ export default function DatasetCard({
         )}
       </div>
     );
-  }
+  })();
 
   return (
     <article className="border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 sm:p-5">

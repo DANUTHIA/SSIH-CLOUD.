@@ -31,7 +31,13 @@ export async function POST(req: NextRequest) {
       console.error("Payment not found for checkout request:", checkoutRequestId);
       return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
     }
-    
+
+    // Idempotency: an already-completed payment must not re-create a grant
+    if (payment.status === "completed") {
+      console.log("Callback for already-completed payment:", payment.id, "checkout:", checkoutRequestId);
+      return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
+    }
+
     if (resultCode === 0) {
       // Payment successful
       const callbackMetadata = stkCallback.CallbackMetadata?.Item || [];
@@ -39,6 +45,50 @@ export async function POST(req: NextRequest) {
       const transactionDate = callbackMetadata.find((item: any) => item.Name === "TransactionDate")?.Value;
       const amount = callbackMetadata.find((item: any) => item.Name === "Amount")?.Value;
       const phoneNumber = callbackMetadata.find((item: any) => item.Name === "PhoneNumber")?.Value;
+
+      // Hardening: verify callback amount and payer phone against the payment record
+      const expectedAmount = Number(payment.amount_kes);
+      const callbackAmount = Number(amount);
+      const payerPhone = normalizePhone(String(payment.metadata?.phone_number ?? ""));
+      const callbackPhone = normalizePhone(String(phoneNumber ?? ""));
+
+      const amountMatches = Number.isFinite(callbackAmount) && callbackAmount === expectedAmount;
+      const phoneMatches = Boolean(payerPhone) && Boolean(callbackPhone) && payerPhone === callbackPhone;
+
+      if (!amountMatches || !phoneMatches) {
+        console.error(
+          "M-Pesa callback verification FAILED - payment flagged, no grant created:",
+          JSON.stringify({
+            paymentId: payment.id,
+            checkoutRequestId,
+            expectedAmount,
+            callbackAmount,
+            amountMatches,
+            payerPhone,
+            callbackPhone,
+            phoneMatches,
+            resultDesc,
+          }, null, 2),
+        );
+        await supabase
+          .from("payments")
+          .update({
+            status: "flagged",
+            mpesa_result_code: resultCode.toString(),
+            mpesa_result_desc: resultDesc,
+            metadata: {
+              ...payment.metadata,
+              callback_flagged: true,
+              callback_amount: amount,
+              callback_phone: phoneNumber,
+              expected_amount: expectedAmount,
+              expected_phone: payerPhone,
+              verification_error: "Amount or phone number mismatch",
+            },
+          })
+          .eq("id", payment.id);
+        return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
+      }
       
       // Update payment as completed
       await supabase
@@ -126,18 +176,24 @@ async function createAccessGrant(supabase: any, payment: any) {
   
   const { data: grant, error } = await supabase
     .from("dataset_access_grants")
-    .insert({
-      dataset_id: payment.dataset_id,
-      grantee_id: payment.payer_id,
-      grantee_organization_id: payment.payer_organization_id,
-      payment_id: payment.id,
-      grant_type: grantType,
-      access_duration: accessDuration,
-      expires_at: expiresAt,
-      auto_granted: dataset?.approval_mode === "automatic",
-      free_category_policy_applied: false,
-      owner_exception: false,
-    })
+    .upsert(
+      {
+        dataset_id: payment.dataset_id,
+        grantee_id: payment.payer_id,
+        grantee_organization_id: payment.payer_organization_id,
+        payment_id: payment.id,
+        grant_type: grantType,
+        access_duration: accessDuration,
+        expires_at: expiresAt,
+        auto_granted: dataset?.approval_mode === "automatic",
+        free_category_policy_applied: false,
+        owner_exception: false,
+        revoked_at: null,
+        revoked_by: null,
+        revocation_reason: null,
+      },
+      { onConflict: "dataset_id, grantee_id" },
+    )
     .select("id")
     .single();
   
@@ -152,4 +208,13 @@ async function notifyUploader(supabase: any, payment: any, dataset: any) {
   // In production, would send notification via notification system
   // For now, just log
   console.log(`Auto-grant created for payment ${payment.id} on dataset ${dataset.id}`);
+}
+
+function normalizePhone(phone: string): string | null {
+  const cleaned = phone.replace(/\D/g, "");
+  if (!cleaned) return null;
+  let normalized = cleaned.startsWith("0") ? "254" + cleaned.slice(1) : cleaned;
+  if (normalized.startsWith("7") || normalized.startsWith("1")) normalized = "254" + normalized;
+  if (!normalized.startsWith("254")) normalized = "254" + normalized;
+  return /^254[71]\d{8}$/.test(normalized) ? normalized : null;
 }

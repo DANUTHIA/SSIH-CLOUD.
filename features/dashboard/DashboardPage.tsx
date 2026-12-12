@@ -50,6 +50,8 @@ type Dataset = {
     transform?: string;
   }> | null;
   problem_reports_count: number;
+  pricing_model: string;
+  fixed_price_kes: number | null;
 };
 
 type AccessRequest = {
@@ -223,15 +225,26 @@ export default function Dashboard() {
   const handleAccess = async (dataset: Dataset) => {
     if (!supabase) return;
     setStatusMessage(`Preparing ${dataset.file_name}...`);
-    const { data, error } = await supabase.storage
-      .from("spatial-uploads")
-      .createSignedUrl(dataset.storage_path, 86400); // 24 hours
-    if (error) {
-      setStatusMessage(`Could not access this file: ${error.message}`);
+
+    // Server is the source of truth for access and signs the download URL
+    const { data: { session } } = await supabase.auth.getSession();
+    const response = await fetch(`/api/datasets/${dataset.id}/download`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
+    });
+
+    if (!response.ok) {
+      const message = await response.text().catch(() => `Could not access ${dataset.file_name}.`);
+      setStatusMessage(message);
       return;
     }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-    setStatusMessage(`Opened ${dataset.file_name}. Download link valid for 24 hours.`);
+
+    const { downloadUrl } = await response.json();
+    window.open(downloadUrl, "_blank", "noopener,noreferrer");
+    setStatusMessage(`Opened ${dataset.file_name}. Download link valid for 1 hour.`);
   };
 
   const handleLogout = async () => {

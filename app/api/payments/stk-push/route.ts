@@ -34,6 +34,22 @@ function generatePassword(timestamp: string): string {
   return Buffer.from(str).toString("base64");
 }
 
+function generateNairobiTimestamp(): string {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+  const value = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${value("year")}${value("month")}${value("day")}${value("hour")}${value("minute")}${value("second")}`;
+}
+
 function formatPhoneNumber(phone: string): string {
   // Convert to 254XXXXXXXXX format
   let cleaned = phone.replace(/\D/g, "");
@@ -56,14 +72,24 @@ export async function POST(req: NextRequest) {
       global: { headers: { Authorization: authHeader || "" } }
     });
     
-    // Get current user
+    // Get current user (anon client only; forwards the bearer token)
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    // Server-only service-role client for all database operations
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceRoleKey) {
+      console.error("STK Push server misconfiguration: SUPABASE_SERVICE_ROLE_KEY is not set");
+      return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    }
+    const supabaseService = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false },
+    });
     
     // Get dataset with pricing info
-    const { data: dataset, error: datasetError } = await supabase
+    const { data: dataset, error: datasetError } = await supabaseService
       .from("platform_datasets")
       .select("*")
       .eq("id", datasetId)
@@ -78,13 +104,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Dataset is free or open access" }, { status: 400 });
     }
     
-    // Check existing grant
-    const { data: existingGrant } = await supabase
+    // Check existing *active* grant (an expired grant must not block re-purchase)
+    const now = new Date().toISOString();
+    const { data: existingGrant } = await supabaseService
       .from("dataset_access_grants")
       .select("id")
       .eq("dataset_id", datasetId)
       .eq("grantee_id", user.id)
       .is("revoked_at", null)
+      .or(`expires_at.is.null,expires_at.gt.${now}`)
       .maybeSingle();
     
     if (existingGrant) {
@@ -100,7 +128,7 @@ export async function POST(req: NextRequest) {
       amount = dataset.fixed_price_kes;
     } else if (dataset.pricing_model === "subscription") {
       // Check if user's org has active subscription to provider
-      const { data: subscription } = await supabase
+      const { data: subscription } = await supabaseService
         .from("organization_subscriptions")
         .select("id, status")
         .eq("subscriber_org_id", dataset.owner_organization)
@@ -118,7 +146,7 @@ export async function POST(req: NextRequest) {
     }
     
     // Create pending payment record
-    const { data: payment, error: paymentError } = await supabase
+    const { data: payment, error: paymentError } = await supabaseService
       .from("payments")
       .insert({
         dataset_id: datasetId,
@@ -136,7 +164,7 @@ export async function POST(req: NextRequest) {
     
     // Initiate STK Push
     const accessToken = await getMpesaAccessToken();
-    const timestamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0];
+    const timestamp = generateNairobiTimestamp();
     const password = generatePassword(timestamp);
     const formattedPhone = formatPhoneNumber(phoneNumber);
     
@@ -167,7 +195,7 @@ export async function POST(req: NextRequest) {
     
     if (!stkResponse.ok) {
       // Update payment as failed
-      await supabase
+      await supabaseService
         .from("payments")
         .update({ status: "failed", metadata: { ...stkData, error: stkData.errorMessage } })
         .eq("id", payment.id);
@@ -175,7 +203,7 @@ export async function POST(req: NextRequest) {
     }
     
     // Update payment with checkout request ID
-    await supabase
+    await supabaseService
       .from("payments")
       .update({ mpesa_checkout_request_id: stkData.CheckoutRequestID })
       .eq("id", payment.id);
