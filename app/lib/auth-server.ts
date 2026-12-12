@@ -17,7 +17,8 @@ type AuthResult =
 export async function requireVerifiedUser(request: NextRequest): Promise<AuthResult> {
   const accessToken = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!accessToken) {
-    return { response: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
+    console.error("onboarding_rejected", { reason: "no_session" });
+    return { response: NextResponse.json({ error: "Authentication required.", reason: "no_session" }, { status: 401 }) };
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -33,15 +34,18 @@ export async function requireVerifiedUser(request: NextRequest): Promise<AuthRes
   const { data: { user }, error } = await supabase.auth.getUser(accessToken);
 
   if (error || !user) {
-    return { response: NextResponse.json({ error: "Invalid or expired session." }, { status: 401 }) };
+    console.error("onboarding_rejected", { reason: "invalid_session" });
+    return { response: NextResponse.json({ error: "Invalid or expired session.", reason: "invalid_session" }, { status: 401 }) };
   }
   if (!hasVerifiedEmail(user)) {
-    return { response: NextResponse.json({ error: "A verified email address is required." }, { status: 403 }) };
+    console.error("onboarding_rejected", { reason: "email_unconfirmed" });
+    return { response: NextResponse.json({ error: "A verified email address is required.", reason: "email_unconfirmed" }, { status: 403 }) };
   }
 
   const email = user.email;
   if (!email) {
-    return { response: NextResponse.json({ error: "A verified email address is required." }, { status: 403 }) };
+    console.error("onboarding_rejected", { reason: "email_unconfirmed" });
+    return { response: NextResponse.json({ error: "A verified email address is required.", reason: "email_unconfirmed" }, { status: 403 }) };
   }
 
   return {

@@ -51,6 +51,7 @@ export default function AuthOnboardingPage() {
   const [email, setEmail] = useState("");
   const [userId, setUserId] = useState("");
   const [verificationFile, setVerificationFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(() => Boolean(supabase));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(() => supabase ? "" : "Authentication is not configured.");
@@ -113,6 +114,26 @@ export default function AuthOnboardingPage() {
     setProfile((current) => ({ ...current, [field]: value }));
   };
 
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    setVerificationFile(file);
+    setFileError(null);
+    if (!file) return;
+    const maxBytes = 10 * 1024 * 1024;
+    const name = file.name.toLowerCase();
+    const validType = name.endsWith(".pdf") || name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png");
+    if (!validType) {
+      setFileError("Only PDF, JPG, and PNG files are allowed.");
+      setVerificationFile(null);
+      return;
+    }
+    if (file.size > maxBytes) {
+      setFileError("File must be smaller than 10MB.");
+      setVerificationFile(null);
+      return;
+    }
+  };
+
   const submitApplication = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
@@ -124,6 +145,14 @@ export default function AuthOnboardingPage() {
     }
     if (profile.fullName.trim().length < 2) {
       setError("Enter your full name to continue.");
+      return;
+    }
+    if (!verificationFile) {
+      setError("A verification document is required to register. Choose a PDF, JPG, or PNG file (max 10MB).");
+      return;
+    }
+    if (fileError) {
+      setError(fileError);
       return;
     }
 
@@ -332,14 +361,23 @@ export default function AuthOnboardingPage() {
           )}
 
           <label className="block text-sm font-semibold">
-            Verification document (optional)
+            Verification document (required)
             <input
+              required
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
-              onChange={(event) => setVerificationFile(event.target.files?.[0] ?? null)}
+              onChange={handleFileChange}
               className="mt-1 block w-full rounded border border-slate-300 p-2 text-sm font-normal"
             />
           </label>
+          {verificationFile && (
+            <p className="mt-1 text-xs text-slate-500">Attached: {verificationFile.name}</p>
+          )}
+          {fileError && (
+            <p className="mt-1 rounded border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800" role="alert">
+              {fileError}
+            </p>
+          )}
           <p className="text-xs text-slate-500">A registration remains pending until an administrator reviews it. Google sign-in does not grant upload or publishing privileges.</p>
           <button type="submit" disabled={isSubmitting} className="w-full rounded bg-sky-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
             {isSubmitting ? "Submitting registration…" : "Submit for approval"}

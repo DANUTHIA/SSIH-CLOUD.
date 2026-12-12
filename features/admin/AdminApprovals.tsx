@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../app/lib/supabase";
 import { adminKeys, loadAdminApprovals } from "./admin-queries";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Textarea, Badge, Tag } from "../../components/ui";
+import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Textarea, Badge } from "../../components/ui";
 
 type RegistrationApplication = {
   id: string;
@@ -121,9 +121,13 @@ export default function AdminApprovals() {
               </CardActions>
             )}
 
-            {app.verificationDocumentUrl && !app.verificationDocumentUnavailable && (
-              <Tag variant="outlined" className="mt-3">Verification document available</Tag>
-            )}
+            {app.verificationDocumentUrl ? (
+              <Button variant="primary" size="sm" onClick={() => { const url = app.verificationDocumentUrl; if (url) window.open(url, "_blank", "noopener"); }} className="mt-3">
+                Open verification document
+              </Button>
+            ) : app.verificationDocumentUnavailable ? (
+              <p role="alert" className="mt-3 rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-2 text-xs text-[#EF4444]">Verification document could not be loaded.</p>
+            ) : null}
           </Card>
         ))}
       </section>

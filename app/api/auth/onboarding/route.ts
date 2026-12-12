@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { timingSafeEqual } from "node:crypto";
 import { requireVerifiedUser } from "../../../../app/lib/auth-server";
 
 type Portal = "student" | "researcher" | "professional" | "administrator" | "organization";
@@ -11,9 +13,25 @@ function optionalText(value: unknown, maxLength: number): string | null | undefi
   return value.trim() || null;
 }
 
+function constantTimeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a, "utf8");
+  const right = Buffer.from(b, "utf8");
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
 export async function POST(request: NextRequest) {
   const result = await requireVerifiedUser(request);
   if ("response" in result) return result.response;
+
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceRoleKey) {
+    console.error("Onboarding server misconfiguration: SUPABASE_SERVICE_ROLE_KEY is not set");
+    return NextResponse.json({ error: "Internal server error", reason: "rls_insert_denied" }, { status: 500 });
+  }
+  const supabaseService = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey, {
+    auth: { persistSession: false },
+  });
 
   let payload: unknown;
   try {
@@ -68,8 +86,12 @@ export async function POST(request: NextRequest) {
     if (!fullName || !adminEmail || !adminAccessCode) {
       return NextResponse.json({ error: "Administrator registration requires full name, admin email, and admin access code." }, { status: 400 });
     }
-    // Verify admin access code (in production, check against secure store)
-    if (adminAccessCode !== "SSIH-ADMIN-2024-SECURE") {
+    const expectedAdminCode = process.env.SSIH_ADMIN_ACCESS_CODE;
+    if (!expectedAdminCode) {
+      console.error("Onboarding server misconfiguration: SSIH_ADMIN_ACCESS_CODE is not set");
+      return NextResponse.json({ error: "Administrator portal access is not configured.", reason: "admin_code_unconfigured" }, { status: 403 });
+    }
+    if (!constantTimeEqual(adminAccessCode, expectedAdminCode)) {
       return NextResponse.json({ error: "Invalid admin access code." }, { status: 403 });
     }
   } else if (portal === "organization") {
@@ -78,8 +100,16 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (documentPath && documentPath.split("/")[0] !== result.user.id) {
+  if (!documentPath) {
+    return NextResponse.json({ error: "A verification document is required for registration.", reason: "proof_document_required" }, { status: 400 });
+  }
+  if (documentPath.split("/")[0] !== result.user.id) {
     return NextResponse.json({ error: "The verification document must belong to this account." }, { status: 400 });
+  }
+
+  const { error: proofError } = await supabaseService.storage.from("verification-documents").download(documentPath);
+  if (proofError) {
+    return NextResponse.json({ error: "Verification document not found in storage.", reason: "proof_document_required" }, { status: 400 });
   }
 
   const insertData: Record<string, unknown> = {
@@ -88,6 +118,7 @@ export async function POST(request: NextRequest) {
     portal,
     full_name: fullName,
     verification_document_path: documentPath,
+    status: "pending",
   };
 
   if (portal === "student") {
@@ -117,7 +148,7 @@ export async function POST(request: NextRequest) {
     insertData.phone = phone;
   }
 
-  const { data, error } = await result.supabase
+  const { data, error } = await supabaseService
     .from("registration_applications")
     .insert(insertData)
     .select("id, status")
@@ -128,9 +159,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "A registration already exists for this account." }, { status: 409 });
     }
     if (error.code === "42501") {
-      return NextResponse.json({ error: "Registration requires a verified email and an authenticated account." }, { status: 403 });
+      console.error("onboarding_rejected", { reason: "rls_insert_denied" });
+      return NextResponse.json({ error: "Registration requires a verified email and an authenticated account.", reason: "rls_insert_denied" }, { status: 403 });
     }
-    console.error("OAuth registration submission failed:", error.message);
+    console.error("Registration submission failed");
     return NextResponse.json({ error: "Could not submit registration for review." }, { status: 503 });
   }
 
