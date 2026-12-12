@@ -3,10 +3,14 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import * as fs from "https://deno.land/std@0.168.0/fs/mod.ts";
 import * as path from "https://deno.land/std@0.168.0/path/mod.ts";
 
+const FUNCTION_NAME = "convert-dataset";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
+const MAX_CSV_ROWS = 50_000;
+const INVOCATION_TIMEOUT_MS = 240_000;
 
 interface ConversionJob {
   id: string;
@@ -16,62 +20,86 @@ interface ConversionJob {
   source_crs: string;
   target_format: string;
   target_crs: string;
+  status?: string;
+  output_path?: string;
 }
 
-async function downloadFile(supabase: any, path: string): Promise<Uint8Array> {
-  const { data, error } = await supabase.storage.from("spatial-uploads").download(path);
+function json(body: unknown, status = 200, extra: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json", ...extra } });
+}
+
+function unauthorized() {
+  return json({ error: "Unauthorized" }, 401);
+}
+
+function logLine(callerType: string, start: number, outcome: string, key: string) {
+  console.log(JSON.stringify({ function: FUNCTION_NAME, callerType, durationMs: Date.now() - start, outcome, idempotencyKey: key }));
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Invocation timeout exceeded")), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function authorize(req: Request): Promise<{ callerType: "service-role" | "user" }> {
+  const authHeader = req.headers.get("Authorization") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  if (authHeader.startsWith("Bearer ") && authHeader.slice(7) === serviceKey) {
+    return { callerType: "service-role" };
+  }
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const userClient = createClient(Deno.env.get("SUPABASE_URL")!, anonKey, { global: { headers: { Authorization: authHeader } } });
+  const { data, error } = await userClient.auth.getUser();
+  if (error || !data?.user) throw unauthorized();
+  return { callerType: "user" };
+}
+
+async function downloadFile(supabase: any, p: string): Promise<Uint8Array> {
+  const { data, error } = await supabase.storage.from("spatial-uploads").download(p);
   if (error) throw new Error(`Download failed: ${error.message}`);
   const arrayBuffer = await data.arrayBuffer();
-  return new Uint8Array(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  if (bytes.length > MAX_FILE_SIZE) throw new Error(`File too large: max ${MAX_FILE_SIZE} bytes`);
+  return bytes;
 }
 
-async function uploadFile(supabase: any, path: string, content: Uint8Array, contentType: string): Promise<string> {
+async function uploadFile(supabase: any, p: string, content: Uint8Array, contentType: string): Promise<string> {
   const blob = new Blob([content], { type: contentType });
-  const { error } = await supabase.storage.from("dataset-conversions").upload(path, blob, { contentType, upsert: true });
+  const { error } = await supabase.storage.from("dataset-conversions").upload(p, blob, { contentType, upsert: true });
   if (error) throw new Error(`Upload failed: ${error.message}`);
-  return path;
+  return p;
 }
 
 async function updateJobStatus(supabase: any, jobId: string, status: string, progress: number, updates: any = {}) {
-  await supabase
-    .from("conversion_jobs")
-    .update({ status, progress, ...updates })
-    .eq("id", jobId);
+  await supabase.from("conversion_jobs").update({ status, progress, ...updates }).eq("id", jobId);
 }
 
 async function convertVector(supabase: any, dataset: any, targetFormat: string): Promise<{ outputPath: string; size: number }> {
-  // Download source file
   const fileBytes = await downloadFile(supabase, dataset.storage_path);
-  
   let geojson: any;
-  
   if (dataset.format === "GeoJSON") {
-    const text = new TextDecoder().decode(fileBytes);
-    geojson = JSON.parse(text);
+    geojson = JSON.parse(new TextDecoder().decode(fileBytes));
   } else if (dataset.format === "Shapefile") {
-    // Shapefile is zipped - would need unzip and shp parsing
-    // For now, return placeholder
     throw new Error("Shapefile conversion requires server-side unzip/shp parsing");
   } else if (dataset.format === "KML") {
-    const text = new TextDecoder().decode(fileBytes);
-    // Basic KML to GeoJSON conversion would go here
     throw new Error("KML conversion not yet implemented");
   } else if (dataset.format === "GeoPackage") {
     throw new Error("GeoPackage conversion not yet implemented");
+  } else {
+    throw new Error(`Unsupported source format: ${dataset.format}`);
   }
-  
-  // Convert to target format
+
   let outputContent: Uint8Array;
   let contentType: string;
   let extension: string;
-  
   if (targetFormat === "GeoJSON") {
     outputContent = new TextEncoder().encode(JSON.stringify(geojson));
     contentType = "application/geo+json";
     extension = ".geojson";
   } else if (targetFormat === "CSV") {
-    // Convert to CSV (points only)
     const features = geojson.type === "FeatureCollection" ? geojson.features : [geojson];
+    if (features.length > MAX_CSV_ROWS) throw new Error(`Too many rows: max ${MAX_CSV_ROWS}`);
     const csvRows = ["id,geometry,properties"];
     features.forEach((f: any, i: number) => {
       const coords = f.geometry?.coordinates;
@@ -82,127 +110,98 @@ async function convertVector(supabase: any, dataset: any, targetFormat: string):
     contentType = "text/csv";
     extension = ".csv";
   } else if (targetFormat === "KML") {
-    // Basic KML generation
     throw new Error("KML output not yet implemented");
   } else if (targetFormat === "GeoPackage") {
     throw new Error("GeoPackage output not yet implemented");
   } else if (targetFormat === "Shapefile") {
     throw new Error("Shapefile output requires server-side zip creation");
+  } else {
+    throw new Error(`Unsupported target format: ${targetFormat}`);
   }
-  
-  // Upload converted file
+
   const safeName = dataset.file_name.replace(/[^a-zA-Z0-9._-]/g, "-").replace(/\.[^.]+$/, "");
   const outputPath = `${dataset.owner_id}/${crypto.randomUUID()}-${safeName}_converted${extension}`;
-  
   await uploadFile(supabase, outputPath, outputContent, contentType);
-  
   return { outputPath, size: outputContent.length };
 }
 
 async function convertRaster(supabase: any, dataset: any, targetCRS: string): Promise<{ outputPath: string; size: number }> {
-  // Download source GeoTIFF
   const fileBytes = await downloadFile(supabase, dataset.storage_path);
-  
-  // In production, this would use GDAL to reproject the GeoTIFF
-  // For now, we'll just copy the file with a new name
-  
   const safeName = dataset.file_name.replace(/[^a-zA-Z0-9._-]/g, "-").replace(/\.tiff?$/i, "");
   const outputPath = `${dataset.owner_id}/${crypto.randomUUID()}-${safeName}_reprojected_${targetCRS.replace(":", "_")}.tif`;
-  
   await uploadFile(supabase, outputPath, fileBytes, "image/tiff");
-  
   return { outputPath, size: fileBytes.length };
 }
 
 serve(async (req) => {
+  const start = Date.now();
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
-  
+  let callerType = "unknown";
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
-    
+    const auth = await authorize(req);
+    callerType = auth.callerType;
+
     const { jobId } = await req.json();
-    
     if (!jobId) {
-      return new Response(JSON.stringify({ error: "Missing jobId" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return json({ error: "Missing jobId" }, 400);
     }
-    
-    // Get job
-    const { data: job, error: jobError } = await supabase
-      .from("conversion_jobs")
-      .select("*")
-      .eq("id", jobId)
-      .single();
-    
+
+    const { data: job, error: jobError } = await supabase.from("conversion_jobs").select("*").eq("id", jobId).single();
     if (jobError || !job) {
-      return new Response(JSON.stringify({ error: "Job not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return json({ error: "Job not found" }, 404);
     }
-    
-    // Update status to processing
+
+    if (["completed", "failed"].includes(job.status)) {
+      logLine(callerType, start, "idempotent-hit", jobId);
+      return json({ success: true, idempotent: true, status: job.status, output_path: job.output_path });
+    }
+
     await updateJobStatus(supabase, jobId, "processing", 10, { started_at: new Date().toISOString() });
-    
-    // Get dataset
-    const { data: dataset, error: datasetError } = await supabase
-      .from("platform_datasets")
-      .select("*")
-      .eq("id", job.dataset_id)
-      .single();
-    
+
+    const { data: dataset, error: datasetError } = await supabase.from("platform_datasets").select("*").eq("id", job.dataset_id).single();
     if (datasetError || !dataset) {
       await updateJobStatus(supabase, job.id, "failed", 0, { error_message: "Dataset not found" });
-      return new Response(JSON.stringify({ error: "Dataset not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      logLine(callerType, start, "failed", jobId);
+      return json({ error: "Dataset not found" }, 404);
     }
-    
-    try {
-      let result: { outputPath: string; size: number };
-      
-      // Determine conversion type
-      if (["GeoJSON", "Shapefile", "KML", "GeoPackage", "CSV"].includes(job.source_format)) {
-        // Vector conversion
-        await updateJobStatus(supabase, job.id, "processing", 30);
-        result = await convertVector(supabase, dataset, job.target_format);
-      } else if (job.source_format === "GeoTIFF") {
-        // Raster reprojection
-        await updateJobStatus(supabase, job.id, "processing", 30);
-        if (!job.target_crs) {
-          throw new Error("Target CRS required for raster reprojection");
-        }
-        result = await convertRaster(supabase, dataset, job.target_crs);
-      } else {
-        throw new Error(`Unsupported source format: ${job.source_format}`);
+
+    let result: { outputPath: string; size: number };
+    if (["GeoJSON", "Shapefile", "KML", "GeoPackage", "CSV"].includes(job.source_format)) {
+      await updateJobStatus(supabase, job.id, "processing", 30);
+      result = await withTimeout(convertVector(supabase, dataset, job.target_format), INVOCATION_TIMEOUT_MS);
+    } else if (job.source_format === "GeoTIFF") {
+      await updateJobStatus(supabase, job.id, "processing", 30);
+      if (!job.target_crs) {
+        throw new Error("Target CRS required for raster reprojection");
       }
-      
-      // Create licence file if requested
-      let licenceNote = "";
-      if (job.licence_included && dataset.licence) {
-        licenceNote = `\n\n--- LICENCE ---\nDataset: ${dataset.title}\nVersion: ${dataset.version}\nPublisher: ${dataset.publisher}\nLicence: ${dataset.licence}${dataset.custom_licence_terms ? "\nCustom Terms: " + dataset.custom_licence_terms : ""}\nConversion: ${job.source_format} (${job.source_crs}) -> ${job.target_format} (${job.target_crs || "same CRS"})\nConverted on: ${new Date().toISOString()}`;
-        
-        // Append licence to output file (for text formats) or create separate file
-        if (job.target_format === "GeoJSON" || job.target_format === "CSV") {
-          // Would append to file in production
-        }
-      }
-      
-      // Update job as completed
-      await updateJobStatus(supabase, job.id, "completed", 100, {
-        output_path: result.outputPath,
-        output_size_bytes: result.size,
-        completed_at: new Date().toISOString(),
-        conversion_notes: `Converted from ${job.source_format} (${job.source_crs || "unknown CRS"}) to ${job.target_format} (${job.target_crs || "same CRS"}).${licenceNote}`,
-      });
-      
-      return new Response(JSON.stringify({ success: true, outputPath: result.outputPath }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      
-    } catch (conversionError) {
-      await updateJobStatus(supabase, job.id, "failed", 0, { error_message: conversionError instanceof Error ? conversionError.message : "Conversion failed" });
-      return new Response(JSON.stringify({ error: conversionError instanceof Error ? conversionError.message : "Conversion failed" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      result = await withTimeout(convertRaster(supabase, dataset, job.target_crs), INVOCATION_TIMEOUT_MS);
+    } else {
+      throw new Error(`Unsupported source format: ${job.source_format}`);
     }
-    
+
+    await updateJobStatus(supabase, job.id, "completed", 100, {
+      output_path: result.outputPath,
+      output_size_bytes: result.size,
+      completed_at: new Date().toISOString(),
+      conversion_notes: `Converted from ${job.source_format} (${job.source_crs || "unknown CRS"}) to ${job.target_format} (${job.target_crs || "same CRS"})`,
+    });
+
+    logLine(callerType, start, "completed", jobId);
+    return json({ success: true, outputPath: result.outputPath });
+
   } catch (error) {
+    const message = error instanceof Error ? error.message : "Conversion failed";
+    if (message.includes("File too large") || message.includes("Too many rows")) {
+      return json({ error: message }, 413, { ...corsHeaders, "Content-Type": "application/json" });
+    }
+    if (message === "Unauthorized") return unauthorized();
     console.error("Conversion job error:", error);
-    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : "Internal server error" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return json({ error: message }, 500);
+  } finally {
   }
 });
