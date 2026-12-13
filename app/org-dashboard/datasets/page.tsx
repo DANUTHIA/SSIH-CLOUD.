@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/app/lib/supabase";
-import { Card, CardHeader, Badge, Button } from "@/components/ui";
+import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
+import { Card, Badge, Button } from "@/components/ui";
 import Link from "next/link";
 
 type Dataset = {
@@ -18,49 +19,55 @@ type Dataset = {
 };
 
 export default function DatasetsPage() {
+  const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
+  const orgId = resolution?.organization?.id ?? null;
 
   useEffect(() => {
-    if (!supabase) {
-      setError("Supabase not configured");
-      setLoading(false);
-      return;
-    }
+    if (!supabase || !hasOrganization || !orgId) return;
 
+    let active = true;
     const loadDatasets = async () => {
-      if (!supabase) return;
-      const { data: { user } } = await supabase!.auth.getUser();
-      if (!user) return;
+      try {
+        const { data: ds, error: dsError } = await supabase!
+          .from("platform_datasets")
+          .select("*")
+          .eq("owner_organization", orgId)
+          .order("created_at", { ascending: false });
 
-      const orgId = user.user_metadata?.organization_id;
-      if (!orgId) return;
+        if (dsError) {
+          if (active) { setLoadError(dsError.message); setLoaded(true); }
+          return;
+        }
 
-      const { data: ds, error: dsError } = await supabase!
-        .from("platform_datasets")
-        .select("*")
-        .eq("owner_organization", orgId)
-        .order("created_at", { ascending: false });
-
-      if (dsError) {
-        setError(dsError.message);
-        setLoading(false);
-        return;
+        if (!active) return;
+        setDatasets((ds ?? []) as Dataset[]);
+      } catch (err) {
+        if (!active) return;
+        setLoadError(err instanceof Error ? err.message : "Failed to load datasets.");
+      } finally {
+        if (active) setLoaded(true);
       }
-
-      setDatasets((ds ?? []) as Dataset[]);
-      setLoading(false);
     };
 
-    loadDatasets().catch((e) => {
-      setError(e.message);
-      setLoading(false);
-    });
-  }, []);
+    void loadDatasets();
+    return () => { active = false; };
+  }, [hasOrganization, orgId]);
 
-  if (loading) return <div className="p-8 text-center text-[#0D3C25]/50">Loading datasets...</div>;
+  if (resolving) return <div className="p-8 text-center text-[#0D3C25]/50">Loading datasets...</div>;
   if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
+  if (!hasOrganization) {
+    return (
+      <div className="p-8 text-center">
+        <p className="text-sm font-medium text-[#0D3C25]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (!loaded) return <div className="p-8 text-center text-[#0D3C25]/50">Loading datasets...</div>;
+  if (loadError) return <div className="p-8 text-center text-red-600">{loadError}</div>;
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -85,7 +92,7 @@ export default function DatasetsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <p className="font-semibold text-[#0D3C25]">{dataset.title}</p>
-                  <p className="text-xs text-[#0D3C25]/70">{dataset.document_type} &middot; {dataset.format} &middot; {dataset.county} &middot; {dataset.year}</p>
+                  <p className="text-xs text-[#0D3C25]/70">{dataset.document_type} · {dataset.format} · {dataset.county} · {dataset.year}</p>
                   <p className="text-xs text-[#0D3C25]/70">{dataset.access_level} access</p>
                 </div>
                 <div className="flex items-center gap-2">

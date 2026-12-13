@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
+import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
 import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge } from "@/components/ui";
 
 type OrgStats = {
@@ -20,100 +21,115 @@ type RecentActivity = {
 };
 
 export default function OrgDashboardPage() {
+  const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [stats, setStats] = useState<OrgStats | null>(null);
   const [activity, setActivity] = useState<RecentActivity[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
+  const orgId = resolution?.organization?.id ?? null;
 
   useEffect(() => {
-    if (!supabase) {
-      setError("Supabase not configured");
-      setLoading(false);
-      return;
-    }
+    if (!supabase || !hasOrganization || !orgId) return;
 
-    const loadData = async () => {
-      const { data: { user } } = await supabase!.auth.getUser();
-      if (!user) return;
+    let active = true;
+    const loadStats = async () => {
+      try {
+        const { data: { user } } = await supabase!.auth.getUser();
+        if (!user || !active) return;
 
-      const orgId = user.user_metadata?.organization_id;
-      if (!orgId) return;
+        const { data: datasets, count: totalDatasets } = await supabase!
+          .from("platform_datasets")
+          .select("*", { count: "exact" })
+          .eq("owner_organization", orgId);
 
-      const [{ data: datasets, count: totalDatasets }, { data: requests, count: pendingRequests }, { data: downloads }] = await Promise.all([
-        supabase!.from("platform_datasets").select("*", { count: "exact" }).eq("owner_organization", orgId),
-        supabase!.from("dataset_access_requests").select("*", { count: "exact" }).eq("status", "pending").in("dataset_id", datasets?.data?.map(d => d.id) || []),
-        supabase!.from("dataset_access_grants").select("download_count").in("dataset_id", datasets?.data?.map(d => d.id) || []),
-      ]);
+        const datasetIds = datasets?.map((d) => d.id) || [];
 
-      const totalDownloads = downloads?.data?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
-      const approvedRequests = requests?.data?.filter(r => r.status === "approved").length || 0;
+        const [{ data: requests, count: pendingRequests }, { data: downloads }] = await Promise.all([
+          supabase!.from("dataset_access_requests").select("*", { count: "exact" }).eq("status", "pending").in("dataset_id", datasetIds),
+          supabase!.from("dataset_access_grants").select("download_count").in("dataset_id", datasetIds),
+        ]);
 
-      setStats({ totalDatasets: totalDatasets || 0, pendingRequests: pendingRequests || 0, approvedRequests, totalDownloads });
+        const totalDownloads = downloads?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
+        const approvedRequests = requests?.filter((r) => r.status === "approved").length || 0;
 
-      const { data: recentActivity } = await supabase!
-        .from("hub_audit_log")
-        .select("*")
-        .in("resource_type", ["platform_datasets", "dataset_access_requests"])
-        .order("occurred_at", { ascending: false })
-        .limit(10);
+        if (!active) return;
+        setStats({ totalDatasets: totalDatasets || 0, pendingRequests: pendingRequests || 0, approvedRequests, totalDownloads });
 
-      setActivity((recentActivity || []).map(a => ({
-        id: a.id.toString(),
-        type: a.action as RecentActivity["type"],
-        title: a.resource_type === "platform_datasets" ? `Dataset ${a.action}: ${a.resource_id}` : `Access request ${a.action}`,
-        timestamp: a.occurred_at,
-      })));
+        const { data: recentActivity } = await supabase!
+          .from("hub_audit_log")
+          .select("*")
+          .in("resource_type", ["platform_datasets", "dataset_access_requests"])
+          .order("occurred_at", { ascending: false })
+          .limit(10);
 
-      setLoading(false);
+        if (!active) return;
+        setActivity((recentActivity || []).map((a) => ({
+          id: a.id.toString(),
+          type: a.action as RecentActivity["type"],
+          title: a.resource_type === "platform_datasets" ? `Dataset ${a.action}: ${a.resource_id}` : `Access request ${a.action}`,
+          timestamp: a.occurred_at,
+        })));
+      } catch (err) {
+        if (!active) return;
+        setLoadError(err instanceof Error ? err.message : "Failed to load dashboard data.");
+      } finally {
+        if (active) setLoaded(true);
+      }
     };
 
-    loadData().catch((e) => {
-      setError(e.message);
-      setLoading(false);
-    });
-  }, []);
+    void loadStats();
+    return () => { active = false; };
+  }, [hasOrganization, orgId]);
 
-  if (loading) return <div className="p-8 text-center text-[#0D3C25]/50">Loading organization dashboard...</div>;
+  if (resolving) return <div className="p-8 text-center text-[#0D3C25]/50">Loading organization dashboard...</div>;
   if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
+  if (!hasOrganization) {
+    return (
+      <div className="p-8 text-center">
+        <p className="text-sm font-medium text-[#0D3C25]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (!loaded) return <div className="p-8 text-center text-[#0D3C25]/50">Loading organization dashboard...</div>;
+  if (loadError) return <div className="p-8 text-center text-red-600">{loadError}</div>;
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <header>
         <h1 className="text-2xl font-bold text-[#0D3C25]">Organization Dashboard</h1>
-        <p className="text-[#0D3C25]/60 mt-1">Manage your organization's datasets, access requests, and team.</p>
+        <p className="text-[#0D3C25]/60 mt-1">Manage your organization&apos;s datasets, access requests, and team.</p>
       </header>
 
-      {stats && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader title="Total Datasets" badge={<Badge variant="info" size="sm">{stats.totalDatasets}</Badge>} />
-            <CardMeta>
-              <CardMetaItem label="Published" value={stats.totalDatasets} />
-            </CardMeta>
-          </Card>
-          <Card>
-            <CardHeader title="Pending Access Requests" badge={<Badge variant="warning" size="sm">{stats.pendingRequests}</Badge>} />
-            <CardMeta>
-              <CardMetaItem label="Requires review" value={stats.pendingRequests} />
-            </CardMeta>
-            <CardActions>
-              <Link href="/org-dashboard/access-requests"><Button variant="ghost" size="sm">Review</Button></Link>
-            </CardActions>
-          </Card>
-          <Card>
-            <CardHeader title="Approved Requests" badge={<Badge variant="success" size="sm">{stats.approvedRequests}</Badge>} />
-            <CardMeta>
-              <CardMetaItem label="This period" value={stats.approvedRequests} />
-            </CardMeta>
-          </Card>
-          <Card>
-            <CardHeader title="Total Downloads" badge={<Badge variant="info" size="sm">{stats.totalDownloads.toLocaleString()}</Badge>} />
-            <CardMeta>
-              <CardMetaItem label="All time" value={stats.totalDownloads.toLocaleString()} />
-            </CardMeta>
-          </Card>
-        </div>
-      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader title="Total Datasets" badge={<Badge variant="info" size="sm">{stats?.totalDatasets ?? 0}</Badge>} />
+          <CardMeta>
+            <CardMetaItem label="Published" value={stats?.totalDatasets ?? 0} />
+          </CardMeta>
+        </Card>
+        <Card>
+          <CardHeader title="Pending Access Requests" badge={<Badge variant="warning" size="sm">{stats?.pendingRequests ?? 0}</Badge>} />
+          <CardMeta>
+            <CardMetaItem label="Requires review" value={stats?.pendingRequests ?? 0} />
+          </CardMeta>
+          <CardActions>
+            <Link href="/org-dashboard/access-requests"><Button variant="ghost" size="sm">Review</Button></Link>
+          </CardActions>
+        </Card>
+        <Card>
+          <CardHeader title="Approved Requests" badge={<Badge variant="success" size="sm">{stats?.approvedRequests ?? 0}</Badge>} />
+          <CardMeta>
+            <CardMetaItem label="This period" value={stats?.approvedRequests ?? 0} />
+          </CardMeta>
+        </Card>
+        <Card>
+          <CardHeader title="Total Downloads" badge={<Badge variant="info" size="sm">{stats?.totalDownloads?.toLocaleString() ?? 0}</Badge>} />
+          <CardMeta>
+            <CardMetaItem label="All time" value={stats?.totalDownloads?.toLocaleString() ?? 0} />
+          </CardMeta>
+        </Card>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

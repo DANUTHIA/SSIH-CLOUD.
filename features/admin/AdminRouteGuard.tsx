@@ -27,7 +27,10 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
     queryKey: adminKeys.session,
     queryFn: loadAdminSession,
     staleTime: 0,
-    refetchInterval: 30_000,
+    refetchInterval: (query) => {
+      if (query.state.error instanceof AdminApiError && query.state.error.status === 403) return false;
+      return 30_000;
+    },
     refetchOnWindowFocus: "always",
   });
   const session = sessionQuery.data;

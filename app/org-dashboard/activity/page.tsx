@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/app/lib/supabase";
-import { Card, CardHeader, Badge } from "@/components/ui";
+import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
+import { Badge } from "@/components/ui";
 
 type ActivityItem = {
   id: string;
@@ -14,57 +15,63 @@ type ActivityItem = {
 };
 
 export default function ActivityPage() {
+  const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
+  const orgId = resolution?.organization?.id ?? null;
 
   useEffect(() => {
-    if (!supabase) {
-      setError("Supabase not configured");
-      setLoading(false);
-      return;
-    }
+    if (!supabase || !hasOrganization || !orgId) return;
 
+    let active = true;
     const loadActivity = async () => {
-      if (!supabase) return;
-      const { data: { user } } = await supabase!.auth.getUser();
-      if (!user) return;
+      try {
+        const { data: datasets } = await supabase!
+          .from("platform_datasets")
+          .select("id")
+          .eq("owner_organization", orgId);
 
-      const orgId = user.user_metadata?.organization_id;
-      if (!orgId) return;
+        const datasetIds = (datasets ?? []).map((d) => d.id);
 
-      const { data: datasets } = await supabase!
-        .from("platform_datasets")
-        .select("id")
-        .eq("owner_organization", orgId);
+        const { data: acts, error: actsError } = await supabase!
+          .from("hub_audit_log")
+          .select("*")
+          .in("resource_id", datasetIds.length > 0 ? datasetIds : [""])
+          .order("occurred_at", { ascending: false })
+          .limit(50);
 
-      const datasetIds = (datasets ?? []).map((d) => d.id);
+        if (actsError) {
+          if (active) { setLoadError(actsError.message); setLoaded(true); }
+          return;
+        }
 
-      const { data: acts, error: actsError } = await supabase!
-        .from("hub_audit_log")
-        .select("*")
-        .in("resource_id", datasetIds.length > 0 ? datasetIds : [""])
-        .order("occurred_at", { ascending: false })
-        .limit(50);
-
-      if (actsError) {
-        setError(actsError.message);
-        setLoading(false);
-        return;
+        if (!active) return;
+        setActivity((acts ?? []) as ActivityItem[]);
+      } catch (err) {
+        if (!active) return;
+        setLoadError(err instanceof Error ? err.message : "Failed to load activity.");
+      } finally {
+        if (active) setLoaded(true);
       }
-
-      setActivity((acts ?? []) as ActivityItem[]);
-      setLoading(false);
     };
 
-    loadActivity().catch((e) => {
-      setError(e.message);
-      setLoading(false);
-    });
-  }, []);
+    void loadActivity();
+    return () => { active = false; };
+  }, [hasOrganization, orgId]);
 
-  if (loading) return <div className="p-8 text-center text-[#0D3C25]/50">Loading activity...</div>;
+  if (resolving) return <div className="p-8 text-center text-[#0D3C25]/50">Loading activity...</div>;
   if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
+  if (!hasOrganization) {
+    return (
+      <div className="p-8 text-center">
+        <p className="text-sm font-medium text-[#0D3C25]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (!loaded) return <div className="p-8 text-center text-[#0D3C25]/50">Loading activity...</div>;
+  if (loadError) return <div className="p-8 text-center text-red-600">{loadError}</div>;
 
   const actionLabels: Record<string, string> = {
     INSERT: "Created",
@@ -79,7 +86,7 @@ export default function ActivityPage() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <header>
         <h1 className="text-2xl font-bold text-[#0D3C25]">Activity Log</h1>
-        <p className="text-[#0D3C25]/60 mt-1">Recent activity across your organization's datasets.</p>
+        <p className="text-[#0D3C25]/60 mt-1">Recent activity across your organization&apos;s datasets.</p>
       </header>
 
       {activity.length === 0 ? (
