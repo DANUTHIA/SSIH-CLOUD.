@@ -37,6 +37,25 @@ export async function PATCH(
     }
     updates.role = body.role;
   }
+  if (body.organization_id !== undefined) {
+    if (body.organization_id !== null && typeof body.organization_id !== "string") {
+      return NextResponse.json({ error: "Invalid organization." }, { status: 400 });
+    }
+    if (body.organization_id !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.organization_id)) {
+      return NextResponse.json({ error: "Invalid organization ID." }, { status: 400 });
+    }
+    if (body.organization_id !== null) {
+      const { data: organization, error: organizationError } = await result.supabase
+        .from("organizations")
+        .select("id")
+        .eq("id", body.organization_id)
+        .maybeSingle();
+      if (organizationError || !organization) {
+        return NextResponse.json({ error: "Organization not found." }, { status: 400 });
+      }
+    }
+    updates.organization_id = body.organization_id;
+  }
   for (const field of ["is_active", "can_upload", "can_publish"] as const) {
     if (body[field] !== undefined) {
       if (typeof body[field] !== "boolean") {

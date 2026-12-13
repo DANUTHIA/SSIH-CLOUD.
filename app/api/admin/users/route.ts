@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const { data, error, count } = await result.supabase
     .from("user_authorizations")
     .select(
-      "user_id, role, access_status, is_active, can_upload, can_publish, organization_id, granted_at, registration_applications!inner(email, full_name, portal)",
+      "user_id, role, access_status, is_active, can_upload, can_publish, is_platform_admin, organization_id, granted_at, organizations(canonical_name), registration_applications!inner(email, full_name, portal)",
       { count: "exact" },
     )
     .order("granted_at", { ascending: false })

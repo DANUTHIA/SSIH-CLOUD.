@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "../../app/lib/admin-api";
+import { supabase } from "../../app/lib/supabase";
 import {
   adminKeys,
   loadAdminSession,
@@ -25,6 +26,17 @@ export default function AdminUsers() {
   const queryClient = useQueryClient();
   const sessionQuery = useQuery({ queryKey: adminKeys.session, queryFn: loadAdminSession });
   const usersQuery = useQuery({ queryKey: adminKeys.users(page), queryFn: () => loadAdminUsers(page) });
+
+  const organizationsQuery = useQuery({
+    queryKey: ["admin", "organizations"],
+    queryFn: async () => {
+      if (!supabase) return [];
+      const { data, error } = await supabase.from("organizations").select("id, canonical_name").order("canonical_name");
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+  });
+
   const updateMutation = useMutation({
     mutationFn: ({ userId, changes }: { userId: string; changes: Record<string, unknown> }) =>
       adminApi(`/api/admin/users/${userId}`, { method: "PATCH", body: JSON.stringify(changes) }),
@@ -80,6 +92,22 @@ export default function AdminUsers() {
     });
   };
 
+  const handleOrganizationChange = (
+    user: AdminUser,
+    organizationId: string | null,
+  ) => {
+    const orgName = organizationId
+      ? organizationsQuery.data?.find((org: { id: string; canonical_name: string }) => org.id === organizationId)?.canonical_name ?? organizationId
+      : "not assigned";
+    if (!window.confirm(`Set organization for this account to ${orgName}?`)) {
+      return;
+    }
+    updateMutation.mutate({
+      userId: user.user_id,
+      changes: { organization_id: organizationId },
+    });
+  };
+
   const handleBan = (user: AdminUser) => {
     const isBanned = user.access_status === "revoked" || !user.is_active;
     if (isBanned) {
@@ -106,7 +134,7 @@ export default function AdminUsers() {
     }
   };
 
-  if (usersQuery.isPending || sessionQuery.isPending) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading user authorizations…</div>;
+  if (usersQuery.isPending || sessionQuery.isPending || organizationsQuery.isPending) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading user authorizations…</div>;
   if (usersQuery.error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{usersQuery.error.message}</p>;
   if (sessionQuery.error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{sessionQuery.error.message}</p>;
   const result = usersQuery.data;
@@ -188,7 +216,29 @@ export default function AdminUsers() {
                         {user.can_publish ? "Enabled" : "Disabled"}
                       </Button>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#0D3C25]/50">{user.organization_id ?? "Not assigned"}</td>
+                    <td className="px-4 py-3">
+                      {organizationsQuery.isPending ? (
+                        <span className="text-xs text-[#0D3C25]/40">Loading…</span>
+                      ) : user.access_status !== "approved" || !user.is_active || updateMutation.isPending || user.user_id === currentUserId ? (
+                        <span className="font-mono text-xs text-[#0D3C25]/50">{user.organizations?.canonical_name ?? "Not assigned"}</span>
+                      ) : (
+                        <Select
+                          label=""
+                          id={`organization-${user.user_id}`}
+                          value={user.organization_id ?? ""}
+                          disabled={updateMutation.isPending}
+                          onChange={(event) => {
+                            const organizationId = event.target.value === "" ? null : event.target.value;
+                            handleOrganizationChange(user, organizationId);
+                          }}
+                          options={[
+                            { value: "", label: "Not assigned" },
+                            ...((organizationsQuery.data ?? []).map((org: { id: string; canonical_name: string }) => ({ value: org.id, label: org.canonical_name }))),
+                          ]}
+                          className="w-48"
+                        />
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <Button
                         variant={user.is_active ? "danger" : "success"}

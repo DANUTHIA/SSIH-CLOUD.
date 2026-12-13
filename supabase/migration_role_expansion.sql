@@ -54,6 +54,9 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_org_id uuid;
+  v_trimmed_org_name text;
 begin
   if new.status = 'approved' then
     insert into public.user_authorizations (
@@ -75,10 +78,12 @@ begin
       new.auth_user_id,
       new.id,
       new.portal,
-      case
-        when new.portal = 'student' then 'student'
-        when new.portal = 'administrator' then 'admin'
-        when new.portal = 'organization' then 'organization'
+      case new.portal
+        when 'student' then 'student'
+        when 'researcher' then 'professional'
+        when 'professional' then 'professional'
+        when 'organization' then 'organization'
+        when 'administrator' then 'admin'
         else 'professional'
       end,
       new.portal,
@@ -99,19 +104,47 @@ begin
       account_category = excluded.account_category,
       access_status = excluded.access_status,
       is_active = true,
-      can_upload = false,
-      can_publish = false,
       is_platform_admin = excluded.is_platform_admin,
       admin_2fa_enforced = excluded.admin_2fa_enforced,
       granted_by = excluded.granted_by,
       granted_at = excluded.granted_at,
       updated_at = now();
+
+    v_trimmed_org_name := nullif(trim(coalesce(new.organization_name, '')), '');
+    if (new.portal = 'organization' or new.portal = 'professional')
+       and v_trimmed_org_name is not null then
+      select id into v_org_id
+      from public.organizations
+      where canonical_name = v_trimmed_org_name
+      limit 1;
+
+      if v_org_id is null then
+        insert into public.organizations (
+          canonical_name,
+          organization_type,
+          verification_status
+        )
+        values (
+          v_trimmed_org_name,
+          case
+            when lower(coalesce(new.organization_type, '')) like '%government%' then 'government_agency'
+            else 'approved_organization'
+          end,
+          'pending'
+        )
+        on conflict (canonical_name) do update
+        set canonical_name = excluded.canonical_name
+        returning id into v_org_id;
+      end if;
+
+      update public.user_authorizations
+      set organization_id = v_org_id
+      where registration_id = new.id;
+    end if;
   else
     update public.user_authorizations
     set access_status = 'revoked',
         is_active = false,
-        can_upload = false,
-        can_publish = false,
         is_platform_admin = false,
         admin_2fa_enforced = false,
         revoked_at = now(),
