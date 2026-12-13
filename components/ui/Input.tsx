@@ -2,43 +2,68 @@
 
 import { forwardRef, useId, type InputHTMLAttributes, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
 
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+interface BaseFieldProps {
   label: string;
   hint?: string;
   error?: string;
+  id?: string;
+  className?: string;
+  required?: boolean;
+  disabled?: boolean;
+}
+
+interface InputProps extends BaseFieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "disabled" | "required"> {}
+interface TextareaProps extends BaseFieldProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id" | "disabled" | "required"> {}
+interface SelectProps extends BaseFieldProps, Omit<SelectHTMLAttributes<HTMLSelectElement>, "id" | "disabled" | "required"> {
+  options: Array<{ value: string; label: string }>;
+  placeholder?: string;
+}
+interface CheckboxProps extends BaseFieldProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+const labelStyles = "block text-xs font-semibold text-[var(--color-ink)]/70 mb-1.5";
+const inputBaseStyles = "w-full rounded-lg border px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring-color)] focus:ring-offset-0";
+const inputDefaultStyles = "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-border-strong)] focus:border-[var(--color-border-focus)] focus:ring-[var(--color-border-focus)]/20";
+const inputErrorStyles = "border-[var(--color-danger)] bg-[var(--color-danger-bg)] focus:border-[var(--color-danger)] focus:ring-[var(--color-danger)]/20";
+const inputDisabledStyles = "bg-[var(--color-muted)] cursor-not-allowed";
+const hintStyles = "mt-1.5 text-xs text-[var(--color-muted-foreground)]";
+const errorStyles = "mt-1.5 text-xs text-[var(--color-danger)]";
+
+function getDescribedBy(hintId: string | undefined, errorId: string | undefined, ariaDescribedBy: string | undefined) {
+  return [hintId, errorId, ariaDescribedBy].filter(Boolean).join(" ") || undefined;
 }
 
 function InputComponent(props: InputProps, ref: React.Ref<HTMLInputElement>) {
-  const label = props.label;
-  const hint = props.hint;
-  const error = props.error;
-  const id = props.id;
-  const className = props.className ?? "";
-  const ariaDescribedBy = props["aria-describedby"];
-  const { label: _label, hint: _hint, error: _error, id: _id, className: _className, "aria-describedby": _ariaDescribedBy, ...rest } = props;
+  const { label, hint, error, id, className = "", required, disabled, "aria-describedby": ariaDescribedBy, ...rest } = props;
   const generatedId = useId();
-  const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : generatedId);
+  const inputId = id || generatedId;
   const hintId = hint ? `${inputId}-hint` : undefined;
   const errorId = error ? `${inputId}-error` : undefined;
-  const describedBy = [hintId, errorId, ariaDescribedBy].filter(Boolean).join(" ") || undefined;
+  const describedBy = getDescribedBy(hintId, errorId, ariaDescribedBy);
+  const hasError = !!error;
+  const isDisabled = !!disabled;
 
   return (
-    <label htmlFor={inputId} className="block text-xs font-semibold text-[#0D3C25]/70">
-      {label}
+    <label htmlFor={inputId} className="block">
+      <span className={labelStyles}>
+        {label}
+        {required && <span className="text-[var(--color-danger)] ml-0.5" aria-hidden="true">*</span>}
+      </span>
       <input
         ref={ref}
         id={inputId}
-        className={`mt-1.5 h-10 w-full rounded-lg border px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20 transition-colors duration-200 ${
-          error
-            ? "border-[#FCA5A5]/60 bg-[#FEF2F2] focus:border-[#EF4444] focus:ring-[#EF4444]/20"
-            : "border-[#1E7A55]/30 bg-[#F7F4EC]"
-        } ${className}`}
-        aria-invalid={!!error}
+        className={`${inputBaseStyles} ${isDisabled ? inputDisabledStyles : hasError ? inputErrorStyles : inputDefaultStyles} ${isDisabled ? "" : "h-10"} ${className}`}
+        aria-invalid={hasError}
         aria-describedby={describedBy}
+        aria-required={required}
+        disabled={isDisabled}
+        required={required}
         {...rest}
       />
-      {hint && <span id={hintId} className="sr-only">{hint}</span>}
-      {error && <p id={errorId} role="alert" className="mt-1.5 text-xs text-[#EF4444]">{error}</p>}
+      {hint && <span id={hintId} className={hintStyles}>{hint}</span>}
+      {error && <p id={errorId} role="alert" className={errorStyles}>{error}</p>}
     </label>
   );
 }
@@ -46,43 +71,35 @@ function InputComponent(props: InputProps, ref: React.Ref<HTMLInputElement>) {
 export const Input = forwardRef<HTMLInputElement, InputProps>(InputComponent);
 Input.displayName = "Input";
 
-interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
-  label: string;
-  hint?: string;
-  error?: string;
-}
-
 function TextareaComponent(props: TextareaProps, ref: React.Ref<HTMLTextAreaElement>) {
-  const label = props.label;
-  const hint = props.hint;
-  const error = props.error;
-  const id = props.id;
-  const className = props.className ?? "";
-  const ariaDescribedBy = props["aria-describedby"];
-  const { label: _label, hint: _hint, error: _error, id: _id, className: _className, "aria-describedby": _ariaDescribedBy, ...rest } = props;
+  const { label, hint, error, id, className = "", required, disabled, "aria-describedby": ariaDescribedBy, ...rest } = props;
   const generatedId = useId();
-  const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : generatedId);
-  const hintId = hint ? `${inputId}-hint` : undefined;
-  const errorId = error ? `${inputId}-error` : undefined;
-  const describedBy = [hintId, errorId, ariaDescribedBy].filter(Boolean).join(" ") || undefined;
+  const textareaId = id || generatedId;
+  const hintId = hint ? `${textareaId}-hint` : undefined;
+  const errorId = error ? `${textareaId}-error` : undefined;
+  const describedBy = getDescribedBy(hintId, errorId, ariaDescribedBy);
+  const hasError = !!error;
+  const isDisabled = !!disabled;
 
   return (
-    <label htmlFor={inputId} className="block text-xs font-semibold text-[#0D3C25]/70">
-      {label}
+    <label htmlFor={textareaId} className="block">
+      <span className={labelStyles}>
+        {label}
+        {required && <span className="text-[var(--color-danger)] ml-0.5" aria-hidden="true">*</span>}
+      </span>
       <textarea
         ref={ref}
-        id={inputId}
-        className={`mt-1.5 min-h-20 w-full rounded-lg border px-3 py-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20 transition-colors duration-200 ${
-          error
-            ? "border-[#FCA5A5]/60 bg-[#FEF2F2] focus:border-[#EF4444] focus:ring-[#EF4444]/20"
-            : "border-[#1E7A55]/30 bg-[#F7F4EC]"
-        } ${className}`}
-        aria-invalid={!!error}
+        id={textareaId}
+        className={`${inputBaseStyles} ${isDisabled ? inputDisabledStyles : hasError ? inputErrorStyles : inputDefaultStyles} min-h-24 py-3 resize-y ${className}`}
+        aria-invalid={hasError}
         aria-describedby={describedBy}
+        aria-required={required}
+        disabled={isDisabled}
+        required={required}
         {...rest}
       />
-      {hint && <span id={hintId} className="sr-only">{hint}</span>}
-      {error && <p id={errorId} role="alert" className="mt-1.5 text-xs text-[#EF4444]">{error}</p>}
+      {hint && <span id={hintId} className={hintStyles}>{hint}</span>}
+      {error && <p id={errorId} role="alert" className={errorStyles}>{error}</p>}
     </label>
   );
 }
@@ -90,51 +107,42 @@ function TextareaComponent(props: TextareaProps, ref: React.Ref<HTMLTextAreaElem
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(TextareaComponent);
 Textarea.displayName = "Textarea";
 
-interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
-  label: string;
-  hint?: string;
-  error?: string;
-  options: Array<{ value: string; label: string }>;
-}
-
 function SelectComponent(props: SelectProps, ref: React.Ref<HTMLSelectElement>) {
-  const label = props.label;
-  const hint = props.hint;
-  const error = props.error;
-  const options = props.options;
-  const id = props.id;
-  const className = props.className ?? "";
-  const ariaDescribedBy = props["aria-describedby"];
-  const { label: _label, hint: _hint, error: _error, options: _options, id: _id, className: _className, "aria-describedby": _ariaDescribedBy, ...rest } = props;
+  const { label, hint, error, options, placeholder, id, className = "", required, disabled, "aria-describedby": ariaDescribedBy, ...rest } = props;
   const generatedId = useId();
-  const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : generatedId);
+  const selectId = id || generatedId;
   const hintId = hint ? `${selectId}-hint` : undefined;
   const errorId = error ? `${selectId}-error` : undefined;
-  const describedBy = [hintId, errorId, ariaDescribedBy].filter(Boolean).join(" ") || undefined;
+  const describedBy = getDescribedBy(hintId, errorId, ariaDescribedBy);
+  const hasError = !!error;
+  const isDisabled = !!disabled;
 
   return (
-    <label htmlFor={selectId} className="block text-xs font-semibold text-[#0D3C25]/70">
-      {label}
+    <label htmlFor={selectId} className="block">
+      <span className={labelStyles}>
+        {label}
+        {required && <span className="text-[var(--color-danger)] ml-0.5" aria-hidden="true">*</span>}
+      </span>
       <select
         ref={ref}
         id={selectId}
-        className={`mt-1.5 h-10 w-full rounded-lg border px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20 transition-colors duration-200 ${
-          error
-            ? "border-[#FCA5A5]/60 bg-[#FEF2F2] focus:border-[#EF4444] focus:ring-[#EF4444]/20"
-            : "border-[#1E7A55]/30 bg-[#F7F4EC]"
-        } ${className}`}
-        aria-invalid={!!error}
+        className={`${inputBaseStyles} ${isDisabled ? inputDisabledStyles : hasError ? inputErrorStyles : inputDefaultStyles} h-10 appearance-none bg-[var(--color-surface)] ${className}`}
+        aria-invalid={hasError}
         aria-describedby={describedBy}
+        aria-required={required}
+        disabled={isDisabled}
+        required={required}
         {...rest}
       >
+        {placeholder && <option value="" disabled>{placeholder}</option>}
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>
         ))}
       </select>
-      {hint && <span id={hintId} className="sr-only">{hint}</span>}
-      {error && <p id={errorId} role="alert" className="mt-1.5 text-xs text-[#EF4444]">{error}</p>}
+      {hint && <span id={hintId} className={hintStyles}>{hint}</span>}
+      {error && <p id={errorId} role="alert" className={errorStyles}>{error}</p>}
     </label>
   );
 }
@@ -142,37 +150,20 @@ function SelectComponent(props: SelectProps, ref: React.Ref<HTMLSelectElement>) 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(SelectComponent);
 Select.displayName = "Select";
 
-interface CheckboxProps {
-  label: string;
-  hint?: string;
-  error?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  id?: string;
-  required?: boolean;
-  disabled?: boolean;
-}
-
 function CheckboxComponent(props: CheckboxProps, ref: React.Ref<HTMLInputElement>) {
-  const label = props.label;
-  const hint = props.hint;
-  const error = props.error;
-  const checked = props.checked;
-  const onChange = props.onChange;
-  const id = props.id;
-  const required = props.required;
-  const disabled = props.disabled;
-  const { label: _label, hint: _hint, error: _error, checked: _checked, onChange: _onChange, id: _id, required: _required, disabled: _disabled, ...rest } = props;
+  const { label, hint, error, checked, onChange, id, required, disabled, className = "", ...rest } = props;
   const generatedId = useId();
-  const checkboxId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : generatedId);
+  const checkboxId = id || generatedId;
   const hintId = hint ? `${checkboxId}-hint` : undefined;
   const errorId = error ? `${checkboxId}-error` : undefined;
   const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const hasError = !!error;
+  const isDisabled = !!disabled;
 
   return (
-    <fieldset className="border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-lg p-4" aria-describedby={describedBy}>
+    <fieldset className={`rounded-lg p-4 border ${isDisabled ? "border-[var(--color-border)] bg-[var(--color-muted)]" : "border-[var(--color-border)] bg-[var(--color-surface)]"} ${className}`} aria-describedby={describedBy}>
       <legend className="sr-only">{label}</legend>
-      <label htmlFor={checkboxId} className="flex items-start gap-2 text-xs text-[#0D3C25]/70 cursor-pointer">
+      <label htmlFor={checkboxId} className="flex items-start gap-3 text-sm text-[var(--color-ink)]/70 cursor-pointer">
         <input
           ref={ref}
           id={checkboxId}
@@ -180,14 +171,14 @@ function CheckboxComponent(props: CheckboxProps, ref: React.Ref<HTMLInputElement
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
           required={required}
-          disabled={disabled}
-          className="mt-1 h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20 transition-colors duration-200"
+          disabled={isDisabled}
+          className="mt-1 h-4 w-4 rounded border-[var(--color-border)] text-[var(--color-ink)] focus:ring-2 focus:ring-[var(--focus-ring-color)] focus:ring-offset-2 focus:ring-offset-[var(--color-surface)] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
           {...rest}
         />
-        <span>{label}</span>
+        <span className="flex-1">{label}</span>
       </label>
-      {hint && <p id={hintId} className="mt-1.5 text-xs text-[#0D3C25]/50">{hint}</p>}
-      {error && <p id={errorId} role="alert" className="mt-1.5 text-xs text-[#EF4444]">{error}</p>}
+      {hint && <p id={hintId} className="mt-2 ml-7 text-xs text-[var(--color-muted-foreground)]">{hint}</p>}
+      {error && <p id={errorId} role="alert" className="mt-2 ml-7 text-xs text-[var(--color-danger)]">{error}</p>}
     </fieldset>
   );
 }

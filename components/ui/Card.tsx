@@ -7,12 +7,26 @@ interface CardProps extends HTMLAttributes<HTMLElement> {
   className?: string;
   padded?: boolean;
   onClick?: () => void;
+  variant?: "default" | "elevated" | "outlined";
 }
 
-export function Card({ children, className = "", padded = true, onClick, ...props }: CardProps) {
+export function Card({ 
+  children, 
+  className = "", 
+  padded = true, 
+  onClick, 
+  variant = "default",
+  ...props 
+}: CardProps) {
+  const variantStyles = {
+    default: "border border-[var(--color-border)] bg-[var(--color-surface)]",
+    elevated: "border-none bg-[var(--color-surface)] shadow-lg",
+    outlined: "border-2 border-[var(--color-border-strong)] bg-[var(--color-surface)]",
+  };
+
   return (
     <article
-      className={`border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl ${padded ? "p-4 sm:p-5" : ""} ${onClick ? "cursor-pointer" : ""} ${className}`}
+      className={`${variantStyles[variant]} rounded-xl ${padded ? "p-4 sm:p-5" : ""} ${onClick ? "cursor-pointer transition-shadow hover:shadow-md" : ""} ${className}`}
       onClick={onClick}
       {...props}
     >
@@ -25,19 +39,21 @@ interface CardHeaderProps {
   title: string;
   subtitle?: string | ReactNode;
   badge?: ReactNode;
+  action?: ReactNode;
   className?: string;
 }
 
-export function CardHeader({ title, subtitle, badge, className = "" }: CardHeaderProps) {
+export function CardHeader({ title, subtitle, badge, action, className = "" }: CardHeaderProps) {
   return (
     <div className={`flex flex-col justify-between gap-3 sm:flex-row sm:items-start ${className}`}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-bold text-[#0D3C25] text-balance">{title}</h3>
+          <h3 className="text-sm font-bold text-[var(--color-ink)] text-balance">{title}</h3>
           {badge}
         </div>
-        {subtitle && <p className="mt-2 text-sm leading-5 text-[#0D3C25]/70 text-pretty">{subtitle}</p>}
+        {subtitle && <p className="mt-2 text-sm leading-5 text-[var(--color-ink)]/70 text-pretty">{subtitle}</p>}
       </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -49,7 +65,7 @@ interface CardMetaProps {
 
 export function CardMeta({ children, className = "" }: CardMetaProps) {
   return (
-    <div className={`mt-4 grid grid-cols-2 gap-3 border-t border-[#1E7A55]/20 pt-3 text-xs ${className}`}>
+    <div className={`mt-4 grid grid-cols-2 gap-3 border-t border-[var(--color-border)] pt-3 text-xs ${className}`}>
       {children}
     </div>
   );
@@ -65,8 +81,8 @@ interface CardMetaItemProps {
 export function CardMetaItem({ label, value, className = "", tabular = false }: CardMetaItemProps) {
   return (
     <div className={className}>
-      <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">{label}</span>
-      <span className={`mt-1 block sm:mt-0 text-[#0D3C25]/70 ${tabular ? "tabular-nums font-semibold text-[#1E7A55]" : ""}`}>
+      <span className="text-[10px] font-semibold uppercase text-[var(--color-ink)]/50">{label}</span>
+      <span className={`mt-1 block sm:mt-0 text-[var(--color-ink)]/70 ${tabular ? "tabular-nums font-semibold text-[var(--color-pin)] font-mono" : ""}`}>
         {value}
       </span>
     </div>
@@ -76,11 +92,18 @@ export function CardMetaItem({ label, value, className = "", tabular = false }: 
 interface CardActionsProps {
   children: ReactNode;
   className?: string;
+  align?: "start" | "center" | "end" | "stretch";
 }
 
-export function CardActions({ children, className = "" }: CardActionsProps) {
+export function CardActions({ children, className = "", align = "start" }: CardActionsProps) {
+  const alignStyles = {
+    start: "justify-start",
+    center: "justify-center",
+    end: "justify-end",
+    stretch: "",
+  };
   return (
-    <div className={`mt-4 flex flex-col gap-2 sm:flex-row ${className}`}>
+    <div className={`mt-4 flex flex-col gap-2 sm:flex-row ${alignStyles[align]} ${className}`}>
       {children}
     </div>
   );
@@ -96,16 +119,24 @@ interface CardSectionProps extends DetailsHTMLAttributes<HTMLDetailsElement> {
 
 export function CardSection({ title, icon, children, className = "", defaultOpen = false, ...props }: CardSectionProps) {
   return (
-    <details className={`mt-4 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-lg ${className}`} open={defaultOpen} {...props}>
-      <summary className="p-3 text-xs font-semibold text-[#0D3C25]/70 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
+    <details className={`mt-4 border border-[var(--color-border)] bg-[var(--color-surface)] rounded-lg ${className}`} open={defaultOpen} {...props}>
+      <summary className="p-3 text-xs font-semibold text-[var(--color-ink)]/70 cursor-pointer flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]">
         {icon}
         {title}
       </summary>
-      <div className="px-3 pb-3 border-t border-[#1E7A55]/20 text-xs text-[#0D3C25]/70 space-y-2">
+      <div className="px-3 pb-3 border-t border-[var(--color-border)] text-xs text-[var(--color-ink)]/70 space-y-2">
         {children}
       </div>
     </details>
   );
 }
 
-export type { CardProps, CardHeaderProps, CardMetaProps, CardMetaItemProps, CardActionsProps, CardSectionProps };
+interface CardDividerProps {
+  className?: string;
+}
+
+export function CardDivider({ className = "" }: CardDividerProps) {
+  return <hr className={`border-[var(--color-border)] my-3 ${className}`} />;
+}
+
+export type { CardProps, CardHeaderProps, CardMetaProps, CardMetaItemProps, CardActionsProps, CardSectionProps, CardDividerProps };

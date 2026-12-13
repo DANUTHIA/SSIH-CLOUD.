@@ -2,15 +2,19 @@
 
 import { useEffect, useRef, type ReactNode, type HTMLAttributes } from "react";
 import { Button } from "./Button";
+import { useReducedMotion } from "./motion";
 
-interface ModalProps {
+export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
   description?: string;
   children: ReactNode;
   className?: string;
-  size?: "sm" | "md" | "lg" | "xl";
+  size?: "sm" | "md" | "lg" | "xl" | "full";
+  closeOnOverlayClick?: boolean;
+  closeOnEscape?: boolean;
+  showCloseButton?: boolean;
 }
 
 const sizeStyles = {
@@ -18,24 +22,45 @@ const sizeStyles = {
   md: "max-w-lg",
   lg: "max-w-2xl",
   xl: "max-w-4xl",
+  full: "max-w-[90vw]",
 };
 
-export function Modal({ isOpen, onClose, title, description, children, className = "", size = "md" }: ModalProps) {
+export function Modal({ 
+  isOpen, 
+  onClose, 
+  title, 
+  description, 
+  children, 
+  className = "", 
+  size = "md",
+  closeOnOverlayClick = true,
+  closeOnEscape = true,
+  showCloseButton = true,
+}: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
+  const prefersReduced = useReducedMotion();
 
   useEffect(() => {
     if (isOpen) {
       previousActiveElement.current = document.activeElement as HTMLElement;
       document.body.style.overflow = "hidden";
+      
       const content = contentRef.current;
-      if (content) content.focus();
+      if (content) {
+        content.focus();
+      }
 
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape") onClose();
-        if (e.key === "Tab") trapFocus(e, content);
+        if (e.key === "Escape" && closeOnEscape) {
+          onClose();
+        }
+        if (e.key === "Tab") {
+          trapFocus(e, content);
+        }
       };
+      
       document.addEventListener("keydown", handleKeyDown);
       return () => {
         document.body.style.overflow = "";
@@ -43,7 +68,7 @@ export function Modal({ isOpen, onClose, title, description, children, className
         previousActiveElement.current?.focus();
       };
     }
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, closeOnEscape]);
 
   const trapFocus = (e: KeyboardEvent, container: HTMLElement | null) => {
     if (!container) return;
@@ -64,11 +89,13 @@ export function Modal({ isOpen, onClose, title, description, children, className
 
   if (!isOpen) return null;
 
+  const animationClass = prefersReduced ? "" : "animate-scale-in";
+
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D3C25]/30 p-4"
-      onClick={onClose}
+      className={`fixed inset-0 z-[var(--z-modal-backdrop)] flex items-center justify-center p-4 bg-[var(--color-ink)]/30 ${animationClass}`}
+      onClick={closeOnOverlayClick ? onClose : undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
@@ -77,22 +104,24 @@ export function Modal({ isOpen, onClose, title, description, children, className
       <div
         ref={contentRef}
         tabIndex={-1}
-        className={`bg-[#F7F4EC] rounded-xl shadow-xl w-full ${sizeStyles[size]} ${className}`}
+        className={`relative w-full ${sizeStyles[size]} bg-[var(--color-surface)] rounded-xl shadow-xl ${className} ${animationClass}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 p-5 border-b border-[#1E7A55]/20">
+        <div className="flex items-start justify-between gap-4 p-5 border-b border-[var(--color-border)]">
           <div>
-            <h2 id="modal-title" className="text-lg font-bold text-[#0D3C25] text-balance">{title}</h2>
-            {description && <p id="modal-description" className="mt-1 text-sm text-[#0D3C25]/70 text-pretty">{description}</p>}
+            <h2 id="modal-title" className="text-lg font-bold text-[var(--color-ink)] text-balance">{title}</h2>
+            {description && <p id="modal-description" className="mt-1 text-sm text-[var(--color-ink)]/70 text-pretty">{description}</p>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="shrink-0 rounded-lg p-1.5 text-[#0D3C25]/50 hover:bg-[#0D3C25]/5 hover:text-[#0D3C25] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
-            aria-label="Close dialog"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M6 18L18 6M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-          </button>
+          {showCloseButton && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="shrink-0 rounded-lg p-1.5 text-[var(--color-ink)]/50 hover:bg-[var(--color-muted)] hover:text-[var(--color-ink)] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]"
+              aria-label="Close dialog"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M6 18L18 6M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            </button>
+          )}
         </div>
         <div className="p-5">{children}</div>
       </div>
@@ -100,7 +129,7 @@ export function Modal({ isOpen, onClose, title, description, children, className
   );
 }
 
-interface AlertDialogProps {
+export interface AlertDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
@@ -110,11 +139,72 @@ interface AlertDialogProps {
   cancelText?: string;
   variant?: "danger" | "primary";
   isLoading?: boolean;
+  className?: string;
 }
 
-export function AlertDialog({ isOpen, onClose, onConfirm, title, description, confirmText = "Confirm", cancelText = "Cancel", variant = "danger", isLoading }: AlertDialogProps) {
+export function AlertDialog({ 
+  isOpen, 
+  onClose, 
+  onConfirm, 
+  title, 
+  description, 
+  confirmText = "Confirm", 
+  cancelText = "Cancel", 
+  variant = "danger", 
+  isLoading,
+  className,
+}: AlertDialogProps) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} description={description} size="sm">
+    <Modal 
+      isOpen={isOpen} 
+      onClose={onClose} 
+      title={title} 
+      description={description} 
+      size="sm"
+      className={className}
+    >
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="ghost" onClick={onClose} disabled={isLoading}>{cancelText}</Button>
+        <Button variant={variant} onClick={onConfirm} isLoading={isLoading}>{confirmText}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+export interface ConfirmDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  description: string;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: "danger" | "primary";
+  isLoading?: boolean;
+  className?: string;
+}
+
+export function ConfirmDialog({ 
+  isOpen, 
+  onClose, 
+  onConfirm, 
+  title, 
+  description, 
+  confirmText = "Delete", 
+  cancelText = "Cancel", 
+  variant = "danger", 
+  isLoading,
+  className,
+}: ConfirmDialogProps) {
+  return (
+    <Modal 
+      isOpen={isOpen} 
+      onClose={onClose} 
+      title={title} 
+      description={description} 
+      size="sm"
+      className={className}
+    >
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onClose} disabled={isLoading}>{cancelText}</Button>
         <Button variant={variant} onClick={onConfirm} isLoading={isLoading}>{confirmText}</Button>

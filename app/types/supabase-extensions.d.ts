@@ -127,27 +127,6 @@ declare module 'otplib' {
   function verify(token: string, secret: string): VerifyResult;
 }
 
-// Fix for Button component
-declare module '@/components/ui/Button' {
-  import type { ButtonHTMLAttributes, AnchorHTMLAttributes } from 'react';
-  
-  export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'warning' | 'default' | 'outlined' | 'filled';
-    size?: 'sm' | 'md' | 'lg' | 'icon';
-    asChild?: boolean;
-    href?: string;
-  }
-  
-  export interface LinkButtonProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'success' | 'warning' | 'default' | 'outlined' | 'filled';
-    size?: 'sm' | 'md' | 'lg' | 'icon';
-    asChild?: boolean;
-  }
-  
-  export type ButtonVariant = ButtonProps['variant'];
-  export type ButtonSize = ButtonProps['size'];
-}
-
 // Export missing UI components
 declare module '@/components/ui' {
   export * from './CardSection';
@@ -156,7 +135,5 @@ declare module '@/components/ui' {
   export * from './Textarea';
   export * from './Modal';
   export * from './AlertDialog';
-  export type { ModalProps, AlertDialogProps } from './Modal';
   export * from './Badge';
-  export type { BadgeProps, TagProps } from './Badge';
 }
