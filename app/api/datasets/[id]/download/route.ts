@@ -49,7 +49,7 @@ export async function POST(
 
     const isOwner = dataset.owner_id === user.id;
 
-    // Restricted datasets require an active grant for non-owners
+    // Restricted datasets require an active grant OR active subscription for non-owners
     if (dataset.access_level === "restricted" && !isOwner) {
       const now = new Date().toISOString();
       const { data: grant, error: grantError } = await supabase
@@ -61,8 +61,31 @@ export async function POST(
         .or(`expires_at.is.null,expires_at.gt.${now}`)
         .maybeSingle();
 
-      if (grantError || !grant) {
-        return new NextResponse("You do not have an active access grant for this dataset.", {
+      // Check for active subscription (buyer org -> provider org)
+      let hasActiveSubscription = false;
+      if (dataset.pricing_model === "subscription") {
+        const { data: buyerAuth } = await supabase
+          .from("user_authorizations")
+          .select("organization_id")
+          .eq("user_id", user.id)
+          .eq("access_status", "approved")
+          .maybeSingle();
+        const buyerOrgId = buyerAuth?.organization_id ?? null;
+        if (buyerOrgId) {
+          const { data: subscription } = await supabase
+            .from("organization_subscriptions")
+            .select("id")
+            .eq("subscriber_org_id", buyerOrgId)
+            .eq("provider_org_id", dataset.owner_organization)
+            .eq("status", "active")
+            .gte("current_period_end", now)
+            .maybeSingle();
+          hasActiveSubscription = Boolean(subscription);
+        }
+      }
+
+      if ((grantError || !grant) && !hasActiveSubscription) {
+        return new NextResponse("You do not have an active access grant or subscription for this dataset.", {
           status: 403,
           headers: { "Content-Type": "text/plain" },
         });

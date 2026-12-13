@@ -52,6 +52,7 @@ type Dataset = {
   problem_reports_count: number;
   pricing_model: string;
   fixed_price_kes: number | null;
+  subscription_tier: string | null;
   geom?: GeoJSON.Geometry;
 };
 

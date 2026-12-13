@@ -50,6 +50,7 @@ type Dataset = {
   problem_reports_count: number;
   pricing_model: string;
   fixed_price_kes: number | null;
+  subscription_tier: string | null;
 };
 
 type AccessRequest = {
@@ -103,6 +104,7 @@ export default function DatasetCard({
   const [payError, setPayError] = useState("");
   const payPollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasActiveGrant, setHasActiveGrant] = useState<boolean | null>(null);
+  const [hasActiveSubscription, setHasActiveSubscription] = useState<boolean | null>(null);
 
   const KENYAN_PHONE_REGEX = /^254[71]\d{8}$/;
   const normalizeKenyanPhone = (phone: string): string => {
@@ -113,8 +115,9 @@ export default function DatasetCard({
     return cleaned;
   };
 
-  const canAccess = dataset.access_level === "open" || request?.status === "approved" || isOwner || hasActiveGrant === true;
-  const payEligible = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "fixed" && Boolean(dataset.fixed_price_kes) && hasActiveGrant !== true && (!request || request.status === "denied");
+  const canAccess = dataset.access_level === "open" || request?.status === "approved" || isOwner || hasActiveGrant === true || hasActiveSubscription === true;
+  const payEligible = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "fixed" && Boolean(dataset.fixed_price_kes) && hasActiveGrant !== true && hasActiveSubscription !== true && (!request || request.status === "denied");
+  const subscriptionRequired = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "subscription" && hasActiveSubscription !== true && hasActiveGrant !== true;
 
   useEffect(() => {
     const active = true;
@@ -135,6 +138,27 @@ export default function DatasetCard({
     };
     void checkActiveGrant();
   }, [dataset.id, userId, isOwner, dataset.access_level]);
+
+  useEffect(() => {
+    const active = true;
+    const checkActiveSubscription = async () => {
+      if (dataset.pricing_model !== "subscription" || dataset.access_level !== "restricted" || isOwner || !supabase || !userId || !organization) {
+        setHasActiveSubscription(false);
+        return;
+      }
+      const { data } = await supabase
+        .from("organization_subscriptions")
+        .select("id, status, current_period_end")
+        .eq("subscriber_org_id", organization)
+        .eq("provider_org_id", dataset.owner_organization)
+        .eq("status", "active")
+        .gte("current_period_end", new Date().toISOString())
+        .maybeSingle();
+      if (!active) return;
+      setHasActiveSubscription(Boolean(data));
+    };
+    void checkActiveSubscription();
+  }, [dataset.id, dataset.owner_organization, dataset.pricing_model, userId, isOwner, organization]);
 
   useEffect(() => {
     return () => {
@@ -304,6 +328,21 @@ export default function DatasetCard({
 
   const accessAction = (() => {
     if (canAccess) {
+      if (hasActiveSubscription === true) {
+        return (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold text-[#1E7A55]" aria-live="polite">Included with subscription</span>
+            <button
+              type="button"
+              onClick={() => void onAccess(dataset)}
+              className={buttonPrimary}
+              aria-label={`Access dataset: ${dataset.title}`}
+            >
+              Access / Download
+            </button>
+          </div>
+        );
+      }
       return (
         <button
           type="button"
@@ -320,6 +359,14 @@ export default function DatasetCard({
         <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
           Request pending
         </span>
+      );
+    }
+    if (subscriptionRequired) {
+      return (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold text-[#991B1B]" role="alert">Subscription required</span>
+          <span className="text-xs text-[#0D3C25]/70">Your organization needs an active subscription to access this dataset.</span>
+        </div>
       );
     }
     if (payEligible) {

@@ -44,7 +44,7 @@ type PersonalData = {
     granted_at: string | null;
     created_at: string | null;
   } | null;
-  owned_datasets: Array<{ id: string; title: string; access_level: string; pricing_model: string; fixed_price_kes: number | null; created_at: string }>;
+  owned_datasets: Array<{ id: string; title: string; access_level: string; pricing_model: string; fixed_price_kes: number | null; subscription_tier: string | null; created_at: string }>;
 };
 
 export default function AccountSettingsPage() {
@@ -55,6 +55,7 @@ export default function AccountSettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [editingDatasetId, setEditingDatasetId] = useState<string | null>(null);
   const [editPricingModel, setEditPricingModel] = useState("free");
+  const [editSubscriptionTier, setEditSubscriptionTier] = useState("");
   const [editFixedPrice, setEditFixedPrice] = useState("");
   const [editFixedPriceError, setEditFixedPriceError] = useState("");
   const [editSaving, setEditSaving] = useState(false);
@@ -89,7 +90,7 @@ export default function AccountSettingsPage() {
           .maybeSingle(),
         supabase
           .from("platform_datasets")
-          .select("id, title, access_level, pricing_model, fixed_price_kes, created_at")
+          .select("id, title, access_level, pricing_model, fixed_price_kes, subscription_tier, created_at")
           .eq("owner_id", user.id),
       ]);
 
@@ -168,7 +169,8 @@ export default function AccountSettingsPage() {
 
   const handleEditPriceChange = (dataset: PersonalData["owned_datasets"][number]) => {
     setEditingDatasetId(dataset.id);
-    setEditPricingModel(dataset.pricing_model === "fixed" ? "fixed" : "free");
+    setEditPricingModel(dataset.pricing_model === "fixed" ? "fixed" : dataset.pricing_model === "subscription" ? "subscription" : "free");
+    setEditSubscriptionTier(dataset.subscription_tier ?? "");
     setEditFixedPrice(dataset.fixed_price_kes != null ? String(dataset.fixed_price_kes) : "");
     setEditFixedPriceError("");
     setError("");
@@ -189,6 +191,10 @@ export default function AccountSettingsPage() {
     } else {
       setEditFixedPriceError("");
     }
+    if (editPricingModel === "subscription" && !editSubscriptionTier) {
+      setError("Select a subscription tier.");
+      return;
+    }
     setEditSaving(true);
     setError("");
     try {
@@ -197,6 +203,7 @@ export default function AccountSettingsPage() {
         .update({
           pricing_model: editPricingModel,
           fixed_price_kes: editPricingModel === "fixed" ? Number(editFixedPrice) : null,
+          subscription_tier: editPricingModel === "subscription" ? editSubscriptionTier : null,
         })
         .eq("id", datasetId)
         .eq("owner_id", data.auth_user.id);
@@ -207,7 +214,7 @@ export default function AccountSettingsPage() {
         return {
           ...current,
           owned_datasets: current.owned_datasets.map((ds) =>
-            ds.id === datasetId ? { ...ds, pricing_model: editPricingModel, fixed_price_kes: editPricingModel === "fixed" ? Number(editFixedPrice) : null } : ds
+            ds.id === datasetId ? { ...ds, pricing_model: editPricingModel, fixed_price_kes: editPricingModel === "fixed" ? Number(editFixedPrice) : null, subscription_tier: editPricingModel === "subscription" ? editSubscriptionTier : null } : ds
           ),
         };
       });
@@ -318,7 +325,7 @@ export default function AccountSettingsPage() {
                           <div className="flex items-center gap-2 text-sm text-[#0D3C25]/70">
                             <span className="font-semibold">{ds.title}</span>
                             <span>{ds.access_level}</span>
-                            <span>· {ds.pricing_model === "fixed" ? `Fixed KES ${ds.fixed_price_kes ?? "-"}` : "Free"}</span>
+                            <span>· {ds.pricing_model === "fixed" ? `Fixed KES ${ds.fixed_price_kes ?? "-"}` : ds.pricing_model === "subscription" ? `Subscription ${ds.subscription_tier ?? "-"}` : "Free"}</span>
                           </div>
                           {openOnly && (
                             <p className="mt-1 text-xs text-[#0D3C25]/50">Open datasets are free; pricing can only be set on restricted datasets.</p>
@@ -329,43 +336,59 @@ export default function AccountSettingsPage() {
                                 {isEditing ? "Cancel" : "Edit pricing"}
                               </Button>
                             )}
-                            {isEditing && !openOnly && (
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <Select
-                                  id={`edit-pricing-model-${ds.id}`}
-                                  label="Pricing model"
-                                  value={editPricingModel}
-                                  onChange={(event) => {
-                                    setEditPricingModel(event.target.value);
-                                    if (event.target.value === "free") { setEditFixedPrice(""); setEditFixedPriceError(""); }
-                                  }}
-                                  options={[
-                                    { value: "free", label: "Free" },
-                                    { value: "fixed", label: "Fixed price" },
-                                  ]}
-                                />
-                                {editPricingModel === "fixed" && (
-                                  <Input
-                                    id={`edit-fixed-price-${ds.id}`}
-                                    label="Fixed price (KES)"
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    required
-                                    value={editFixedPrice}
-                                    onChange={(event) => {
-                                      setEditFixedPrice(event.target.value);
-                                      setEditFixedPriceError(validateEditFixedPrice(event.target.value));
-                                    }}
-                                    error={editFixedPriceError}
-                                  />
+                                {isEditing && !openOnly && (
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <Select
+                                      id={`edit-pricing-model-${ds.id}`}
+                                      label="Pricing model"
+                                      value={editPricingModel}
+                                      onChange={(event) => {
+                                        setEditPricingModel(event.target.value);
+                                        if (event.target.value === "free") { setEditFixedPrice(""); setEditFixedPriceError(""); setEditSubscriptionTier(""); }
+                                        if (event.target.value === "subscription") { setEditFixedPrice(""); setEditFixedPriceError(""); }
+                                      }}
+                                      options={[
+                                        { value: "free", label: "Free" },
+                                        { value: "fixed", label: "Fixed price" },
+                                        { value: "subscription", label: "Subscription" },
+                                      ]}
+                                    />
+                                    {editPricingModel === "fixed" && (
+                                      <Input
+                                        id={`edit-fixed-price-${ds.id}`}
+                                        label="Fixed price (KES)"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        required
+                                        value={editFixedPrice}
+                                        onChange={(event) => {
+                                          setEditFixedPrice(event.target.value);
+                                          setEditFixedPriceError(validateEditFixedPrice(event.target.value));
+                                        }}
+                                        error={editFixedPriceError}
+                                      />
+                                    )}
+                                    {editPricingModel === "subscription" && (
+                                      <Select
+                                        id={`edit-subscription-tier-${ds.id}`}
+                                        label="Subscription tier"
+                                        value={editSubscriptionTier}
+                                        onChange={(event) => setEditSubscriptionTier(event.target.value)}
+                                        options={[
+                                          { value: "", label: "Select tier" },
+                                          { value: "small", label: "Small · KES 15,000/year" },
+                                          { value: "medium", label: "Medium · KES 35,000/year" },
+                                          { value: "large", label: "Large · KES 75,000/year" },
+                                        ]}
+                                      />
+                                    )}
+                                    <Button variant="primary" size="sm" onClick={() => saveEditPricing(ds.id)} disabled={editSaving || (editPricingModel === "fixed" && !!editFixedPriceError) || (editPricingModel === "subscription" && !editSubscriptionTier)}>
+                                      {editSaving ? "Saving…" : "Save"}
+                                    </Button>
+                                    <Button variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button>
+                                  </div>
                                 )}
-                                <Button variant="primary" size="sm" onClick={() => saveEditPricing(ds.id)} disabled={editSaving || (editPricingModel === "fixed" && !!editFixedPriceError)}>
-                                  {editSaving ? "Saving…" : "Save"}
-                                </Button>
-                                <Button variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button>
-                              </div>
-                            )}
                             {editError && <p className="mt-1 text-xs text-[#EF4444]">{editError}</p>}
                           </CardActions>
                         </Card>

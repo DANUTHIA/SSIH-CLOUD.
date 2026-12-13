@@ -312,8 +312,14 @@ const [fixedPriceError, setFixedPriceError] = useState("");
         }
         setFixedPriceError("");
       }
-      if (conditions.payment === true && pricingModel === "free") {
-        setUploadStatus("Payment cannot be a required access condition when access is free.");
+      if (pricingModel === "subscription") {
+        if (!subscriptionTier) {
+          setUploadStatus("Select a subscription tier before uploading.");
+          return;
+        }
+      }
+      if (conditions.payment === true && (pricingModel === "free" || pricingModel === "subscription")) {
+        setUploadStatus("Payment cannot be a required access condition when access is free or subscription-based.");
         return;
       }
     } else {
@@ -421,6 +427,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
       free_category_policy: freeCategoryPolicy,
       pricing_model: accessLevel === "open" ? "free" : pricingModel,
       fixed_price_kes: pricingModel === "fixed" ? Number(fixedPriceKes) : null,
+      subscription_tier: pricingModel === "subscription" ? subscriptionTier : null,
       content_sha256: contentSha256,
       lifecycle_state: lifecycleState,
       scheduled_publish_at: scheduledPublishAtValue,
@@ -493,6 +500,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
     setFreeCategoryPolicy({ verified_students: false, verified_researchers: false });
     setScheduledPublishAt("");
     setPricingModel(null);
+    setSubscriptionTier("");
     setFixedPriceKes("");
     setFixedPriceError("");
     setMetadata({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", subThemeId: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
@@ -906,10 +914,16 @@ const [fixedPriceError, setFixedPriceError] = useState("");
                     setApprovalMode("automatic");
                     setAutoApprovalDuration("permanent");
                   }
+                  if (event.target.value === "subscription") {
+                    setFixedPriceKes("");
+                    setFixedPriceError("");
+                    setSubscriptionTier("small");
+                  }
                 }}
                 options={[
                   { value: "free", label: "Free · no payment required" },
                   { value: "fixed", label: "Fixed price · KES per download" },
+                  { value: "subscription", label: "Subscription · organizational access" },
                 ]}
               />
             </Card>

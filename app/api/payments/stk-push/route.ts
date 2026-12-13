@@ -91,7 +91,17 @@ export async function POST(req: NextRequest) {
     const supabaseService = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
     });
-    
+
+    // Get buyer's organization from user_authorizations
+    const { data: buyerAuth } = await supabaseService
+      .from("user_authorizations")
+      .select("organization_id")
+      .eq("user_id", user.id)
+      .eq("access_status", "approved")
+      .maybeSingle();
+
+    const buyerOrgId = buyerAuth?.organization_id ?? null;
+
     // Get dataset with pricing info
     const { data: dataset, error: datasetError } = await supabaseService
       .from("platform_datasets")
@@ -131,20 +141,29 @@ export async function POST(req: NextRequest) {
       }
       amount = dataset.fixed_price_kes;
     } else if (dataset.pricing_model === "subscription") {
-      // Check if user's org has active subscription to provider
+      // Check if buyer's org has active subscription to provider (dataset owner)
+      if (!buyerOrgId) {
+        return NextResponse.json({ error: "Your organization is not verified. Contact support." }, { status: 403 });
+      }
       const { data: subscription } = await supabaseService
         .from("organization_subscriptions")
-        .select("id, status")
-        .eq("subscriber_org_id", dataset.owner_organization)
+        .select("id, status, current_period_end")
+        .eq("subscriber_org_id", buyerOrgId)
         .eq("provider_org_id", dataset.owner_organization)
         .eq("status", "active")
+        .gte("current_period_end", new Date().toISOString())
         .maybeSingle();
       
       if (subscription) {
-        return NextResponse.json({ error: "Organization has active subscription" }, { status: 400 });
+        // Active subscription covering provider - grant access without payment
+        return NextResponse.json({ covered: true, message: "Subscription covers this dataset. Access granted." }, { status: 200 });
       }
-      // For subscription, we'd create a subscription payment
-      return NextResponse.json({ error: "Subscription payments not yet implemented" }, { status: 501 });
+      // No active subscription - fall through to payment only if fixed price exists, else 403
+      if (dataset.fixed_price_kes != null && dataset.fixed_price_kes > 0) {
+        amount = dataset.fixed_price_kes;
+      } else {
+        return NextResponse.json({ error: "Subscription required. No fixed price available for this dataset." }, { status: 403 });
+      }
     } else {
       return NextResponse.json({ error: "Invalid pricing model" }, { status: 400 });
     }
