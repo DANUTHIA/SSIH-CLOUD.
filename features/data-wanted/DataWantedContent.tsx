@@ -7,7 +7,7 @@ import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supaba
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { themes } from "../../features/datasets/catalogue";
 import NewPostForm from "./NewPostForm";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge, Modal } from "../../components/ui";
+import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge, Modal, CardSection } from "../../components/ui";
 
 type Post = {
   id: string;
@@ -52,6 +52,7 @@ export interface DataWantedContentProps {
   postId: string | null;
   onPostCreated: () => void;
   loadPostsList: () => Promise<void>;
+  embedded?: boolean;
 }
 
 const statusBadgeVariant = (status: string) => {
@@ -73,7 +74,7 @@ const responseTypeBadgeVariant = (type: string) => {
   }
 };
 
-export default function DataWantedContent({ posts, postId, onPostCreated, loadPostsList }: DataWantedContentProps) {
+export default function DataWantedContent({ posts, postId, onPostCreated, loadPostsList, embedded = false }: DataWantedContentProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -122,7 +123,10 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
       }
 
       if (!client) {
-        if (active) setError("Data Wanted board unavailable - Supabase not configured.");
+        if (active) {
+          setError("Data Wanted board unavailable - Supabase not configured.");
+          setIsLoading(false);
+        }
         return;
       }
 
@@ -132,11 +136,14 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
         setUserEmail(user.email ?? "Authenticated user");
       }
 
-      await loadPostsList();
-      setIsLoading(false);
+      try {
+        await loadPostsList();
+      } finally {
+        if (active) setIsLoading(false);
+      }
     };
 
-    void loadPostsList();
+    void loadPosts();
     return () => { active = false; };
   }, [filters, loadPostsList]);
 
@@ -447,9 +454,8 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
     </section>
   );
 
-  return (
-    <WorkspaceShell userEmail={userEmail} onSignOut={() => { clearDemoSession(); supabase?.auth.signOut(); router.replace("/login"); }}>
-      <main>
+  const content = (
+    <main>
         {activePostView}
         <section className="flex flex-col justify-between gap-4 border-b border-[#1E7A55]/20 pb-5 sm:flex-row sm:items-end">
           <div>
@@ -511,6 +517,13 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
           />
         )}
       </main>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <WorkspaceShell userEmail={userEmail} onSignOut={() => { clearDemoSession(); supabase?.auth.signOut(); router.replace("/login"); }}>
+      {content}
     </WorkspaceShell>
   );
 }

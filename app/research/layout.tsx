@@ -8,7 +8,7 @@ import WorkspaceShell from "@/components/WorkspaceShell";
 
 const researchNavItems = [
   { href: "/research", label: "Overview", icon: HomeIcon },
-  { href: "/research/datasets", label: "Browse Datasets", icon: DatasetIcon },
+  { href: "/search", label: "Browse Datasets", icon: DatasetIcon },
   { href: "/research/data-wanted", label: "Data Wanted", icon: WantedIcon },
   { href: "/research/analytics", label: "Research Analytics", icon: AnalyticsIcon },
   { href: "/research/collaborations", label: "Collaborations", icon: CollabIcon },

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "../../../../../app/lib/admin-server";
 import type { AdminDatabase } from "../../../../../app/lib/admin-database";
 
-const allowedRoles = new Set(["student", "professional", "reviewer", "admin", "manager", "member"]);
+const allowedRoles = new Set(["student", "professional", "reviewer", "admin", "manager", "member", "organization"]);
 
 export async function PATCH(
   request: NextRequest,
@@ -64,7 +64,7 @@ export async function PATCH(
 
   if (error) {
     console.error("Admin authorization update failed:", error.message);
-    return NextResponse.json({ error: "Could not update user authorization." }, { status: 503 });
+    return NextResponse.json({ error: error.message || "Could not update user authorization." }, { status: 503 });
   }
   if (!data) {
     return NextResponse.json({ error: "User authorization not found or update is not permitted." }, { status: 404 });

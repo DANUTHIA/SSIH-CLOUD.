@@ -158,7 +158,7 @@ export default function AdminUsers() {
                         label=""
                         id={`role-${user.user_id}`}
                         value={user.role}
-                        disabled={updateMutation.isPending || user.access_status !== "approved" || isBanned}
+                        disabled={updateMutation.isPending || user.access_status !== "approved" || isBanned || isCurrentUser}
                         onChange={(event) => {
                           if (window.confirm(`Change this account's role to ${event.target.value}?`)) {
                             updateMutation.mutate({ userId: user.user_id, changes: { role: event.target.value } });
