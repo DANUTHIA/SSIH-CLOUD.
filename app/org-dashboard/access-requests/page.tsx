@@ -81,6 +81,31 @@ export default function AccessRequestsPage() {
       setError(`Could not update request: ${error.message}`);
       return;
     }
+    const now = new Date().toISOString();
+    if (status === "approved") {
+      await supabase!
+        .from("dataset_access_grants")
+        .upsert(
+          {
+            dataset_id: request.dataset_id,
+            grantee_id: request.requester_id,
+            grant_type: "full",
+            access_duration: "90_days",
+            expires_at: null,
+            revoked_at: null,
+            revoked_by: null,
+            revocation_reason: null,
+          },
+          { onConflict: "dataset_id, grantee_id" },
+        );
+    } else {
+      await supabase!
+        .from("dataset_access_grants")
+        .update({ revoked_at: now })
+        .eq("dataset_id", request.dataset_id)
+        .eq("grantee_id", request.requester_id)
+        .is("revoked_at", null);
+    }
     setRequests((current) => current.map((r) => (r.id === request.id ? { ...r, status } : r)));
     setError("");
   };
