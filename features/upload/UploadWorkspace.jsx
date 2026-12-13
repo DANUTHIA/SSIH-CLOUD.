@@ -19,25 +19,6 @@ const conditionLabels = [
   { key: "manual_approval", label: "Manual owner approval" },
 ];
 
-const priceBands = {
-  fixed: {
-    "GIS Dataset": [500, 1500, 3000],
-    "Survey Data": [300, 1000, 2000],
-    "Report": [200, 800, 1500],
-    "Policy Document": [400, 1200, 2500],
-    "CIDP": [1000, 3000, 5000],
-    "County Spatial Plan": [800, 2500, 4000],
-    "Development Plan": [600, 2000, 3500],
-    "BIM Model": [2000, 5000, 8000],
-    "Other": [300, 1000, 2000],
-  },
-  subscription: {
-    "small": 15000,
-    "medium": 35000,
-    "large": 75000,
-  },
-};
-
 export default function UploadWorkspace() {
   const [userId, setUserId] = useState("");
   const [profileReady, setProfileReady] = useState(false);
@@ -57,9 +38,10 @@ export default function UploadWorkspace() {
   const [approvalMode, setApprovalMode] = useState("manual");
 const [autoApprovalDuration, setAutoApprovalDuration] = useState("90_days");
 const [freeCategoryPolicy, setFreeCategoryPolicy] = useState({ verified_students: false, verified_researchers: false });
-const [priceTier, setPriceTier] = useState("");
-const [subscriptionTier, setSubscriptionTier] = useState("");
 const [pricingModel, setPricingModel] = useState(null);
+const [subscriptionTier, setSubscriptionTier] = useState("");
+const [fixedPriceKes, setFixedPriceKes] = useState("");
+const [fixedPriceError, setFixedPriceError] = useState("");
   const [scheduledPublishAt, setScheduledPublishAt] = useState("");
   const [metadata, setMetadata] = useState({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", subThemeId: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
   const [uploadStatus, setUploadStatus] = useState("");
@@ -277,6 +259,20 @@ const [pricingModel, setPricingModel] = useState(null);
     setCoverError("");
   };
 
+  const validateFixedPrice = (value) => {
+    const trimmed = String(value ?? "").trim();
+    if (trimmed === "") return "Fixed price is required in whole KES.";
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) return "Enter a whole KES amount greater than zero.";
+    return null;
+  };
+
+  const validateFixedPriceField = (value) => {
+    const error = validateFixedPrice(value);
+    setFixedPriceError(error);
+    return error;
+  };
+
   const handleUpload = async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -307,10 +303,23 @@ const [pricingModel, setPricingModel] = useState(null);
         setUploadStatus("Select a pricing model before uploading a restricted dataset.");
         return;
       }
+      if (pricingModel === "fixed") {
+        const priceError = validateFixedPrice(fixedPriceKes);
+        if (priceError) {
+          setFixedPriceError(priceError);
+          setUploadStatus(priceError);
+          return;
+        }
+        setFixedPriceError("");
+      }
       if (conditions.payment === true && pricingModel === "free") {
         setUploadStatus("Payment cannot be a required access condition when access is free.");
         return;
       }
+    } else {
+      setPricingModel("free");
+      setFixedPriceKes("");
+      setFixedPriceError("");
     }
 
     setUploadStatus("Uploading and saving dataset metadata...");
@@ -410,6 +419,8 @@ const [pricingModel, setPricingModel] = useState(null);
       approval_mode: approvalMode,
       auto_approval_duration: approvalMode === "automatic" ? autoApprovalDuration : null,
       free_category_policy: freeCategoryPolicy,
+      pricing_model: accessLevel === "open" ? "free" : pricingModel,
+      fixed_price_kes: pricingModel === "fixed" ? Number(fixedPriceKes) : null,
       content_sha256: contentSha256,
       lifecycle_state: lifecycleState,
       scheduled_publish_at: scheduledPublishAtValue,
@@ -481,6 +492,9 @@ const [pricingModel, setPricingModel] = useState(null);
     setAutoApprovalDuration("90_days");
     setFreeCategoryPolicy({ verified_students: false, verified_researchers: false });
     setScheduledPublishAt("");
+    setPricingModel(null);
+    setFixedPriceKes("");
+    setFixedPriceError("");
     setMetadata({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", subThemeId: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
     form.reset();
     if (!pdfThumbnailReady) {
@@ -828,7 +842,18 @@ const [pricingModel, setPricingModel] = useState(null);
               label="Access level"
               id="upload-access-level"
               value={accessLevel}
-              onChange={(event) => setAccessLevel(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setAccessLevel(next);
+                if (next === "open") {
+                  setPricingModel("free");
+                  setFixedPriceKes("");
+                  setFixedPriceError("");
+                  setConditions((current) => ({ ...current, payment: false }));
+                  setApprovalMode("automatic");
+                  setAutoApprovalDuration("permanent");
+                }
+              }}
               options={[
                 { value: "restricted", label: "Restricted · approval required" },
                 { value: "open", label: "Open · public download" },
@@ -867,36 +892,44 @@ const [pricingModel, setPricingModel] = useState(null);
 
             <Card className="md:col-span-2 border-[#1E7A55]/20 bg-[#F7F4EC]">
               <CardHeader title="Pricing model" subtitle="Choose how access is granted" badge={<Badge variant="info" size="sm">Pricing</Badge>} />
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant={pricingModel === "free" ? "success" : "ghost"} size="sm" onClick={() => { setPricingModel("free"); setConditions((current) => ({ ...current, payment: false })); setApprovalMode("automatic"); setAutoApprovalDuration("permanent"); }}>
-                  Free full access
-                  <span className="text-[10px] text-[#0D3C25]/50 block">· Open to all, no payment required</span>
-                </Button>
-                <Button variant={pricingModel === "fixed" ? "success" : "ghost"} size="sm" onClick={() => { setPricingModel("fixed"); }}>
-                  Fixed price per download
-                  <span className="text-[10px] text-[#0D3C25]/50 block">· KES shown before request</span>
-                </Button>
-                <Button variant={pricingModel === "subscription" ? "success" : "ghost"} size="sm" onClick={() => { setPricingModel("subscription"); }}>
-                  Organisational subscription
-                  <span className="text-[10px] text-[#0D3C25]/50 block">· Covers all uploader's datasets</span>
-                </Button>
-              </div>
+              <Select
+                label="Pricing model"
+                id="upload-pricing-model"
+                required
+                value={pricingModel ?? ""}
+                onChange={(event) => {
+                  setPricingModel(event.target.value);
+                  if (event.target.value === "free") {
+                    setFixedPriceKes("");
+                    setFixedPriceError("");
+                    setConditions((current) => ({ ...current, payment: false }));
+                    setApprovalMode("automatic");
+                    setAutoApprovalDuration("permanent");
+                  }
+                }}
+                options={[
+                  { value: "free", label: "Free · no payment required" },
+                  { value: "fixed", label: "Fixed price · KES per download" },
+                ]}
+              />
             </Card>
 
             {accessLevel === "restricted" && pricingModel === "fixed" && (
               <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
-                <CardHeader title="Price per download" badge={<Badge variant="info" size="sm">Pricing</Badge>} />
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="font-semibold text-sm text-[#0D3C25]">{metadata.documentType}</label>
-                  <Select
-                    id="price-tier"
-                    required
-                    value={priceTier}
-                    onChange={(event) => setPriceTier(event.target.value)}
-                    options={(priceBands.fixed[metadata.documentType] || []).map((price) => ({ value: String(price), label: `${price} KES` }))}
-                  />
-                </div>
-                <p className="mt-2 text-xs text-[#0D3C25]/50">Price set above the band will be flagged for platform review.</p>
+                <CardHeader title="Fixed price (KES)" badge={<Badge variant="info" size="sm">Pricing</Badge>} />
+                <Input
+                  label="Price per download"
+                  id="upload-fixed-price"
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={fixedPriceKes}
+                  onChange={(event) => validateFixedPriceField(event.target.value)}
+                  error={fixedPriceError}
+                  placeholder="0"
+                />
+                <p className="mt-2 text-xs text-[#0D3C25]/50">Whole KES only, greater than zero. Required when pricing is fixed.</p>
               </Card>
             )}
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../app/lib/supabase";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge } from "../../components/ui";
+import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge, Select, Input } from "../../components/ui";
 
 type PersonalData = {
   auth_user: {
@@ -44,7 +44,7 @@ type PersonalData = {
     granted_at: string | null;
     created_at: string | null;
   } | null;
-  owned_datasets: Array<{ id: string; title: string; access_level: string; created_at: string }>;
+  owned_datasets: Array<{ id: string; title: string; access_level: string; pricing_model: string; fixed_price_kes: number | null; created_at: string }>;
 };
 
 export default function AccountSettingsPage() {
@@ -53,6 +53,11 @@ export default function AccountSettingsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [editingDatasetId, setEditingDatasetId] = useState<string | null>(null);
+  const [editPricingModel, setEditPricingModel] = useState("free");
+  const [editFixedPrice, setEditFixedPrice] = useState("");
+  const [editFixedPriceError, setEditFixedPriceError] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -84,7 +89,7 @@ export default function AccountSettingsPage() {
           .maybeSingle(),
         supabase
           .from("platform_datasets")
-          .select("id, title, access_level, created_at")
+          .select("id, title, access_level, pricing_model, fixed_price_kes, created_at")
           .eq("owner_id", user.id),
       ]);
 
@@ -150,6 +155,67 @@ export default function AccountSettingsPage() {
       setError(err instanceof Error ? err.message : "Deletion failed.");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const validateEditFixedPrice = (value: string) => {
+    const trimmed = String(value ?? "").trim();
+    if (trimmed === "") return "Fixed price is required in whole KES.";
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) return "Enter a whole KES amount greater than zero.";
+    return null;
+  };
+
+  const handleEditPriceChange = (dataset: PersonalData["owned_datasets"][number]) => {
+    setEditingDatasetId(dataset.id);
+    setEditPricingModel(dataset.pricing_model === "fixed" ? "fixed" : "free");
+    setEditFixedPrice(dataset.fixed_price_kes != null ? String(dataset.fixed_price_kes) : "");
+    setEditFixedPriceError("");
+    setError("");
+  };
+
+  const cancelEdit = () => {
+    setEditingDatasetId(null);
+    setEditFixedPriceError("");
+    setError("");
+  };
+
+  const saveEditPricing = async (datasetId: string) => {
+    if (!supabase || !data?.auth_user) return;
+    if (editPricingModel === "fixed") {
+      const error = validateEditFixedPrice(editFixedPrice);
+      if (error) { setEditFixedPriceError(error); return; }
+      setEditFixedPriceError("");
+    } else {
+      setEditFixedPriceError("");
+    }
+    setEditSaving(true);
+    setError("");
+    try {
+      const { error } = await supabase
+        .from("platform_datasets")
+        .update({
+          pricing_model: editPricingModel,
+          fixed_price_kes: editPricingModel === "fixed" ? Number(editFixedPrice) : null,
+        })
+        .eq("id", datasetId)
+        .eq("owner_id", data.auth_user.id);
+      if (error) { setError(`Save failed: ${error.message}`); return; }
+      setNotice("Dataset pricing updated.");
+      setData((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          owned_datasets: current.owned_datasets.map((ds) =>
+            ds.id === datasetId ? { ...ds, pricing_model: editPricingModel, fixed_price_kes: editPricingModel === "fixed" ? Number(editFixedPrice) : null } : ds
+          ),
+        };
+      });
+      setEditingDatasetId(null);
+    } catch (err) {
+      setError(`Save failed: ${err instanceof Error ? err.message : "unknown error"}`);
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -243,10 +309,68 @@ export default function AccountSettingsPage() {
                 <>
                   <CardHeader title="Datasets you own" badge={<Badge variant="warning" size="sm">{data.owned_datasets.length}</Badge>} />
                   <p className="text-sm text-[#0D3C25]/70">{data.owned_datasets.length} dataset(s) owned — account deletion is blocked until these are withdrawn or transferred.</p>
-                  <ul className="mt-2 text-sm text-[#0D3C25]/70 list-disc list-inside space-y-1">
-                    {data.owned_datasets.map((ds) => (
-                      <li key={ds.id}>{ds.title} ({ds.access_level})</li>
-                    ))}
+                  <ul className="mt-2 text-sm text-[#0D3C25]/70 space-y-2">
+                    {data.owned_datasets.map((ds) => {
+                      const isEditing = editingDatasetId === ds.id;
+                      const openOnly = ds.access_level !== "restricted";
+                      return (
+                        <Card key={ds.id} className="p-3">
+                          <div className="flex items-center gap-2 text-sm text-[#0D3C25]/70">
+                            <span className="font-semibold">{ds.title}</span>
+                            <span>{ds.access_level}</span>
+                            <span>· {ds.pricing_model === "fixed" ? `Fixed KES ${ds.fixed_price_kes ?? "-"}` : "Free"}</span>
+                          </div>
+                          {openOnly && (
+                            <p className="mt-1 text-xs text-[#0D3C25]/50">Open datasets are free; pricing can only be set on restricted datasets.</p>
+                          )}
+                          <CardActions>
+                            {!openOnly && (
+                              <Button variant="ghost" size="sm" onClick={() => handleEditPriceChange(ds)} disabled={isEditing ? false : editingDatasetId !== null}>
+                                {isEditing ? "Cancel" : "Edit pricing"}
+                              </Button>
+                            )}
+                            {isEditing && !openOnly && (
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Select
+                                  id={`edit-pricing-model-${ds.id}`}
+                                  label="Pricing model"
+                                  value={editPricingModel}
+                                  onChange={(event) => {
+                                    setEditPricingModel(event.target.value);
+                                    if (event.target.value === "free") { setEditFixedPrice(""); setEditFixedPriceError(""); }
+                                  }}
+                                  options={[
+                                    { value: "free", label: "Free" },
+                                    { value: "fixed", label: "Fixed price" },
+                                  ]}
+                                />
+                                {editPricingModel === "fixed" && (
+                                  <Input
+                                    id={`edit-fixed-price-${ds.id}`}
+                                    label="Fixed price (KES)"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    required
+                                    value={editFixedPrice}
+                                    onChange={(event) => {
+                                      setEditFixedPrice(event.target.value);
+                                      setEditFixedPriceError(validateEditFixedPrice(event.target.value));
+                                    }}
+                                    error={editFixedPriceError}
+                                  />
+                                )}
+                                <Button variant="primary" size="sm" onClick={() => saveEditPricing(ds.id)} disabled={editSaving || (editPricingModel === "fixed" && !!editFixedPriceError)}>
+                                  {editSaving ? "Saving…" : "Save"}
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button>
+                              </div>
+                            )}
+                            {editError && <p className="mt-1 text-xs text-[#EF4444]">{editError}</p>}
+                          </CardActions>
+                        </Card>
+                      );
+                    })}
                   </ul>
                 </>
               )}
