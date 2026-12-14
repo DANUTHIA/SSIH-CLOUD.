@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/app/lib/supabase";
-import { Card, CardHeader, Badge } from "@/components/ui";
+import { MetadataList, PageHeader, Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui";
 
 export default function ResearchAnalyticsPage() {
   const [stats, setStats] = useState<{ openDatasets: number; savedSearches: number; dataWantedRequests: number; totalDownloads: number } | null>(null);
@@ -45,50 +45,53 @@ export default function ResearchAnalyticsPage() {
     });
   }, []);
 
-  if (loading) return <div className="p-8 text-center text-[#0D3C25]/50">Loading research analytics...</div>;
-  if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
-
-  if (!stats) return <div className="p-8 text-center text-[#0D3C25]/70">No data available.</div>;
+  if (loading) return <div className="p-6 text-center text-[#0D3C25]/50">Loading research analytics…</div>;
+  if (error) return <div className="p-6 text-center text-[#991B1B]">{error}</div>;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-[#0D3C25]">Research Analytics</h1>
-        <p className="text-[#0D3C25]/60 mt-1">Discovery and collaboration metrics for your research activity.</p>
-      </header>
+    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
+      <PageHeader
+        title="Research analytics"
+        description="Discovery and collaboration metrics for your research activity."
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader title="Open Datasets" badge={<Badge variant="success" size="sm">{stats.openDatasets.toLocaleString()}</Badge>} />
-          <p className="text-sm text-[#0D3C25]/70">Datasets available for download.</p>
-        </Card>
-        <Card>
-          <CardHeader title="Saved Searches" badge={<Badge variant="info" size="sm">{stats.savedSearches}</Badge>} />
-          <p className="text-sm text-[#0D3C25]/70">Your saved search queries.</p>
-        </Card>
-        <Card>
-          <CardHeader title="Data Wanted Requests" badge={<Badge variant="warning" size="sm">{stats.dataWantedRequests}</Badge>} />
-          <p className="text-sm text-[#0D3C25]/70">Your active data wanted requests.</p>
-        </Card>
-        <Card>
-          <CardHeader title="Total Downloads" badge={<Badge variant="info" size="sm">{stats.totalDownloads.toLocaleString()}</Badge>} />
-          <p className="text-sm text-[#0D3C25]/70">All-time downloads.</p>
-        </Card>
-      </div>
+      {stats && (
+        <section aria-label="Your activity">
+          <MetadataList layout="dl" items={[
+            { label: "Open datasets", value: stats.openDatasets.toLocaleString(), variant: "mono" },
+            { label: "Saved searches", value: stats.savedSearches.toLocaleString(), variant: "mono" },
+            { label: "Data wanted requests", value: stats.dataWantedRequests.toLocaleString(), variant: "mono" },
+            { label: "Total downloads", value: stats.totalDownloads.toLocaleString(), variant: "mono" },
+          ]} />
+        </section>
+      )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[
-          { label: "Search frequency by theme", value: "Not available", note: "Requires aggregation API" },
-          { label: "Most accessed counties", value: "Not available", note: "Requires aggregation API" },
-          { label: "Collaboration trends", value: "Not available", note: "Requires aggregation API" },
-        ].map((item) => (
-          <Card key={item.label} className="bg-[#F7F4EC]">
-            <CardHeader title={item.label} />
-            <Badge variant="info" size="sm">{item.value}</Badge>
-            <p className="mt-2 text-[10px] text-[#0D3C25]/50">{item.note}</p>
-          </Card>
-        ))}
-      </div>
+      <section aria-label="Planned metrics">
+        <h2 className="text-lg font-bold text-[#0D3C25] text-balance">Planned metrics</h2>
+        <p className="mt-2 text-sm text-[#0D3C25]/70">The following breakdowns require an aggregation API and are not yet available.</p>
+        <Table size="sm">
+          <Thead>
+            <Tr>
+              <Th>Metric</Th>
+              <Th align="center">Value</Th>
+              <Th>Note</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {[
+              { label: "Search frequency by theme", note: "Requires aggregation API" },
+              { label: "Most accessed counties", note: "Requires aggregation API" },
+              { label: "Collaboration trends", note: "Requires aggregation API" },
+            ].map((item) => (
+              <Tr key={item.label} className="hover:bg-[#F0F7F3] transition-colors">
+                <Td className="text-[#0D3C25]">{item.label}</Td>
+                <Td align="center" className="font-mono tabular-nums text-[#0D3C25]/50">Not available</Td>
+                <Td className="text-xs text-[#0D3C25]/50">{item.note}</Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
+      </section>
     </div>
   );
 }

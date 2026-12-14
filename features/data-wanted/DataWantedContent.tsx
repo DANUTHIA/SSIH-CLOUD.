@@ -1,13 +1,26 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { themes } from "../../features/datasets/catalogue";
 import NewPostForm from "./NewPostForm";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge, Modal, CardSection } from "../../components/ui";
+import {
+  Badge,
+  Button,
+  Input,
+  MetadataList,
+  Modal,
+  Select,
+  Table,
+  Tbody,
+  Td,
+  Th,
+  Thead,
+  Tr,
+  Textarea,
+} from "../../components/ui";
 
 type Post = {
   id: string;
@@ -99,7 +112,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
     preferredFormats: [],
   });
   const [activePost, setActivePost] = useState<Post | null>(null);
-  const [responses, setResponses] = useState<any[]>([]);
+  const [responses, setResponses] = useState<Response[]>([]);
   const [newResponse, setNewResponse] = useState({
     responseType: "can_provide",
     linkedDatasetId: "",
@@ -172,7 +185,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
         .order("created_at", { ascending: true });
 
       setActivePost(post as Post);
-      setResponses((responses ?? []) as any[]);
+      setResponses((responses ?? []) as Response[]);
     }
   };
 
@@ -290,55 +303,69 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
     return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-[#0D3C25]/50">Loading Data Wanted board…</div></WorkspaceShell>;
   }
 
+  const fmtDate = (value: string | null) => (value ? new Date(value).toLocaleDateString() : "—");
+
   const activePostView = activePost ? (
     <div>
       <Button variant="ghost" size="sm" onClick={() => { setActivePost(null); setResponses([]); router.replace("/data-wanted"); }} className="mb-4">
         ← Back to board
       </Button>
 
-      <Card>
-        <CardHeader
-          title={activePost.description}
-          badge={<Badge variant={statusBadgeVariant(activePost.status)} size="sm">{activePost.status}</Badge>}
-        />
-        <div className="flex flex-wrap gap-2 text-xs mt-2">
-          <Badge variant="info" size="sm">{activePost.theme?.name || "No theme"}</Badge>
-          {activePost.sub_theme && <Badge variant="default" size="sm">{activePost.sub_theme.name}</Badge>}
-          <Badge variant="default" size="sm">{activePost.county || "No county"}</Badge>
+      <section className="border border-[#C4D8CE] rounded-xl p-5 sm:p-6 bg-[#FFFFFF]">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+          <div>
+            <h1 className="text-xl font-bold text-[#0D3C25] text-balance">{activePost.description}</h1>
+            <Badge variant={statusBadgeVariant(activePost.status)} size="sm">{activePost.status}</Badge>
+          </div>
         </div>
-        <p className="mt-2 text-xs text-[#0D3C25]/50">Posted {new Date(activePost.created_at).toLocaleDateString()} · Expires {new Date(activePost.expires_at).toLocaleDateString()} · Renewed {activePost.renewal_count} times</p>
 
-        <CardSection title="Purpose" defaultOpen>
-          <p className="text-sm text-[#0D3C25]/70 text-pretty">{activePost.purpose}</p>
-        </CardSection>
+        <MetadataList layout="dl" items={[
+          { label: "Theme", value: activePost.theme?.name || "—" },
+          { label: "Sub-theme", value: activePost.sub_theme?.name || "—" },
+          { label: "County", value: activePost.county || "No county" },
+          { label: "Posted", value: fmtDate(activePost.created_at), variant: "mono" },
+          { label: "Expires", value: fmtDate(activePost.expires_at), variant: "mono" },
+          { label: "Renewals", value: String(activePost.renewal_count), variant: "mono" },
+          { label: "Status", value: <Badge variant={statusBadgeVariant(activePost.status)} size="sm">{activePost.status}</Badge> },
+        ]} />
+
+        {activePost.purpose && (
+          <section className="mt-6">
+            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Purpose</h2>
+            <p className="text-sm text-[#0D3C25]/70 text-pretty">{activePost.purpose}</p>
+          </section>
+        )}
 
         {(activePost.time_period_start || activePost.time_period_end) && (
-          <CardSection title="Time period" defaultOpen>
+          <section className="mt-6">
+            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Time period</h2>
             <p className="text-sm text-[#0D3C25]/70">
               {activePost.time_period_start && `from ${new Date(activePost.time_period_start).toLocaleDateString()}`}
               {activePost.time_period_end && ` to ${new Date(activePost.time_period_end).toLocaleDateString()}`}
             </p>
-          </CardSection>
+          </section>
         )}
 
         {activePost.preferred_formats.length > 0 && (
-          <CardSection title="Preferred formats" defaultOpen>
+          <section className="mt-6">
+            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Preferred formats</h2>
             <div className="flex flex-wrap gap-1">
               {activePost.preferred_formats.map((fmt) => (
                 <Badge key={fmt} variant="default" size="sm">{fmt}</Badge>
               ))}
             </div>
-          </CardSection>
+          </section>
         )}
 
         {activePost.status === "answered" && activePost.answered_dataset && (
-          <CardSection title="Answered with dataset" defaultOpen>
+          <section className="mt-6 border-t border-[#C4D8CE] pt-4">
+            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Answered with dataset</h2>
             <p className="text-sm font-semibold text-[#1E7A55]">{activePost.answered_dataset.title}</p>
             <p className="text-xs text-[#0D3C25]/60">({activePost.answered_dataset.format}, {activePost.answered_dataset.year})</p>
-          </CardSection>
+          </section>
         )}
 
-        <CardActions>
+        <section className="mt-6 flex flex-wrap gap-2">
           {activePost.status === "open" && (
             <>
               <Button variant="secondary" size="sm" onClick={() => handleRenew(activePost.id)}>Renew (90 days)</Button>
@@ -346,13 +373,14 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
             </>
           )}
           <Button variant="ghost" size="sm" onClick={() => { setActivePost(null); setResponses([]); router.replace("/data-wanted"); }}>Back to board</Button>
-        </CardActions>
+        </section>
 
         {responses.length > 0 && (
-          <CardSection title={`Responses (${responses.length})`} defaultOpen>
+          <section className="mt-6">
+            <h2 className="text-sm font-semibold text-[#0D3C25] mb-3">Responses ({responses.length})</h2>
             <div className="space-y-3">
-              {responses.map((resp: any) => (
-                <Card key={resp.id} padded={false} className="p-3">
+              {responses.map((resp) => (
+                <div key={resp.id} className="p-3 rounded-lg border border-[#C4D8CE] bg-[#F0F7F3]">
                   <div className="flex items-center gap-2 mb-1">
                     <Badge variant={responseTypeBadgeVariant(resp.response_type)} size="sm">{resp.response_type}</Badge>
                     <span className="text-xs text-[#0D3C25]/50">by {resp.responder?.full_name || "Unknown"} · {new Date(resp.created_at).toLocaleString()}</span>
@@ -361,14 +389,15 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
                     <p className="text-sm text-[#1E7A55]">Linked dataset: {resp.linked_dataset.title} ({resp.linked_dataset.format})</p>
                   )}
                   {resp.message && <p className="text-sm text-[#0D3C25]/70 mt-1">{resp.message}</p>}
-                </Card>
+                </div>
               ))}
             </div>
-          </CardSection>
+          </section>
         )}
 
         {activePost.status === "open" && (
-          <CardSection title="Respond to this request" defaultOpen>
+          <section className="mt-6">
+            <h2 className="text-sm font-semibold text-[#0D3C25] mb-3">Respond to this request</h2>
             <Modal
               isOpen={showResponseModal}
               onClose={() => setShowResponseModal(false)}
@@ -407,107 +436,93 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
                     rows={4}
                   />
                 )}
-                <CardActions>
+                <div className="flex gap-2 mt-2">
                   <Button variant="secondary" type="button" onClick={() => setShowResponseModal(false)}>Cancel</Button>
                   <Button variant="primary" type="submit">Submit response</Button>
-                </CardActions>
+                </div>
               </form>
             </Modal>
             <Button variant="secondary" onClick={() => setShowResponseModal(true)}>Respond</Button>
-          </CardSection>
+          </section>
         )}
-      </Card>
+      </section>
     </div>
   ) : (
     <section className="space-y-3">
       {posts.length === 0 ? (
-        <Card className="border-dashed border-[#1E7A55]/30 text-center py-10">
+        <section className="border border-dashed border-[#1E7A55]/30 rounded-xl p-12 sm:p-16 text-center">
           <p className="text-sm text-[#0D3C25]/70">No data requests found. Be the first to post a need!</p>
           <Button variant="ghost" size="sm" onClick={() => setShowNewPost(true)} className="mt-3">Post a data need</Button>
-        </Card>
+        </section>
       ) : (
-        posts.map((post) => (
-          <Card
-            key={post.id}
-            onClick={() => loadPostDetails(post.id)}
-            className="cursor-pointer hover:shadow-[0_12px_35px_-28px_rgba(13,60,37,0.15)] transition-shadow"
-          >
-            <CardHeader
-              title={post.description}
-              badge={<Badge variant={statusBadgeVariant(post.status)} size="sm">{post.status}</Badge>}
-            />
-            <p className="mt-1 text-sm text-[#0D3C25]/70 text-pretty">{post.purpose}</p>
-            <CardMeta>
-              <CardMetaItem label="Theme" value={post.theme?.name || "—"} />
-              <CardMetaItem label="Sub-theme" value={post.sub_theme?.name || "—"} />
-              <CardMetaItem label="County" value={post.county || "No county"} />
-              <CardMetaItem label="Status" value={<Badge variant={statusBadgeVariant(post.status)} size="sm">{post.status}</Badge>} />
-              <CardMetaItem label="Posted" value={new Date(post.created_at).toLocaleDateString()} />
-              <CardMetaItem label="Expires" value={new Date(post.expires_at).toLocaleDateString()} />
-              {post.status === "answered" && (
-                <CardMetaItem label="Answered" value={<span className="text-[#1E7A55] font-semibold">✓ Answered</span>} />
-              )}
-            </CardMeta>
-          </Card>
-        ))
+        <Table size="sm">
+          <Thead>
+            <Tr>
+              <Th>Description</Th>
+              <Th>Theme</Th>
+              <Th align="center">County</Th>
+              <Th align="center">Status</Th>
+              <Th align="center" nowrap>Posted</Th>
+              <Th align="center" nowrap>Expires</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {posts.map((post: any) => (
+              <Tr key={post.id} onClick={() => loadPostDetails(post.id)} className="cursor-pointer hover:bg-[#F0F7F3] transition-colors">
+                <Td className="font-medium text-[#0D3C25] truncate max-w-[40ch]">{post.description}</Td>
+                <Td className="text-sm text-[#0D3C25]/70 truncate max-w-[20ch]">{post.theme?.name || "—"}</Td>
+                <Td align="center" className="text-sm text-[#0D3C25]/70">{post.county || "—"}</Td>
+                <Td align="center">
+                  <Badge variant={statusBadgeVariant(post.status)} size="sm">{post.status}</Badge>
+                </Td>
+                <Td align="center" className="font-mono tabular-nums text-[var(--color-pin)]">{fmtDate(post.created_at)}</Td>
+                <Td align="center" className="font-mono tabular-nums text-[var(--color-pin)]">{fmtDate(post.expires_at)}</Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
       )}
-    </section>
-  );
 
-  const content = (
-    <main>
-        {activePostView}
-        <section className="flex flex-col justify-between gap-4 border-b border-[#1E7A55]/20 pb-5 sm:flex-row sm:items-end">
-          <div>
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Data Wanted board</p>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Data requests</h1>
-            <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Post your data needs or browse what others are looking for. Providers can respond with existing datasets or offer to create new data.</p>
-          </div>
-          <Button variant="primary" onClick={() => setShowNewPost(true)}>Post a data need</Button>
-        </section>
+      {/* Filters */}
+      <section className="mt-6 grid gap-3 border border-[#C4D8CE] p-4 sm:grid-cols-4">
+        <Select
+          label="Status"
+          id="filter-status"
+          value={filters.status}
+          onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+          options={[
+            { value: "open", label: "Open" },
+            { value: "answered", label: "Answered" },
+            { value: "closed", label: "Closed" },
+            { value: "expired", label: "Expired" },
+          ]}
+        />
+        <Input
+          label="County"
+          id="filter-county"
+          value={filters.county}
+          onChange={(e) => setFilters({ ...filters, county: e.target.value })}
+          placeholder="e.g. Kisumu"
+        />
+        <Select
+          label="Theme"
+          id="filter-theme"
+          value={filters.themeId}
+          onChange={(e) => setFilters({ ...filters, themeId: e.target.value })}
+          options={[{ value: "", label: "All themes" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]}
+        />
+        <Input
+          label="Keyword"
+          id="filter-keyword"
+          value={filters.keyword}
+          onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
+          placeholder="Search description, purpose..."
+        />
+      </section>
 
-        {error && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">{error}</p>}
-        {statusMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>}
-
-        {/* Filters */}
-        <section className="grid gap-3 border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 sm:grid-cols-4">
-          <Select
-            label="Status"
-            id="filter-status"
-            value={filters.status}
-            onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-            options={[
-              { value: "open", label: "Open" },
-              { value: "answered", label: "Answered" },
-              { value: "closed", label: "Closed" },
-              { value: "expired", label: "Expired" },
-            ]}
-          />
-          <Input
-            label="County"
-            id="filter-county"
-            value={filters.county}
-            onChange={(e) => setFilters({ ...filters, county: e.target.value })}
-            placeholder="e.g. Kisumu"
-          />
-          <Select
-            label="Theme"
-            id="filter-theme"
-            value={filters.themeId}
-            onChange={(e) => setFilters({ ...filters, themeId: e.target.value })}
-            options={[{ value: "", label: "All themes" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]}
-          />
-          <Input
-            label="Keyword"
-            id="filter-keyword"
-            value={filters.keyword}
-            onChange={(e) => setFilters({ ...filters, keyword: e.target.value })}
-            placeholder="Search description, purpose..."
-          />
-        </section>
-
-        {/* New post form */}
-        {showNewPost && (
+      {/* New post form */}
+      {showNewPost && (
+        <section className="mt-6 border border-[#C4D8CE] rounded-xl p-5 sm:p-6 bg-[#FFFFFF]">
           <NewPostForm
             themes={themes}
             newPost={newPost}
@@ -515,15 +530,36 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
             onSubmit={handleCreatePost}
             onCancel={() => setShowNewPost(false)}
           />
-        )}
-      </main>
+        </section>
+      )}
+    </section>
   );
 
-  if (embedded) return content;
+  const header = (
+    <section className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#C4D8CE] pb-4 sm:pb-6 mb-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Data requests</h1>
+        <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Post your data needs or browse what others are looking for. Providers can respond with existing datasets or offer to create new data.</p>
+      </div>
+      <Button variant="primary" onClick={() => setShowNewPost(true)}>Post a data need</Button>
+    </section>
+  );
+
+  if (embedded) return (
+    <>
+      {header}
+      {error && <p role="alert" className="rounded-md border border-[#991B1B]/40 bg-[#991B1B]/10 px-3 py-2 text-sm text-[#991B1B]">{error}</p>}
+      {statusMessage && <p role="status" className="rounded-md border border-[#1E7A55]/40 bg-[#1E7A55]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>}
+      {activePostView}
+    </>
+  );
 
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={() => { clearDemoSession(); supabase?.auth.signOut(); router.replace("/login"); }}>
-      {content}
+      {header}
+      {error && <p role="alert" className="rounded-md border border-[#991B1B]/40 bg-[#991B1B]/10 px-3 py-2 text-sm text-[#991B1B]">{error}</p>}
+      {statusMessage && <p role="status" className="rounded-md border border-[#1E7A55]/40 bg-[#1E7A55]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>}
+      {activePostView}
     </WorkspaceShell>
   );
 }

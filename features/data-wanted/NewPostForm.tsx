@@ -38,7 +38,7 @@ const formatOptions = [
 
 export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCancel }: NewPostFormProps) {
   return (
-    <section className="border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl p-5">
+    <section className="border border-[#C4D8CE] rounded-xl p-5 sm:p-6 bg-[#FFFFFF]">
       <h2 className="text-lg font-bold text-[#0D3C25] text-balance mb-4">Post a new data need</h2>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -89,7 +89,7 @@ export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCan
                 const selected = Array.from(e.target.selectedOptions).map((o) => o.value);
                 onChange("preferredFormats", selected);
               }}
-              className="mt-1.5 h-24 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              className="mt-1.5 h-24 w-full rounded-lg border border-[#1E7A55]/30 bg-[#FFFFFF] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
             >
               {formatOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>

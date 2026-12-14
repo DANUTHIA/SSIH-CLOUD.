@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/app/lib/supabase";
-import { Card, CardHeader, Badge } from "@/components/ui";
+import { Badge, PageHeader, Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui";
 
 type DataRequest = {
   id: number;
@@ -42,32 +42,50 @@ export default function CollaborationsPage() {
     void load();
   }, []);
 
-  if (loading) return <div className="p-8 text-center text-[#0D3C25]/50">Loading collaborations…</div>;
-  if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
+  if (loading) return <div className="p-6 text-center text-[#0D3C25]/50">Loading collaborations…</div>;
+  if (error) return <div className="p-6 text-center text-[#991B1B]">{error}</div>;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto space-y-4">
-      <h1 className="text-2xl font-bold text-[#0D3C25]">Collaborations</h1>
-      <p className="text-[#0D3C25]/60">Dataset exchange and collaboration requests.</p>
-      {items.length === 0 && (
-        <div className="border border-dashed border-[#1E7A55]/30 rounded-xl p-12 text-center text-[#0D3C25]/70">
+    <div className="p-6 sm:p-8 max-w-4xl mx-auto space-y-6">
+      <PageHeader
+        title="Collaborations"
+        description="Dataset exchange and collaboration requests."
+      />
+
+      {items.length === 0 ? (
+        <section className="border border-dashed border-[#1E7A55]/30 rounded-xl p-12 sm:p-16 text-center text-[#0D3C25]/70">
           No collaboration records yet.
-        </div>
+        </section>
+      ) : (
+        <section aria-label="Collaborations">
+          <Table size="sm">
+            <Thead>
+              <Tr>
+                <Th>Subject</Th>
+                <Th align="center">Direction</Th>
+                <Th align="center">Kind</Th>
+                <Th>Recipient</Th>
+                <Th align="center">Status</Th>
+                <Th align="center" nowrap>Created</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {items.map((item) => (
+                <Tr key={item.id} className="hover:bg-[#F0F7F3] transition-colors">
+                  <Td className="font-medium text-[#0D3C25]">{item.subject}</Td>
+                  <Td align="center" className="text-sm text-[#0D3C25]/70">{item.direction}</Td>
+                  <Td align="center" className="text-sm text-[#0D3C25]/70">{item.kind}</Td>
+                  <Td className="text-sm text-[#0D3C25]/70 truncate max-w-[24ch]">{item.recipient}</Td>
+                  <Td align="center">
+                    <Badge variant="info" size="sm">{item.status}</Badge>
+                  </Td>
+                  <Td align="center" className="font-mono tabular-nums text-[var(--color-pin)]">{new Date(item.created_at).toLocaleDateString()}</Td>
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
+        </section>
       )}
-      {items.map((item) => (
-        <Card key={item.id} className="p-4">
-          <CardHeader
-            title={item.subject}
-            badge={<Badge variant="info" size="sm">{item.status}</Badge>}
-          />
-          <p className="text-sm text-[#0D3C25]/70">{item.details}</p>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#0D3C25]/60">
-            <span>{item.direction}</span>
-            <span>{item.kind}</span>
-            <span>{item.recipient}</span>
-          </div>
-        </Card>
-      ))}
     </div>
   );
 }

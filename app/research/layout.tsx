@@ -51,8 +51,8 @@ export default function ResearchLayout({ children }: { children: React.ReactNode
 
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
-      <div className="flex h-screen bg-[#f3f6fa]">
-        <aside className="w-64 border-r border-[#dbe3eb] bg-white flex flex-col">
+      <div className="flex h-screen bg-[#F7F4EC]">
+        <aside className="w-64 border-r border-[#C4D8CE] bg-[#FFFFFF] flex flex-col">
           <div className="p-4 border-b border-[#dbe3eb]">
             <Link href="/research" className="flex items-center gap-3">
               <svg aria-hidden="true" viewBox="0 0 100 100" fill="none" className="h-8 w-8">
