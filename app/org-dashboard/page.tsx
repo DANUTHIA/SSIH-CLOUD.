@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge } from "@/components/ui";
+import { Badge, Button, EmptyState, MetadataList, PageHeader, SkeletonText, Table, Tbody, Td, Th, Thead, Tr, TableHeader } from "@/components/ui";
 
 type OrgStats = {
   totalDatasets: number;
@@ -20,7 +20,15 @@ type RecentActivity = {
   timestamp: string;
 };
 
+const activityLabels: Record<RecentActivity["type"], string> = {
+  dataset_uploaded: "Dataset uploaded",
+  access_request: "Access request",
+  access_approved: "Access approved",
+  access_denied: "Access denied",
+};
+
 export default function OrgDashboardPage() {
+  const router = useRouter();
   const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [stats, setStats] = useState<OrgStats | null>(null);
   const [activity, setActivity] = useState<RecentActivity[]>([]);
@@ -82,100 +90,108 @@ export default function OrgDashboardPage() {
     return () => { active = false; };
   }, [hasOrganization, orgId]);
 
-  if (resolving) return <div className="p-8 text-center text-[#0D3C25]/50">Loading organization dashboard...</div>;
-  if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
-  if (!hasOrganization) {
+  if (resolving || !loaded) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-sm font-medium text-[#0D3C25]">{noOrganizationMessage()}</p>
+      <div className="p-8 sm:p-12 mx-auto max-w-sm space-y-4">
+        <SkeletonText lines={3} />
       </div>
     );
   }
-  if (!loaded) return <div className="p-8 text-center text-[#0D3C25]/50">Loading organization dashboard...</div>;
-  if (loadError) return <div className="p-8 text-center text-red-600">{loadError}</div>;
+  if (error) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{error}</p>
+      </div>
+    );
+  }
+  if (!hasOrganization) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm font-medium text-[var(--color-ink)]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{loadError}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-[#0D3C25]">Organization Dashboard</h1>
-        <p className="text-[#0D3C25]/60 mt-1">Manage your organization&apos;s datasets, access requests, and team.</p>
-      </header>
+    <div className="p-6 sm:p-8 mx-auto max-w-7xl space-y-8">
+      <PageHeader
+        title="Organization Dashboard"
+        description="Manage your organization&apos;s datasets, access requests, and team."
+        actions={<Button asChild href="/org-dashboard/upload" variant="primary">Upload dataset</Button>}
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader title="Total Datasets" badge={<Badge variant="info" size="sm">{stats?.totalDatasets ?? 0}</Badge>} />
-          <CardMeta>
-            <CardMetaItem label="Published" value={stats?.totalDatasets ?? 0} />
-          </CardMeta>
-        </Card>
-        <Card>
-          <CardHeader title="Pending Access Requests" badge={<Badge variant="warning" size="sm">{stats?.pendingRequests ?? 0}</Badge>} />
-          <CardMeta>
-            <CardMetaItem label="Requires review" value={stats?.pendingRequests ?? 0} />
-          </CardMeta>
-          <CardActions>
-            <Link href="/org-dashboard/access-requests"><Button variant="ghost" size="sm">Review</Button></Link>
-          </CardActions>
-        </Card>
-        <Card>
-          <CardHeader title="Approved Requests" badge={<Badge variant="success" size="sm">{stats?.approvedRequests ?? 0}</Badge>} />
-          <CardMeta>
-            <CardMetaItem label="This period" value={stats?.approvedRequests ?? 0} />
-          </CardMeta>
-        </Card>
-        <Card>
-          <CardHeader title="Total Downloads" badge={<Badge variant="info" size="sm">{stats?.totalDownloads?.toLocaleString() ?? 0}</Badge>} />
-          <CardMeta>
-            <CardMetaItem label="All time" value={stats?.totalDownloads?.toLocaleString() ?? 0} />
-          </CardMeta>
-        </Card>
-      </div>
+      {stats && (
+        <section aria-label="Organization summary">
+          <MetadataList
+            layout="dl"
+            items={[
+              { label: "Total datasets", value: stats.totalDatasets.toLocaleString(), variant: "mono" },
+              { label: "Pending access requests", value: stats.pendingRequests.toLocaleString(), variant: "mono" },
+              { label: "Approved requests", value: stats.approvedRequests.toLocaleString(), variant: "mono" },
+              { label: "Total downloads", value: stats.totalDownloads.toLocaleString(), variant: "mono" },
+            ]}
+          />
+        </section>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Quick Actions" badge={<Badge variant="info" size="sm">Shortcuts</Badge>} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Link href="/org-dashboard/upload"><Button variant="primary" className="h-14"><UploadIcon className="mr-2 h-5 w-5" /> Upload Dataset</Button></Link>
-            <Link href="/org-dashboard/access-requests"><Button variant="secondary" className="h-14"><RequestIcon className="mr-2 h-5 w-5" /> Review Requests</Button></Link>
-            <Link href="/org-dashboard/datasets"><Button variant="ghost" className="h-14"><DatasetIcon className="mr-2 h-5 w-5" /> Manage Datasets</Button></Link>
-            <Link href="/org-dashboard/analytics"><Button variant="ghost" className="h-14"><AnalyticsIcon className="mr-2 h-5 w-5" /> View Analytics</Button></Link>
-          </div>
-        </Card>
+      <section aria-label="Recent activity">
+        <TableHeader title="Recent activity" description="Activity across your organization&apos;s datasets." />
+        {activity.length === 0 ? (
+          <EmptyState
+            title="No recent activity"
+            description="Activity across your organization&apos;s datasets will appear here."
+            action={{ label: "View all activity", variant: "outline", onClick: () => router.push("/org-dashboard/activity") }}
+          />
+        ) : (
+          <Table size="sm">
+            <Thead>
+              <Tr>
+                <Th>Activity</Th>
+                <Th align="center">Type</Th>
+                <Th align="center" nowrap>When</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {activity.map((item) => (
+                <Tr key={item.id} className="hover:bg-[var(--color-surface-hover)] transition-colors">
+                  <Td className="font-medium text-[var(--color-ink)] truncate">{item.title}</Td>
+                  <Td align="center">
+                    <Badge variant="info" size="sm">{activityLabels[item.type]}</Badge>
+                  </Td>
+                  <Td align="center" className="font-mono tabular-nums text-[var(--color-ink)]/70 text-xs">
+                    {new Date(item.timestamp).toLocaleString()}
+                  </Td>
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
+        )}
+      </section>
 
-        <Card>
-          <CardHeader title="Recent Activity" badge={<Badge variant="info" size="sm">Timeline</Badge>} />
-          <div className="space-y-3">
-            {activity.length === 0 ? (
-              <p className="text-[#0D3C25]/50 text-sm">No recent activity</p>
-            ) : (
-              activity.map((item) => (
-                <div key={item.id} className="flex items-center gap-3 p-3 rounded-lg bg-[#F7F4EC]">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-[#0D3C25]/10 flex items-center justify-center">
-                    {item.type === "dataset_uploaded" && <UploadIcon className="h-4 w-4 text-[#0D3C25]" />}
-                    {item.type === "access_request" && <RequestIcon className="h-4 w-4 text-[#FBBF24]" />}
-                    {item.type === "access_approved" && <CheckIcon className="h-4 w-4 text-[#1E7A55]" />}
-                    {item.type === "access_denied" && <XIcon className="h-4 w-4 text-[#EF4444]" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-[#0D3C25] truncate">{item.title}</p>
-                    <p className="text-xs text-[#0D3C25]/50">{new Date(item.timestamp).toLocaleString()}</p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-          <CardActions>
-            <Link href="/org-dashboard/activity"><Button variant="ghost" size="sm">View all activity</Button></Link>
-          </CardActions>
-        </Card>
-      </div>
+      <section aria-label="Quick actions">
+        <TableHeader title="Quick actions" />
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Button asChild href="/org-dashboard/upload" variant="primary" fullWidth>
+            Upload dataset
+          </Button>
+          <Button asChild href="/org-dashboard/access-requests" variant="secondary" fullWidth>
+            Review requests
+          </Button>
+          <Button asChild href="/org-dashboard/datasets" variant="ghost" fullWidth>
+            Manage datasets
+          </Button>
+          <Button asChild href="/org-dashboard/analytics" variant="ghost" fullWidth>
+            View analytics
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }
-
-function UploadIcon() { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><polyline points="17 8 12 3 7 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="12" y1="3" x2="12" y2="15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>; }
-function RequestIcon() { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><polyline points="22,6 12,13 2,6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>; }
-function DatasetIcon() { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><polyline points="3.27 6.96 12 12.01 20.73 6.96" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="12" y1="22.08" x2="12" y2="12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>; }
-function AnalyticsIcon() { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><line x1="18" y1="20" x2="18" y2="10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="12" y1="20" x2="12" y2="4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="6" y1="20" x2="6" y2="14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>; }
-function CheckIcon() { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4"><polyline points="20 6 9 17 4 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>; }
-function XIcon() { return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4"><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>; }

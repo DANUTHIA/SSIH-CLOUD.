@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/app/lib/supabase";
 import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
-import { Card, CardHeader, Badge } from "@/components/ui";
+import { Badge, EmptyState, PageHeader, SkeletonText, Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui";
 
 type OrgMember = {
   user_id: string;
@@ -56,75 +56,78 @@ export default function MembersPage() {
     return () => { active = false; };
   }, [hasOrganization, orgId]);
 
-  if (resolving) return <div className="p-8 text-center text-[#0D3C25]/50">Loading team members...</div>;
-  if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
-  if (!hasOrganization) {
+  if (resolving || !loaded) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-sm font-medium text-[#0D3C25]">{noOrganizationMessage()}</p>
+      <div className="p-8 sm:p-12 mx-auto max-w-sm space-y-4">
+        <SkeletonText lines={3} />
       </div>
     );
   }
-  if (!loaded) return <div className="p-8 text-center text-[#0D3C25]/50">Loading team members...</div>;
-  if (loadError) return <div className="p-8 text-center text-red-600">{loadError}</div>;
+  if (error) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{error}</p>
+      </div>
+    );
+  }
+  if (!hasOrganization) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm font-medium text-[var(--color-ink)]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{loadError}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#0D3C25]">Team Members</h1>
-          <p className="text-[#0D3C25]/60 mt-1">Members of your organization and their roles.</p>
-        </div>
-      </header>
+    <div className="p-6 sm:p-8 mx-auto max-w-7xl space-y-6">
+      <PageHeader title="Team Members" description="Members of your organization and their roles." />
 
-      <Card>
-        <CardHeader title="Members" badge={<Badge variant="info" size="sm">{members.length}</Badge>} />
-        {members.length === 0 ? (
-          <div className="border border-dashed border-[#1E7A55]/30 bg-[#F7F4EC] rounded-xl p-12 text-center">
-            <p className="text-sm text-[#0D3C25]/70">No team members found for your organization.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#0D3C25]/5 text-xs uppercase tracking-wide text-[#0D3C25]/50">
-                <tr>
-                  <th className="px-4 py-3">Member</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Access</th>
-                  <th className="px-4 py-3">Last login</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1E7A55]/20">
-                {members.map((member) => (
-                  <tr key={member.user_id} className="bg-[#F7F4EC]">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-[#0D3C25]">{member.institution_name ?? "Unknown member"}</p>
-                      <p className="text-xs text-[#0D3C25]/50">{member.institution_email ?? member.user_id}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={member.org_role ? "info" : "default"} size="sm">
-                        {member.org_role ?? member.role ?? "member"}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={member.is_active && member.access_status === "approved" ? "success" : "danger"} size="sm">
-                        {member.is_active ? member.access_status : "inactive"}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="text-xs text-[#0D3C25]/50">{member.last_login_at ? new Date(member.last_login_at).toLocaleString() : "—"}</p>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      <div className="border border-dashed border-[#1E7A55]/30 bg-[#F7F4EC] rounded-xl p-6 text-center">
-        <p className="text-sm text-[#0D3C25]/70">Self-service invitations are not available on this portal. Membership is managed by platform administrators.</p>
-      </div>
+      {members.length === 0 ? (
+        <EmptyState
+          title="No team members"
+          description="Membership is managed by platform administrators. Self-service invitations are not available on this portal."
+        />
+      ) : (
+        <Table size="sm">
+          <Thead>
+            <Tr>
+              <Th>Member</Th>
+              <Th align="center">Email</Th>
+              <Th align="center">Role</Th>
+              <Th align="center">Access</Th>
+              <Th align="center" nowrap>Last login</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {members.map((member) => (
+              <Tr key={member.user_id} className="hover:bg-[var(--color-surface-hover)] transition-colors">
+                <Td className="font-medium text-[var(--color-ink)] truncate">{member.institution_name ?? "Unknown member"}</Td>
+                <Td align="center" className="font-mono text-[var(--color-ink)]/70 text-xs truncate max-w-[26ch]">{member.institution_email ?? member.user_id}</Td>
+                <Td align="center">
+                  <Badge variant={member.org_role ? "info" : "default"} size="sm">
+                    {member.org_role ?? member.role ?? "member"}
+                  </Badge>
+                </Td>
+                <Td align="center">
+                  <Badge variant={member.is_active && member.access_status === "approved" ? "success" : "danger"} size="sm">
+                    {member.is_active ? member.access_status : "inactive"}
+                  </Badge>
+                </Td>
+                <Td align="center" className="font-mono tabular-nums text-[var(--color-ink)]/70 text-xs">
+                  {member.last_login_at ? new Date(member.last_login_at).toLocaleString() : "—"}
+                </Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
+      )}
     </div>
   );
 }

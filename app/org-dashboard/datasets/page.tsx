@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
-import { Card, Badge, Button } from "@/components/ui";
-import Link from "next/link";
+import { Badge, Button, PageHeader, SkeletonText, Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui";
+import { EmptyDatasetList } from "@/components/ui/EmptyState";
 
 type Dataset = {
   id: string;
@@ -19,6 +20,7 @@ type Dataset = {
 };
 
 export default function DatasetsPage() {
+  const router = useRouter();
   const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -57,54 +59,78 @@ export default function DatasetsPage() {
     return () => { active = false; };
   }, [hasOrganization, orgId]);
 
-  if (resolving) return <div className="p-8 text-center text-[#0D3C25]/50">Loading datasets...</div>;
-  if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
-  if (!hasOrganization) {
+  if (resolving || !loaded) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-sm font-medium text-[#0D3C25]">{noOrganizationMessage()}</p>
+      <div className="p-8 sm:p-12 mx-auto max-w-sm space-y-4">
+        <SkeletonText lines={3} />
       </div>
     );
   }
-  if (!loaded) return <div className="p-8 text-center text-[#0D3C25]/50">Loading datasets...</div>;
-  if (loadError) return <div className="p-8 text-center text-red-600">{loadError}</div>;
+  if (error) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{error}</p>
+      </div>
+    );
+  }
+  if (!hasOrganization) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm font-medium text-[var(--color-ink)]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{loadError}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#0D3C25]">My Datasets</h1>
-          <p className="text-[#0D3C25]/60 mt-1">Datasets owned by your organization.</p>
-        </div>
-        <Link href="/org-dashboard/upload">
-          <Button variant="primary">Upload Dataset</Button>
-        </Link>
-      </header>
+    <div className="p-6 sm:p-8 mx-auto max-w-7xl space-y-6">
+      <PageHeader
+        title="My Datasets"
+        description="Datasets owned by your organization."
+        actions={<Button asChild href="/org-dashboard/upload" variant="primary">Upload dataset</Button>}
+      />
 
       {datasets.length === 0 ? (
-        <div className="border border-dashed border-[#1E7A55]/30 bg-[#F7F4EC] rounded-xl p-12 text-center">
-          <p className="text-sm text-[#0D3C25]/70">No datasets found. Upload your first dataset to get started.</p>
-        </div>
+        <EmptyDatasetList onUpload={() => router.push("/org-dashboard/upload")} />
       ) : (
-        <div className="space-y-3">
-          {datasets.map((dataset) => (
-            <Card key={dataset.id} className="p-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="font-semibold text-[#0D3C25]">{dataset.title}</p>
-                  <p className="text-xs text-[#0D3C25]/70">{dataset.document_type} · {dataset.format} · {dataset.county} · {dataset.year}</p>
-                  <p className="text-xs text-[#0D3C25]/70">{dataset.access_level} access</p>
-                </div>
-                <div className="flex items-center gap-2">
+        <Table size="sm">
+          <Thead>
+            <Tr>
+              <Th>Dataset</Th>
+              <Th align="center" nowrap>Type</Th>
+              <Th align="center" nowrap>Format</Th>
+              <Th align="center">County</Th>
+              <Th align="center" nowrap>Year</Th>
+              <Th align="center">Access</Th>
+              <Th align="center">State</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {datasets.map((dataset) => (
+              <Tr key={dataset.id} className="hover:bg-[var(--color-surface-hover)] transition-colors">
+                <Td className="font-medium text-[var(--color-ink)] truncate">{dataset.title}</Td>
+                <Td align="center" className="font-mono text-[var(--color-ink)]/70 text-xs">{dataset.document_type}</Td>
+                <Td align="center" className="font-mono text-[var(--color-ink)]/70 text-xs">{dataset.format}</Td>
+                <Td align="center" className="font-mono text-[var(--color-pin)]">{dataset.county}</Td>
+                <Td align="center" className="font-mono tabular-nums text-[var(--color-ink)]">{dataset.year}</Td>
+                <Td align="center">
+                  <Badge variant={dataset.access_level === "open" ? "success" : "warning"} size="sm">{dataset.access_level}</Badge>
+                </Td>
+                <Td align="center">
                   <Badge variant={dataset.lifecycle_state === "draft" ? "default" : dataset.lifecycle_state === "published" ? "success" : dataset.lifecycle_state === "archived" ? "warning" : "danger"} size="sm">
                     {dataset.lifecycle_state}
                   </Badge>
-                  <Badge variant={dataset.access_level === "open" ? "success" : "warning"} size="sm">{dataset.access_level}</Badge>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+                </Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
       )}
     </div>
   );

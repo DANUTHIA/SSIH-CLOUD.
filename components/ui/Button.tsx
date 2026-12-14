@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type ButtonHTMLAttributes, type AnchorHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type AnchorHTMLAttributes, type Ref, type ReactNode } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success" | "warning" | "outline";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -38,6 +38,14 @@ const sizeStyles: Record<ButtonSize, string> = {
 
 function ButtonComponent(props: ButtonProps | LinkButtonProps, ref: React.Ref<HTMLButtonElement | HTMLAnchorElement>) {
   const { variant = "primary", size = "md", isLoading, children, className = "", disabled, fullWidth, ...rest } = props;
+  type CleanLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { asChild?: boolean; href?: string };
+  const linkRest = { ...rest } as CleanLinkProps;
+  delete linkRest.asChild;
+  delete linkRest.href;
+  type CleanButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean; href?: string };
+  const buttonRest = { ...rest } as CleanButtonProps;
+  delete buttonRest.asChild;
+  delete buttonRest.href;
   const isLink = "asChild" in props && props.asChild === true;
   const href = isLink ? (props as LinkButtonProps).href : undefined;
 
@@ -46,12 +54,12 @@ function ButtonComponent(props: ButtonProps | LinkButtonProps, ref: React.Ref<HT
   if (isLink) {
     return (
       <a
-        ref={ref as any}
+        ref={ref as Ref<HTMLAnchorElement>}
         href={href!}
         className={baseClassName}
         aria-busy={isLoading}
         aria-disabled={disabled || isLoading}
-        {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)}
+        {...linkRest}
       >
         {isLoading && (
           <svg
@@ -72,12 +80,12 @@ function ButtonComponent(props: ButtonProps | LinkButtonProps, ref: React.Ref<HT
 
   return (
     <button
-      ref={ref as any}
       disabled={disabled || isLoading}
       className={baseClassName}
       aria-busy={isLoading}
       aria-disabled={disabled || isLoading}
-      {...(rest as ButtonHTMLAttributes<HTMLButtonElement>)}
+      ref={ref as Ref<HTMLButtonElement>}
+      {...buttonRest}
     >
       {isLoading && (
         <svg

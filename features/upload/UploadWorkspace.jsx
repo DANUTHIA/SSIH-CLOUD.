@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../app/lib/supabase";
 import { datasetFormats, documentTypes, licences, subThemes, themes, validateDatasetFile } from "../datasets/catalogue";
 import { renderPdfFirstPageToPng } from "../datasets/pdfThumbnail";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Select, Textarea, Badge, Tag } from "../../components/ui";
+import { Card, CardHeader, CardActions, Button, Input, Select, Textarea, Badge, Tag } from "../../components/ui";
 
 const MapDigitizer = dynamic(() => import("../map-viewer/MapDigitizer"), {
   ssr: false,
@@ -36,12 +36,12 @@ export default function UploadWorkspace() {
   const [newTemplateName, setNewTemplateName] = useState("");
   const [conditions, setConditions] = useState({ identity: false, organization: false, payment: false, manual_approval: true });
   const [approvalMode, setApprovalMode] = useState("manual");
-const [autoApprovalDuration, setAutoApprovalDuration] = useState("90_days");
-const [freeCategoryPolicy, setFreeCategoryPolicy] = useState({ verified_students: false, verified_researchers: false });
-const [pricingModel, setPricingModel] = useState(null);
-const [subscriptionTier, setSubscriptionTier] = useState("");
-const [fixedPriceKes, setFixedPriceKes] = useState("");
-const [fixedPriceError, setFixedPriceError] = useState("");
+  const [autoApprovalDuration, setAutoApprovalDuration] = useState("90_days");
+  const [freeCategoryPolicy, setFreeCategoryPolicy] = useState({ verified_students: false, verified_researchers: false });
+  const [pricingModel, setPricingModel] = useState(null);
+  const [subscriptionTier, setSubscriptionTier] = useState("");
+  const [fixedPriceKes, setFixedPriceKes] = useState("");
+  const [fixedPriceError, setFixedPriceError] = useState("");
   const [scheduledPublishAt, setScheduledPublishAt] = useState("");
   const [metadata, setMetadata] = useState({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", subThemeId: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
   const [uploadStatus, setUploadStatus] = useState("");
@@ -739,7 +739,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
   if (!profileReady) return <div className="p-8 text-sm text-[#0D3C25]/50">Loading uploader workspace...</div>;
 
   return (
-    <div className="mx-auto max-w-[1280px] space-y-5">
+    <div className="mx-auto max-w-[1280px] space-y-6">
       <Card>
         <CardHeader
           title="Upload a dataset"
@@ -785,7 +785,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
               label="Cover image (optional)"
               className="w-full cursor-pointer"
             />
-            {coverError && <p className="mt-1 text-[10px] text-[#EF4444]">{coverError}</p>}
+            {coverError && <p className="mt-1 text-[10px] text-[var(--color-danger)]">{coverError}</p>}
 
             <Input
               label="Title"
@@ -880,8 +880,8 @@ const [fixedPriceError, setFixedPriceError] = useState("");
             />
 
             {accessLevel === "restricted" && (
-              <Card className="md:col-span-2 border-[#FBBF24]/40 bg-[#FBBF24]/10">
-                <p className="text-xs font-bold text-[#924003] mb-2">Access conditions · all unchecked conditions are not required</p>
+              <Card className="md:col-span-2 border-[#1E7A55]/30">
+                <p className="text-xs font-bold text-[var(--color-ink)]/70 mb-2">Access conditions · all unchecked conditions are not required</p>
                 <div className="space-y-2">
                   {conditionLabels.filter(({ key }) => key !== "manual_approval").map(({ key, label }) => {
                     const disabled = key === "payment" && pricingModel === "free";
@@ -889,7 +889,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
                       <label key={key} className={`flex items-center gap-2 text-xs text-[#0D3C25]/70 ${disabled ? "opacity-50" : ""}`}>
                         <input type="checkbox" checked={disabled ? false : conditions[key]} onChange={(event) => setConditions((current) => ({ ...current, [key]: event.target.checked }))} disabled={disabled} className="h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20" />
                         {label}
-                        {disabled && <span className="text-[9px] text-[#924003]/70 ml-1">(not required with free access)</span>}
+                        {disabled && <span className="text-[9px] text-[#0D3C25]/50 ml-1">(not required with free access)</span>}
                       </label>
                     );
                   })}
@@ -898,7 +898,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
               </Card>
             )}
 
-            <Card className="md:col-span-2 border-[#1E7A55]/20 bg-[#F7F4EC]">
+            <Card className="md:col-span-2">
               <CardHeader title="Pricing model" subtitle="Choose how access is granted" badge={<Badge variant="info" size="sm">Pricing</Badge>} />
               <Select
                 label="Pricing model"
@@ -929,7 +929,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
             </Card>
 
             {accessLevel === "restricted" && pricingModel === "fixed" && (
-              <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
+              <Card>
                 <CardHeader title="Fixed price (KES)" badge={<Badge variant="info" size="sm">Pricing</Badge>} />
                 <Input
                   label="Price per download"
@@ -948,7 +948,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
             )}
 
             {accessLevel === "restricted" && pricingModel === "subscription" && (
-              <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
+              <Card>
                 <CardHeader title="Organisational subscription" badge={<Badge variant="info" size="sm">Pricing</Badge>} />
                 <div className="grid grid-cols-2 gap-2">
                   <label className="font-semibold text-sm text-[#0D3C25]">Tier</label>
@@ -969,7 +969,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
             )}
 
             {accessLevel === "restricted" && (pricingModel === "fixed" || pricingModel === "subscription") && (
-              <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
+              <Card>
                 <CardHeader title="Approval mode" subtitle="Choose how access requests are approved" badge={<Badge variant="info" size="sm">Approval</Badge>} />
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant={approvalMode === "manual" ? "primary" : "ghost"} size="sm" onClick={() => setApprovalMode("manual")}>
@@ -1002,7 +1002,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
             )}
 
             {accessLevel === "restricted" && (
-              <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
+              <Card>
                 <CardHeader title="Free full access for verified categories" subtitle="Offer free full access (including download) to verified accounts" badge={<Badge variant="info" size="sm">Free categories</Badge>} />
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant={freeCategoryPolicy.verified_students ? "success" : "ghost"} size="sm" onClick={() => setFreeCategoryPolicy({ ...freeCategoryPolicy, verified_students: !freeCategoryPolicy.verified_students })}>
@@ -1018,7 +1018,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
               </Card>
             )}
 
-            <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
+            <Card>
               <CardHeader title="Scheduled publishing" subtitle="Set a future publish date" badge={<Badge variant="info" size="sm">Scheduling</Badge>} />
               <div className="grid grid-cols-2 gap-2">
                 <label className="font-semibold text-sm text-[#0D3C25]">Publish date & time</label>
@@ -1074,11 +1074,11 @@ const [fixedPriceError, setFixedPriceError] = useState("");
                   <div className="mt-2 space-y-1 max-h-60 overflow-y-auto">
                     {bulkFiles.map((f, i) => (
                       <Card key={i} className="p-2">
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex flex-col sm:flex-row gap-2 text-xs">
                           <span className="font-semibold">{f.name}</span>
                           <span className="text-[#0D3C25]/50">({(f.size / 1024 / 1024).toFixed(2)} MB)</span>
-                          <Select value={fileOverrides[i]?.format || ""} onChange={(e) => setFileOverrides(prev => { const next = [...prev]; next[i] = { ...next[i], format: e.target.value }; return next; })} options={[{ value: "", label: "Use shared format" }, ...datasetFormats.map((item) => ({ value: item.value, label: item.value }))]} className="ml-auto w-40" />
-                          <Input placeholder="Title override" value={fileOverrides[i]?.title || ""} onChange={(e) => setFileOverrides(prev => { const next = [...prev]; next[i] = { ...next[i], title: e.target.value }; return next; })} className="w-40" />
+                          <Select value={fileOverrides[i]?.format || ""} onChange={(e) => setFileOverrides(prev => { const next = [...prev]; next[i] = { ...next[i], format: e.target.value }; return next; })} options={[{ value: "", label: "Use shared format" }, ...datasetFormats.map((item) => ({ value: item.value, label: item.value }))]} className="w-full sm:w-40" />
+                          <Input placeholder="Title override" value={fileOverrides[i]?.title || ""} onChange={(e) => setFileOverrides(prev => { const next = [...prev]; next[i] = { ...next[i], title: e.target.value }; return next; })} className="w-full sm:w-40" />
                         </div>
                       </Card>
                     ))}
@@ -1103,7 +1103,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
             />
 
             {showNewTemplate ? (
-              <Card className="border-[#1E7A55]/20 bg-[#F7F4EC]">
+              <Card className="border-[#1E7A55]/20">
                 <Input placeholder="Template name" value={newTemplateName} onChange={(e) => setNewTemplateName(e.target.value)} />
                 <CardActions>
                   <Button variant="primary" onClick={saveTemplate}>Save</Button>
@@ -1247,7 +1247,7 @@ const [fixedPriceError, setFixedPriceError] = useState("");
             </div>
           )}
         </section>
-    </Card>
-  </div>
+      </Card>
+    </div>
   );
 }

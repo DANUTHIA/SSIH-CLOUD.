@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { supabase, clearDemoSession } from "@/app/lib/supabase";
 import WorkspaceShell from "@/components/WorkspaceShell";
+import { C2Mark } from "@/components/ui";
 
 const orgNavItems = [
   { href: "/org-dashboard", label: "Overview", icon: HomeIcon },
@@ -55,21 +56,12 @@ export default function OrgDashboardLayout({ children }: { children: React.React
 
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
-      <div className="flex h-screen bg-[#f3f6fa]">
-        <aside className="w-64 border-r border-[#dbe3eb] bg-white flex flex-col">
-          <div className="p-4 border-b border-[#dbe3eb]">
-            <Link href="/org-dashboard" className="flex items-center gap-3">
-              <svg aria-hidden="true" viewBox="0 0 100 100" fill="none" className="h-8 w-8">
-                <rect width="100" height="100" rx="16" fill="#0D3C25" />
-                <path d="M25 50 C30 35, 45 35, 50 50 C55 65, 70 65, 75 50" stroke="#62F8B3" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-                <circle cx="30" cy="42" r="5" fill="#62F8B3" />
-                <circle cx="50" cy="50" r="5" fill="#62F8B3" />
-                <circle cx="70" cy="58" r="5" fill="#62F8B3" />
-                <circle cx="40" cy="58" r="5" fill="#62F8B3" />
-                <circle cx="60" cy="42" r="5" fill="#62F8B3" />
-                <circle cx="50" cy="50" r="8" fill="none" stroke="#62F8B3" strokeWidth="2" />
-              </svg>
-              <span className="font-bold text-[#0D3C25]">Org Portal</span>
+      <div className="flex h-dvh bg-[#F7F4EC]">
+        <aside className="shrink-0 w-64 border-r border-[var(--color-border)] bg-[#FFFFFF] flex flex-col">
+          <div className="p-4 border-b border-[var(--color-border)]">
+            <Link href="/org-dashboard" className="flex items-center gap-3" aria-label="Sovereign Spatial Intelligence Hub organization portal">
+              <C2Mark className="h-8 w-8" />
+              <span className="font-bold text-[var(--color-ink)]">Org Portal</span>
             </Link>
           </div>
           <nav className="flex-1 p-4 space-y-1" aria-label="Organization navigation">
@@ -79,10 +71,11 @@ export default function OrgDashboardLayout({ children }: { children: React.React
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-[#0D3C25]/10 text-[#0D3C25]"
-                      : "text-[#0D3C25]/70 hover:bg-[#0D3C25]/5 hover:text-[#0D3C25]"
+                      ? "bg-[var(--color-ink)]/10 text-[var(--color-ink)]"
+                      : "text-[var(--color-ink)]/70 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-ink)]"
                   }`}
                 >
                   <item.icon />
@@ -91,9 +84,9 @@ export default function OrgDashboardLayout({ children }: { children: React.React
               );
             })}
           </nav>
-          <div className="p-4 border-t border-[#dbe3eb]">
-            <p className="text-xs text-[#0D3C25]/50">Signed in as</p>
-            <p className="text-sm font-medium text-[#0D3C25] truncate">{userEmail || "Loading..."}</p>
+          <div className="p-4 border-t border-[var(--color-border)]">
+            <p className="text-xs text-[var(--color-ink)]/50">Signed in as</p>
+            <p className="text-sm font-medium text-[var(--color-ink)] truncate">{userEmail || "Loading..."}</p>
           </div>
         </aside>
         <main className="flex-1 overflow-auto">

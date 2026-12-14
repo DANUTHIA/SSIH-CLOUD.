@@ -11,7 +11,7 @@ const UploadWorkspace = dynamic(() => import("./UploadWorkspace"), {
 export default function UploadPage() {
   return (
     <WorkspaceShell>
-      <main className="min-h-[calc(100vh-4rem)] bg-[#f3f6fa] px-4 py-5 text-[#0b1c30] sm:px-6 lg:px-8">
+      <main className="min-h-[calc(100vh-4rem)] bg-[#F7F4EC] px-4 py-5 text-[#0D3C25] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1500px]">
         <UploadWorkspace />
       </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
-import { Card, CardActions, Button, Badge } from "@/components/ui";
+import { Badge, Button, EmptyState, PageHeader, SkeletonText, Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui";
 
 type AccessRequest = {
   id: string;
@@ -18,6 +19,7 @@ type AccessRequest = {
 };
 
 export default function AccessRequestsPage() {
+  const router = useRouter();
   const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -106,58 +108,86 @@ export default function AccessRequestsPage() {
     setLoadError("");
   };
 
-  if (resolving) return <div className="p-8 text-center text-[#0D3C25]/50">Loading access requests...</div>;
-  if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
-  if (!hasOrganization) {
+  if (resolving || !loaded) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-sm font-medium text-[#0D3C25]">{noOrganizationMessage()}</p>
+      <div className="p-8 sm:p-12 mx-auto max-w-sm space-y-4">
+        <SkeletonText lines={3} />
       </div>
     );
   }
-  if (!loaded) return <div className="p-8 text-center text-[#0D3C25]/50">Loading access requests...</div>;
-  if (loadError) return <div className="p-8 text-center text-red-600">{loadError}</div>;
+  if (error) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{error}</p>
+      </div>
+    );
+  }
+  if (!hasOrganization) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm font-medium text-[var(--color-ink)]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
+        <p className="text-sm text-[var(--color-danger)]">{loadError}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold text-[#0D3C25]">Access Requests</h1>
-        <p className="text-[#0D3C25]/60 mt-1">Review and decide on access requests for your organization&apos;s datasets.</p>
-      </header>
+    <div className="p-6 sm:p-8 mx-auto max-w-7xl space-y-6">
+      <PageHeader title="Access Requests" description="Review and decide on access requests for your organization&apos;s datasets." />
 
       {requests.length === 0 ? (
-        <div className="border border-dashed border-[#1E7A55]/30 bg-[#F7F4EC] rounded-xl p-12 text-center">
-          <p className="text-sm text-[#0D3C25]/70">No access requests found for your datasets.</p>
-        </div>
+        <EmptyState
+          title="No access requests"
+          description="Requests for your organization&apos;s datasets will appear here for review."
+          action={{ label: "Manage datasets", variant: "outline", onClick: () => router.push("/org-dashboard/datasets") }}
+        />
       ) : (
-        <div className="space-y-3">
-          {requests.map((request) => {
-            const dataset = request.platform_datasets;
-            return (
-              <Card key={request.id} className="p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <p className="font-semibold text-[#0D3C25]">{request.requester_organization}</p>
-                    <p className="text-xs text-[#0D3C25]/70">
-                      Dataset: {dataset?.title ?? "Unknown"} · Format: {dataset?.format ?? "Unknown"} · {dataset?.access_level ?? "Unknown"}
-                    </p>
-                    <p className="text-xs text-[#0D3C25]/70">{request.intended_use}</p>
-                    <p className="text-[10px] text-[#0D3C25]/50">Request ID {request.id} · {new Date(request.created_at).toLocaleString()}</p>
-                  </div>
-                  <Badge variant={request.status === "pending" ? "warning" : request.status === "approved" ? "success" : "danger"} size="sm">
-                    {request.status}
-                  </Badge>
-                  {request.status === "pending" && (
-                    <CardActions className="mt-3 sm:mt-0">
-                      <Button variant="success" size="sm" onClick={() => updateRequest(request, "approved")}>Approve</Button>
-                      <Button variant="danger" size="sm" onClick={() => updateRequest(request, "denied")}>Deny</Button>
-                    </CardActions>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        <Table size="sm">
+          <Thead>
+            <Tr>
+              <Th>Requester</Th>
+              <Th>Dataset</Th>
+              <Th align="center">Format</Th>
+              <Th>Intended use</Th>
+              <Th align="center">Status</Th>
+              <Th align="center">Decision</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {requests.map((request) => {
+              const dataset = request.platform_datasets;
+              return (
+                <Tr key={request.id} className="hover:bg-[var(--color-surface-hover)] transition-colors">
+                  <Td className="font-medium text-[var(--color-ink)] truncate">{request.requester_organization}</Td>
+                  <Td className="text-[var(--color-ink)]/70 truncate">{dataset?.title ?? "Unknown"}</Td>
+                  <Td align="center" className="font-mono text-[var(--color-ink)]/70 text-xs">{dataset?.format ?? "Unknown"}</Td>
+                  <Td className="text-[var(--color-ink)]/70 truncate">{request.intended_use}</Td>
+                  <Td align="center">
+                    <Badge variant={request.status === "pending" ? "warning" : request.status === "approved" ? "success" : "danger"} size="sm">
+                      {request.status}
+                    </Badge>
+                  </Td>
+                  <Td align="center">
+                    {request.status === "pending" ? (
+                      <div className="flex items-center gap-2">
+                        <Button variant="success" size="sm" onClick={() => updateRequest(request, "approved")}>Approve</Button>
+                        <Button variant="danger" size="sm" onClick={() => updateRequest(request, "denied")}>Deny</Button>
+                      </div>
+                    ) : (
+                      <span className="text-[var(--color-ink)]/50 text-xs">{request.status}</span>
+                    )}
+                  </Td>
+                </Tr>
+              );
+            })}
+          </Tbody>
+        </Table>
       )}
     </div>
   );
