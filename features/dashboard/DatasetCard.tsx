@@ -496,15 +496,15 @@ export default function DatasetCard({
     <article className="border border-[var(--color-pin)]/20 bg-[var(--color-surface)] rounded-xl p-4 sm:p-5">
       {/* Preview panel */}
       {dataset.cover_image_path ? (
-        <div className="relative overflow-hidden rounded-lg border border-[var(--color-pin)]/20 mb-4">
-          <div className="aspect-square relative">
+        <div className="relative overflow-hidden rounded-lg border border-[var(--color-pin)]/20 mb-4 max-h-[360px]">
+          <div className="aspect-[16/9] relative">
             {coverUrl ? (
               <Image
                 src={coverUrl}
                 alt={`Cover of ${dataset.title}`}
                 fill
                 unoptimized
-                className="object-cover transition-opacity duration-300"
+                className="object-contain transition-opacity duration-300"
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               />
             ) : coverError ? (
