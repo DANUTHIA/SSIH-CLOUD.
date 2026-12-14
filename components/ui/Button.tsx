@@ -31,7 +31,7 @@ const variantStyles: Record<ButtonVariant, string> = {
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "h-10 px-3 text-xs gap-1.5 min-w-[44px]",
+  sm: "h-11 px-3 text-xs gap-1.5 min-w-[44px]",
   md: "h-11 px-4 text-sm gap-2 min-w-[44px]",
   lg: "h-12 px-5 text-base gap-2 min-w-[44px]",
 };

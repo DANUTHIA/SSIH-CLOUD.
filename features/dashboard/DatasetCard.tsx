@@ -75,9 +75,9 @@ type DatasetCardProps = {
   onSetOrganization: (org: string) => void;
 };
 
-const buttonPrimary = "inline-flex min-h-10 items-center justify-center rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#0D3C25]";
-const buttonSecondary = "inline-flex min-h-10 items-center justify-center rounded-lg border border-[#62F8B3]/40 bg-[#F7F4EC] px-4 text-xs font-semibold text-[#1E7A55] transition-colors duration-200 hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-50";
-const buttonGhost = "inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-xs font-semibold text-[#0D3C25]/70 transition-colors duration-200 hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-not-allowed disabled:opacity-50";
+const buttonPrimary = "inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--color-ink)]";
+const buttonSecondary = "inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-cream)] px-4 text-xs font-semibold text-[var(--color-pin)] transition-colors duration-200 hover:bg-[var(--color-mint)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50";
+const buttonGhost = "inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-xs font-semibold text-[var(--color-ink)] transition-colors duration-200 hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function DatasetCard({
   dataset,
@@ -331,7 +331,7 @@ export default function DatasetCard({
       if (hasActiveSubscription === true) {
         return (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-[#1E7A55]" aria-live="polite">Included with subscription</span>
+            <span className="text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">Included with subscription</span>
             <button
               type="button"
               onClick={() => void onAccess(dataset)}
@@ -356,7 +356,7 @@ export default function DatasetCard({
     }
     if (request?.status === "pending") {
       return (
-        <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
+        <span className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
           Request pending
         </span>
       );
@@ -364,8 +364,8 @@ export default function DatasetCard({
     if (subscriptionRequired) {
       return (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#991B1B]" role="alert">Subscription required</span>
-          <span className="text-xs text-[#0D3C25]/70">Your organization needs an active subscription to access this dataset.</span>
+          <span className="text-xs font-semibold text-[var(--color-danger)]" role="alert">Subscription required</span>
+          <span className="text-xs text-[var(--color-ink)]">Your organization needs an active subscription to access this dataset.</span>
         </div>
       );
     }
@@ -375,7 +375,7 @@ export default function DatasetCard({
       const phoneValid = KENYAN_PHONE_REGEX.test(formattedPhone);
       return (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold text-[#0D3C25]/70">Price: KSh {dataset.fixed_price_kes}</span>
+          <span className="text-xs font-semibold text-[var(--color-ink)]">Price: KSh {dataset.fixed_price_kes}</span>
           {payStage === "idle" && (
             <button
               type="button"
@@ -399,7 +399,7 @@ export default function DatasetCard({
                 onChange={(event) => setPayPhone(event.target.value)}
                 placeholder="2547XXXXXXXX"
                 maxLength={13}
-                className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-xs text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                 aria-label="M-Pesa phone number"
               />
               <button
@@ -410,16 +410,16 @@ export default function DatasetCard({
               >
                 Pay with M-Pesa
               </button>
-              {payError && <p className="text-xs text-[#991B1B]" role="alert">{payError}</p>}
+              {payError && <p className="text-xs text-[var(--color-danger)]" role="alert">{payError}</p>}
             </div>
           )}
           {payStage === "sending" && (
-            <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
+            <span className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
               Sending…
             </span>
           )}
           {payStage === "awaitingPin" && (
-            <span className="inline-flex min-h-10 items-center rounded-lg border border-[#62F8B3]/30 bg-[#62F8B3]/10 px-3 text-xs font-semibold text-[#1E7A55]" aria-live="polite">
+            <span className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
               Check your phone for PIN prompt
             </span>
           )}
@@ -435,7 +435,7 @@ export default function DatasetCard({
           )}
           {payStage === "failed" && (
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-[#991B1B]" role="alert">{payError || "Payment failed or was cancelled."}</span>
+              <span className="text-xs text-[var(--color-danger)]" role="alert">{payError || "Payment failed or was cancelled."}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -493,10 +493,10 @@ export default function DatasetCard({
   })();
 
   return (
-    <article className="border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 sm:p-5">
+    <article className="border border-[var(--color-pin)]/20 bg-[var(--color-surface)] rounded-xl p-4 sm:p-5">
       {/* Preview panel */}
       {dataset.cover_image_path ? (
-        <div className="relative overflow-hidden rounded-lg border border-[#1E7A55]/20 bg-[#F7F4EC] mb-4">
+        <div className="relative overflow-hidden rounded-lg border border-[var(--color-pin)]/20 mb-4">
           <div className="aspect-square relative">
             {coverUrl ? (
               <Image
@@ -508,16 +508,16 @@ export default function DatasetCard({
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               />
             ) : coverError ? (
-              <div className="flex flex-col items-center justify-center h-full bg-amber-50 p-2">
-                <div className="flex flex-col items-center gap-2 text-amber-700">
+              <div className="flex flex-col items-center justify-center h-full bg-[var(--color-danger-bg)] p-2">
+                <div className="flex flex-col items-center gap-2 text-[var(--color-danger)]">
                   <span className="text-2xl">!</span>
                   <span className="text-xs">Cover unavailable</span>
-                  <p className="mt-1 text-[9px] text-amber-700">{coverError}</p>
+                  <p className="mt-1 text-[9px] text-[var(--color-danger)]">{coverError}</p>
                 </div>
               </div>
             ) : coverLoading ? (
-              <div className="flex items-center justify-center h-full bg-slate-50">
-                <span className="text-[10px] text-slate-500">Loading cover…</span>
+              <div className="flex items-center justify-center h-full bg-[var(--color-muted)]">
+                <span className="text-[10px] text-[var(--color-muted-foreground)]">Loading cover…</span>
               </div>
             ) : null}
           </div>
@@ -538,12 +538,12 @@ export default function DatasetCard({
 
       {isOwner && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Cover image</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Cover image</span>
           <button
             type="button"
             disabled={changing}
             onClick={() => void coverInputRef.current?.click()}
-            className={`text-xs underline underline-offset-1 hover:text-[#0D3C25] disabled:opacity-50 disabled:hover:no-underline ${changing ? "opacity-50" : ""}`}
+            className={`min-h-[44px] min-w-[44px] text-xs underline underline-offset-1 hover:text-[var(--color-ink)] disabled:opacity-50 disabled:hover:no-underline ${changing ? "opacity-50" : ""}`}
           >
             {changing ? "Updating…" : dataset.cover_image_path ? "Change cover" : "Add cover"}
           </button>
@@ -552,7 +552,7 @@ export default function DatasetCard({
               type="button"
               disabled={changing}
               onClick={handleRemoveCover}
-              className="text-xs text-[#991B1B] underline underline-offset-1 hover:text-[#7F1D1D] disabled:opacity-50 disabled:hover:no-underline"
+              className="min-h-[44px] min-w-[44px] text-xs text-[var(--color-danger)] underline underline-offset-1 hover:text-[#7F1D1D] disabled:opacity-50 disabled:hover:no-underline"
             >
               Remove cover
             </button>
@@ -565,76 +565,76 @@ export default function DatasetCard({
             className="sr-only"
             onChange={handleCoverChange}
           />
-          {editStatus && <p className="mt-1 text-xs text-[#0D3C25]">{editStatus}</p>}
+          {editStatus && <p className="mt-1 text-xs text-[var(--color-ink)]">{editStatus}</p>}
         </div>
       )}
 
       <div className="flex flex-col justify-between gap-3 sm:flex-row">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-bold text-[#0D3C25] text-balance">{dataset.title}</h3>
+            <h3 className="text-sm font-bold text-[var(--color-ink)] text-balance">{dataset.title}</h3>
             <span className={`inline-flex items-center rounded border px-2 py-1 text-[10px] font-bold uppercase ${
               dataset.access_level === "open"
-                ? "border-[#62F8B3]/40 bg-[#62F8B3]/10 text-[#1E7A55]"
-                : "border-[#F7F4EC]/40 bg-[#0D3C25]/10 text-[#62F8B3]"
+                ? "border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 text-[var(--color-pin)]"
+                : "border-[var(--color-cream)]/40 bg-[var(--color-ink)]/10 text-[var(--color-mint)]"
             }`}>
               {dataset.access_level}
             </span>
           </div>
-          <p className="mt-2 text-sm leading-5 text-[#0D3C25]/70 text-pretty">{dataset.description}</p>
+          <p className="mt-2 text-sm leading-5 text-[var(--color-ink)] text-pretty">{dataset.description}</p>
         </div>
         <div className="flex shrink-0 items-start gap-2">
           {accessAction}
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#1E7A55]/20 pt-3 text-xs sm:grid-cols-4 lg:grid-cols-10">
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--color-pin)]/20 pt-3 text-xs sm:grid-cols-4 lg:grid-cols-10">
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Document type</span>
-          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.document_type}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Document type</span>
+          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.document_type}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Year</span>
-          <span className="mt-1 tabular-nums text-[#0D3C25]/70 block sm:mt-0">{dataset.year}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Year</span>
+          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.year}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">County / location</span>
-          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.county}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">County / location</span>
+          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.county}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Data format</span>
-          <span className="mt-1 font-semibold text-[#1E7A55] block sm:mt-0">{dataset.format}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Data format</span>
+          <span className="mt-1 font-semibold font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.format}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Uploader</span>
-          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.owner_organization}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Uploader</span>
+          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.owner_organization}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Version</span>
-          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.version ?? "—"}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Version</span>
+          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.version ?? "—"}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Publisher</span>
-          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.publisher ?? "—"}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Publisher</span>
+          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.publisher ?? "—"}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">Licence</span>
-          <span className="mt-1 text-[#0D3C25]/70 block sm:mt-0">{dataset.licence ?? "—"}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Licence</span>
+          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.licence ?? "—"}</span>
         </div>
         <div>
-          <span className="text-[10px] font-semibold uppercase text-[#0D3C25]/50">File</span>
-          <span className="mt-1 truncate text-[#0D3C25]/70 block sm:mt-0">{dataset.file_name}</span>
+          <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">File</span>
+          <span className="mt-1 truncate font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.file_name}</span>
         </div>
       </div>
 
       {/* Quality panel */}
       {dataset.quality && (
-        <details className="mt-4 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-lg">
-          <summary className="p-3 text-xs font-semibold text-[#0D3C25]/70 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-[#1E7A55]"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <details className="mt-4 border border-[var(--color-pin)]/20 bg-[var(--color-surface)] rounded-lg">
+          <summary className="p-3 text-xs font-semibold text-[var(--color-ink)] cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-[var(--color-pin)]"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Quality & Provenance
           </summary>
-          <div className="px-3 pb-3 border-t border-[#1E7A55]/20 text-xs text-[#0D3C25]/70 space-y-2">
+          <div className="px-3 pb-3 border-t border-[var(--color-pin)]/20 text-xs text-[var(--color-ink)] space-y-2">
             <div><strong>Positional accuracy:</strong> {dataset.quality.positional_accuracy || "Not stated"}</div>
             <div><strong>Completeness:</strong> {dataset.quality.completeness || "Not stated"}</div>
             <div><strong>Collection method:</strong> {dataset.quality.collection_method || "Not stated"}</div>
@@ -646,16 +646,16 @@ export default function DatasetCard({
 
       {/* Lineage history */}
       {dataset.lineage && dataset.lineage.length > 0 && (
-        <details className="mt-2 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-lg">
-          <summary className="p-3 text-xs font-semibold text-[#0D3C25]/70 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-[#1E7A55]"><path d="M13.827 12.172a4 4 0 010 5.656l-2.828 2.828a4 4 0 01-5.656 0M7 10H4a2 2 0 01-2-2V4a2 2 0 012-2h4M7 14H4a2 2 0 00-2 2v4a2 2 0 002 2h4M17 10h4a2 2 0 012 2v4a2 2 0 01-2 2h-4M17 14h4a2 2 0 002-2v-4a2 2 0 00-2-2h-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <details className="mt-2 border border-[var(--color-pin)]/20 bg-[var(--color-surface)] rounded-lg">
+          <summary className="p-3 text-xs font-semibold text-[var(--color-ink)] cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 text-[var(--color-pin)]"><path d="M13.827 12.172a4 4 0 010 5.656l-2.828 2.828a4 4 0 01-5.656 0M7 10H4a2 2 0 01-2-2V4a2 2 0 012-2h4M7 14H4a2 2 0 00-2 2v4a2 2 0 002 2h4M17 10h4a2 2 0 012 2v4a2 2 0 01-2 2h-4M17 14h4a2 2 0 002-2v-4a2 2 0 00-2-2h-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Lineage History
           </summary>
-          <div className="px-3 pb-3 border-t border-[#1E7A55]/20 text-xs text-[#0D3C25]/70 space-y-2">
+          <div className="px-3 pb-3 border-t border-[var(--color-pin)]/20 text-xs text-[var(--color-ink)] space-y-2">
             {dataset.lineage.map((entry, i) => (
-              <div key={i} className="border-l-2 border-[#62F8B3]/30 pl-2">
+              <div key={i} className="border-l-2 border-[var(--color-mint)]/30 pl-2">
                 <div className="font-semibold">{entry.action}</div>
-                <div className="text-[10px] text-[#0D3C25]/50">{new Date(entry.date).toLocaleString()}</div>
+                <div className="text-[10px] text-[var(--color-pin)]">{new Date(entry.date).toLocaleString()}</div>
                 {entry.version && <div>Version: {entry.version}</div>}
                 {entry.method && <div>Method: {entry.method}</div>}
                 {entry.rmse && <div>RMSE: {entry.rmse}m</div>}
@@ -669,32 +669,32 @@ export default function DatasetCard({
       )}
 
       {/* Problem reporting */}
-      <div className="mt-3 border-t border-[#1E7A55]/20 pt-3">
+      <div className="mt-3 border-t border-[var(--color-pin)]/20 pt-3">
         <ReportProblemButton datasetId={dataset.id} currentCount={dataset.problem_reports_count ?? 0} />
       </div>
 
       {request && dataset.access_level === "restricted" && dataset.owner_id !== userId && (
-        <p className="mt-3 text-sm text-[#0D3C25]/70">
+        <p className="mt-3 text-sm text-[var(--color-ink)]">
           Your request is <strong className="capitalize">{request.status}</strong>
           {request.status === "approved" && ` · Format ${request.requested_format} is ${compatible ? "compatible" : "not an exact format match"} with this dataset (${dataset.format}).`}
         </p>
       )}
 
       {requestingDataset?.id === dataset.id && (
-        <form onSubmit={onRequestAccess} className="mt-4 grid gap-3 border-t border-[#1E7A55]/20 pt-4 sm:grid-cols-2" id={`request-form-${dataset.id}`}>
-          <p className="text-sm text-[#0D3C25]/70 sm:col-span-2">Requesting access from <strong>{dataset.owner_organization}</strong> for <strong>{dataset.title}</strong> ({dataset.format}). The owner will review your organization, purpose, and any access conditions.</p>
+        <form onSubmit={onRequestAccess} className="mt-4 grid gap-3 border-t border-[var(--color-pin)]/20 pt-4 sm:grid-cols-2" id={`request-form-${dataset.id}`}>
+          <p className="text-sm text-[var(--color-ink)] sm:col-span-2">Requesting access from <strong>{dataset.owner_organization}</strong> for <strong>{dataset.title}</strong> ({dataset.format}). The owner will review your organization, purpose, and any access conditions.</p>
 
           {/* Licence acceptance */}
           {dataset.licence && (
-            <fieldset className="sm:col-span-2 space-y-2 border border-[#1E7A55]/20 bg-[#F7F4EC] p-4 rounded-lg" aria-describedby={`licence-desc-${dataset.id}`}>
-              <legend className="text-xs font-semibold text-[#0D3C25]/70">Licence terms · must accept to proceed</legend>
-              <p id={`licence-desc-${dataset.id}`} className="text-xs text-[#0D3C25]/70"><strong>{dataset.licence}</strong>{dataset.custom_licence_terms && ` · ${dataset.custom_licence_terms}`}</p>
-              <label className="flex items-center gap-2 text-xs text-[#0D3C25]/70">
+            <fieldset className="sm:col-span-2 space-y-2 border border-[var(--color-pin)]/20 p-4 rounded-lg" aria-describedby={`licence-desc-${dataset.id}`}>
+              <legend className="text-xs font-semibold text-[var(--color-ink)]">Licence terms · must accept to proceed</legend>
+              <p id={`licence-desc-${dataset.id}`} className="text-xs text-[var(--color-ink)]"><strong>{dataset.licence}</strong>{dataset.custom_licence_terms && ` · ${dataset.custom_licence_terms}`}</p>
+              <label className="flex items-center gap-2 text-xs text-[var(--color-ink)]">
                 <input
                   type="checkbox"
                   required
                   onChange={(event) => onSetRequestForm({ ...requestForm, licenceAccepted: event.target.checked })}
-                  className="h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20"
+                  className="h-4 w-4 rounded border-[var(--color-pin)]/30 text-[var(--color-ink)] focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   aria-describedby={`licence-desc-${dataset.id}`}
                 />
                 I have read and accept the licence terms above
@@ -702,7 +702,7 @@ export default function DatasetCard({
             </fieldset>
           )}
 
-          <label htmlFor={`org-${dataset.id}`} className="text-xs font-semibold text-[#0D3C25]/70">
+          <label htmlFor={`org-${dataset.id}`} className="text-xs font-semibold text-[var(--color-ink)]">
             Requesting organization
             <input
               id={`org-${dataset.id}`}
@@ -710,26 +710,26 @@ export default function DatasetCard({
               minLength={2}
               value={organization}
               onChange={(event) => onSetOrganization(event.target.value)}
-              className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-xs text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
               placeholder="Your organization or institution"
             />
           </label>
 
-          <label htmlFor={`format-${dataset.id}`} className="text-xs font-semibold text-[#0D3C25]/70">
+          <label htmlFor={`format-${dataset.id}`} className="text-xs font-semibold text-[var(--color-ink)]">
             Format compatibility
             <select
               id={`format-${dataset.id}`}
               required
               value={requestForm.format}
               onChange={(event) => onSetRequestForm({ ...requestForm, format: event.target.value })}
-              className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-xs text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
             >
               {datasetFormats.map((format) => <option key={format.value}>{format.value}</option>)}
             </select>
-            <span className="mt-1 block font-normal text-xs text-[#0D3C25]/60">{requestForm.format === dataset.format ? "Compatible: exact format match." : `Not an exact match; dataset is ${dataset.format}.`}</span>
+            <span className="mt-1 block font-normal text-xs text-[var(--color-ink)]">{requestForm.format === dataset.format ? "Compatible: exact format match." : `Not an exact match; dataset is ${dataset.format}.`}</span>
           </label>
 
-          <label htmlFor={`purpose-${dataset.id}`} className="text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+          <label htmlFor={`purpose-${dataset.id}`} className="text-xs font-semibold text-[var(--color-ink)] sm:col-span-2">
             Intended use
             <textarea
               id={`purpose-${dataset.id}`}
@@ -737,7 +737,7 @@ export default function DatasetCard({
               minLength={5}
               value={requestForm.purpose}
               onChange={(event) => onSetRequestForm({ ...requestForm, purpose: event.target.value })}
-              className="mt-1 min-h-20 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] p-3 text-xs text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              className="mt-1 min-h-20 w-full rounded-lg border border-[var(--color-pin)]/30 p-3 text-xs text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
               placeholder="Explain how you intend to use this dataset."
             />
           </label>
@@ -798,10 +798,10 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
     <div className="flex items-center gap-3">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${
+        className={`min-h-[44px] min-w-[44px] flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] ${
           isFlagged
-            ? "border-[#62F8B3]/40 bg-[#62F8B3]/10 text-[#1E7A55]"
-            : "border-[#1E7A55]/30 bg-[#F7F4EC] text-[#0D3C25]/70 hover:bg-[#0D3C25]/5"
+            ? "border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 text-[var(--color-pin)]"
+            : "border-[var(--color-pin)]/30 bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-ink)]/5"
         }`}
         aria-expanded={isOpen}
         aria-controls={`report-dialog-${datasetId}`}
@@ -813,21 +813,21 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
       </button>
 
       {isFlagged && (
-        <span className="px-2 py-1 text-[9px] font-bold uppercase rounded bg-[#62F8B3]/10 text-[#1E7A55]">Under review</span>
+        <span className="px-2 py-1 text-[9px] font-bold uppercase rounded bg-[var(--color-mint)]/10 text-[var(--color-pin)]">Under review</span>
       )}
 
       {isOpen && (
-        <div id={`report-dialog-${datasetId}`} className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D3C25]/30 p-4" onClick={() => setIsOpen(false)} role="dialog" aria-modal="true" aria-labelledby={`report-title-${datasetId}`}>
-          <div className="bg-[#F7F4EC] rounded-xl shadow-xl max-w-md w-full p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 id={`report-title-${datasetId}`} className="text-sm font-bold text-[#0D3C25] mb-3">Report a problem</h3>
+        <div id={`report-dialog-${datasetId}`} className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/30 p-4" onClick={() => setIsOpen(false)} role="dialog" aria-modal="true" aria-labelledby={`report-title-${datasetId}`}>
+          <div className="bg-[var(--color-surface)] rounded-xl shadow-xl max-w-md w-full p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 id={`report-title-${datasetId}`} className="text-sm font-bold text-[var(--color-ink)] mb-3">Report a problem</h3>
             <form onSubmit={handleSubmit} className="space-y-3">
-              <label htmlFor={`report-type-${datasetId}`} className="block text-xs font-semibold text-[#0D3C25]/70">
+              <label htmlFor={`report-type-${datasetId}`} className="block text-xs font-semibold text-[var(--color-ink)]">
                 Problem type
                 <select
                   id={`report-type-${datasetId}`}
                   value={reportType}
                   onChange={(e) => setReportType(e.target.value as any)}
-                  className="mt-1 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 py-2 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  className="mt-1 w-full min-h-[44px] rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                 >
                   <option value="wrong_location">Wrong location / misplaced data</option>
                   <option value="corrupt_file">Corrupt or unreadable file</option>
@@ -835,7 +835,7 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
                   <option value="other">Other issue</option>
                 </select>
               </label>
-              <label htmlFor={`report-desc-${datasetId}`} className="block text-xs font-semibold text-[#0D3C25]/70">
+              <label htmlFor={`report-desc-${datasetId}`} className="block text-xs font-semibold text-[var(--color-ink)]">
                 Description
                 <textarea
                   id={`report-desc-${datasetId}`}
@@ -843,7 +843,7 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
                   onChange={(e) => setDescription(e.target.value)}
                   required
                   minLength={10}
-                  className="mt-1 min-h-24 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 py-2 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  className="mt-1 min-h-24 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   placeholder="Describe the problem in detail..."
                 />
               </label>
@@ -864,7 +864,7 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
                 </button>
               </div>
             </form>
-            {success && <p className="mt-3 text-center text-sm text-[#1E7A55]">Report submitted. Thank you!</p>}
+            {success && <p className="mt-3 text-center text-sm text-[var(--color-pin)]">Report submitted. Thank you!</p>}
           </div>
         </div>
       )}

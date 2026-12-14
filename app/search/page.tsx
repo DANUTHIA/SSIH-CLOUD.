@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
+import { Button } from "../../components/ui/Button";
 import { datasetFormats, documentTypes, type DatasetFormat } from "../../features/datasets/catalogue";
 import DatasetCard from "../../features/dashboard/DatasetCard";
 
@@ -305,130 +306,106 @@ export default function SpatialSearchPage() {
     setSearchPage(0);
   };
 
+  const filterField = (label: string, id: string, element: ReactNode) => (
+    <label htmlFor={id} className="text-xs font-semibold text-[var(--color-ink)]">
+      {label}
+      {element}
+    </label>
+  );
+
+  const filterInput = (id: string, value: string, onChange: (e: React.ChangeEvent<HTMLInputElement>) => void, placeholder?: string) => (
+    <input
+      id={id}
+      value={value}
+      onChange={onChange}
+      className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+      placeholder={placeholder}
+    />
+  );
+
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
-      <main className="min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
+      <main className="min-h-[calc(100dvh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-          <section className="flex flex-col justify-between gap-4 border-b border-[#1E7A55]/20 pb-5 sm:flex-row sm:items-end">
+          <section className="flex flex-col justify-between gap-4 border-b border-[var(--color-pin)]/20 pb-5 sm:flex-row sm:items-end">
             <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Spatial search</p>
-              <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Search datasets by location</h1>
-              <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Draw an area on the map to find datasets that intersect with it. Combine with text and metadata filters for precise results.</p>
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Search datasets by location</h1>
+              <p className="mt-1 max-w-2xl text-sm text-[var(--color-ink)] text-pretty">Draw an area on the map to find datasets that intersect with it. Combine with text and metadata filters for precise results.</p>
             </div>
           </section>
 
           <section className="grid gap-4 lg:grid-cols-[280px_1fr]">
             {/* Filters sidebar */}
-            <aside className="space-y-4 overflow-y-auto max-h-[calc(100vh-8rem)] p-4 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl sticky top-20">
+            <aside className="space-y-4 overflow-y-auto max-h-[calc(100dvh-8rem)] px-4 py-3 border border-[var(--color-pin)]/20 bg-[var(--color-surface)] rounded-xl sticky top-20">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#0D3C25]">Filters</h2>
+                <h2 className="text-sm font-bold text-[var(--color-ink)]">Filters</h2>
                 <button
                   onClick={() => { setFilters({ keyword: "", documentType: "", year: "", county: "", format: "", organization: "", publisher: "", access: "" }); clearSpatialFilter(); }}
-                  className="text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-pin)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
                 >
                   Clear all
                 </button>
               </div>
 
               <div className="space-y-3">
-                <label htmlFor="search-keyword" className="text-xs font-semibold text-[#0D3C25]/70">
-                  Keyword
-                  <input
-                    id="search-keyword"
-                    value={filters.keyword}
-                    onChange={(e) => updateFilter("keyword", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
-                    placeholder="Title, description, keyword"
-                  />
-                </label>
-                <label htmlFor="search-documentType" className="text-xs font-semibold text-[#0D3C25]/70">
-                  Document type
+                {filterField("Keyword", "search-keyword", filterInput("search-keyword", filters.keyword, (e) => updateFilter("keyword", e.target.value), "Title, description, keyword"))}
+                {filterField("Document type", "search-documentType", (
                   <select
                     id="search-documentType"
                     value={filters.documentType}
                     onChange={(e) => updateFilter("documentType", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   >
                     <option value="">All document types</option>
                     {documentTypes.map((type) => <option key={type}>{type}</option>)}
                   </select>
-                </label>
-                <label htmlFor="search-year" className="text-xs font-semibold text-[#0D3C25]/70">
-                  Year
+                ))}
+                {filterField("Year", "search-year", (
                   <select
                     id="search-year"
                     value={filters.year}
                     onChange={(e) => updateFilter("year", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   >
                     <option value="">All years</option>
                     {Array.from(new Set(datasets.map((d) => d.year))).sort((a, b) => b - a).map((year) => <option key={year}>{year}</option>)}
                   </select>
-                </label>
-                <label htmlFor="search-county" className="text-xs font-semibold text-[#0D3C25]/70">
-                  County / location
-                  <input
-                    id="search-county"
-                    value={filters.county}
-                    onChange={(e) => updateFilter("county", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
-                    placeholder="e.g. Kisumu"
-                  />
-                </label>
-                <label htmlFor="search-format" className="text-xs font-semibold text-[#0D3C25]/70">
-                  Data format
+                ))}
+                {filterField("County / location", "search-county", filterInput("search-county", filters.county, (e) => updateFilter("county", e.target.value), "e.g. Kisumu"))}
+                {filterField("Data format", "search-format", (
                   <select
                     id="search-format"
                     value={filters.format}
                     onChange={(e) => updateFilter("format", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   >
                     <option value="">All formats</option>
                     {datasetFormats.map((format) => <option key={format.value}>{format.value}</option>)}
                   </select>
-                </label>
-                <label htmlFor="search-organization" className="text-xs font-semibold text-[#0D3C25]/70">
-                  Uploader / organization
-                  <input
-                    id="search-organization"
-                    value={filters.organization}
-                    onChange={(e) => updateFilter("organization", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
-                    placeholder="Organization name"
-                  />
-                </label>
-                <label htmlFor="search-publisher" className="text-xs font-semibold text-[#0D3C25]/70">
-                  Publisher
-                  <input
-                    id="search-publisher"
-                    value={filters.publisher}
-                    onChange={(e) => updateFilter("publisher", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
-                    placeholder="Publisher name"
-                  />
-                </label>
-                <label htmlFor="search-access" className="text-xs font-semibold text-[#0D3C25]/70">
-                  Access level
+                ))}
+                {filterField("Uploader / organization", "search-organization", filterInput("search-organization", filters.organization, (e) => updateFilter("organization", e.target.value), "Organization name"))}
+                {filterField("Publisher", "search-publisher", filterInput("search-publisher", filters.publisher, (e) => updateFilter("publisher", e.target.value), "Publisher name"))}
+                {filterField("Access level", "search-access", (
                   <select
                     id="search-access"
                     value={filters.access}
                     onChange={(e) => updateFilter("access", e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                    className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   >
                     <option value="">Open and Restricted</option>
                     <option value="open">Open</option>
                     <option value="restricted">Restricted</option>
                   </select>
-                </label>
+                ))}
               </div>
 
-              <div className="pt-4 border-t border-[#1E7A55]/20">
-                <h3 className="text-sm font-bold text-[#0D3C25] mb-3">Spatial filter</h3>
+              <div className="pt-4 border-t border-[var(--color-pin)]/20">
+                <h3 className="text-sm font-bold text-[var(--color-ink)] mb-3">Spatial filter</h3>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setDrawMode("rectangle")}
                     disabled={drawMode !== "none"}
-                    className={`flex-1 h-10 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${drawMode === "rectangle" ? "bg-[#0D3C25] text-[#F7F4EC] border-[#0D3C25]" : "text-[#0D3C25]/70 border-[#1E7A55]/30 hover:bg-[#0D3C25]/5"}`}
+                    className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] ${drawMode === "rectangle" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
                     aria-pressed={drawMode === "rectangle"}
                   >
                     Draw rectangle
@@ -436,7 +413,7 @@ export default function SpatialSearchPage() {
                   <button
                     onClick={() => setDrawMode("polygon")}
                     disabled={drawMode !== "none"}
-                    className={`flex-1 h-10 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] ${drawMode === "polygon" ? "bg-[#0D3C25] text-[#F7F4EC] border-[#0D3C25]" : "text-[#0D3C25]/70 border-[#1E7A55]/30 hover:bg-[#0D3C25]/5"}`}
+                    className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] ${drawMode === "polygon" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
                     aria-pressed={drawMode === "polygon"}
                   >
                     Draw polygon
@@ -445,15 +422,15 @@ export default function SpatialSearchPage() {
                 {drawMode !== "none" && (
                   <button
                     onClick={clearSpatialFilter}
-                    className="mt-2 w-full h-10 rounded-lg border border-[#62F8B3]/40 bg-[#F7F4EC] text-[#1E7A55] text-xs font-semibold transition-colors duration-200 hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                    className="mt-2 min-h-[44px] w-full rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-surface)] text-[var(--color-pin)] text-xs font-semibold transition-colors duration-200 hover:bg-[var(--color-mint)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
                   >
                     Clear spatial filter
                   </button>
                 )}
                 {spatialFilter && (
-                  <p className="mt-2 text-xs text-[#1E7A55]">Spatial filter active — {drawMode} drawn</p>
+                  <p className="mt-2 text-xs text-[var(--color-pin)]">Spatial filter active — {drawMode} drawn</p>
                 )}
-                <div className="mt-3 h-64 rounded-lg border border-[#1E7A55]/20 bg-[#F7F4EC] flex items-center justify-center text-[#0D3C25]/50 text-sm" aria-label="Map drawing area placeholder - Leaflet/MapLibre integration pending">
+                <div className="mt-3 h-64 rounded-lg border border-[var(--color-pin)]/20 flex items-center justify-center text-[var(--color-pin)] text-sm" aria-label="Map drawing area placeholder - Leaflet/MapLibre integration pending">
                   Map drawing area (map integration pending)
                 </div>
               </div>
@@ -462,12 +439,12 @@ export default function SpatialSearchPage() {
             {/* Results */}
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#0D3C25]">Search results</h2>
-                <span className="text-xs text-[#0D3C25]/50 tabular-nums">{searchTotal || datasets.length} record(s)</span>
+                <h2 className="text-sm font-bold text-[var(--color-ink)]">Search results</h2>
+                <span className="text-xs text-[var(--color-ink)] tabular-nums">{searchTotal || datasets.length} record(s)</span>
               </div>
-              {loadError && <p role="alert" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{loadError}</p>}
-              {statusMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>}
-              {isSearching && <div className="h-2 bg-[#62F8B3]/20 animate-pulse" aria-hidden="true" />}
+              {loadError && <p role="alert" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{loadError}</p>}
+              {statusMessage && <p role="status" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
+              {isSearching && <div className="h-2 bg-[var(--color-mint)]/20 animate-pulse" aria-hidden="true" />}
               {datasets.map((dataset) => {
                 const request = requestForDataset(dataset.id);
                 return (
@@ -489,13 +466,13 @@ export default function SpatialSearchPage() {
                 );
               })}
               {datasets.length === 0 && !isSearching && (
-                <div className="border border-dashed border-[#1E7A55]/30 bg-[#F7F4EC] rounded-xl px-4 py-10 text-center">
-                  <p className="text-sm text-[#0D3C25]/70">{loadError ? "Catalogue data is unavailable until the database migration is applied." : spatialFilter ? "No datasets found in the selected area." : "Draw a spatial filter to search for datasets."}</p>
+                <div className="border border-dashed border-[var(--color-pin)]/30 bg-[var(--color-surface)] rounded-xl px-4 py-10 text-center">
+                  <p className="text-sm text-[var(--color-ink)]">{loadError ? "Catalogue data is unavailable until the database migration is applied." : spatialFilter ? "No datasets found in the selected area." : "Draw a spatial filter to search for datasets."}</p>
                   {!loadError && !spatialFilter && (
                     <button
                       type="button"
                       onClick={() => { setFilters({ keyword: "", documentType: "", year: "", county: "", format: "", organization: "", publisher: "", access: "" }); clearSpatialFilter(); }}
-                      className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25]"
+                      className="mt-3 min-h-[44px] min-w-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-pin)] hover:text-[var(--color-ink)]"
                     >
                       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                       Clear filters
@@ -506,7 +483,7 @@ export default function SpatialSearchPage() {
               {searchTotal > 50 && (
                 <div className="flex items-center justify-center gap-2">
                   <Button variant="ghost" size="sm" disabled={searchPage === 0} onClick={() => setSearchPage(p => p - 1)}>Previous</Button>
-                  <span className="text-xs text-[#0D3C25]/50">Page {searchPage + 1}</span>
+                  <span className="text-xs text-[var(--color-ink)] tabular-nums">Page {searchPage + 1}</span>
                   <Button variant="ghost" size="sm" disabled={(searchPage + 1) * 50 >= searchTotal} onClick={() => setSearchPage(p => p + 1)}>Next</Button>
                 </div>
               )}
