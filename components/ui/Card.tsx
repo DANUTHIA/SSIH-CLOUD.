@@ -24,10 +24,21 @@ export function Card({
     outlined: "border-2 border-[var(--color-border-strong)] bg-[var(--color-surface)]",
   };
 
+  const isClickable = !!onClick;
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (!isClickable) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onClick?.();
+    }
+  };
+
   return (
     <article
-      className={`${variantStyles[variant]} rounded-xl ${padded ? "p-4 sm:p-5" : ""} ${onClick ? "cursor-pointer transition-shadow hover:shadow-md" : ""} ${className}`}
+      className={`${variantStyles[variant]} rounded-xl ${padded ? "p-4 sm:p-5" : ""} ${isClickable ? "cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)]" : ""} ${className}`}
       onClick={onClick}
+      {...(isClickable ? { tabIndex: 0, role: "button", onKeyDown: handleKeyDown } : {})}
       {...props}
     >
       {children}

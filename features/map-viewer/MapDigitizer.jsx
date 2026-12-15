@@ -202,7 +202,7 @@ export default function MapDigitizer({ embedded = false, inWorkspace = false }) 
                   setOpacity(e.target.value);
                   if (overlayRef.current) overlayRef.current.setOpacity(e.target.value);
                 }}
-                className="w-full accent-[#62F8B3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                className="w-full accent-[#62F8B3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]"
               />
             </section>
 
@@ -249,7 +249,7 @@ export default function MapDigitizer({ embedded = false, inWorkspace = false }) 
                 aria-label="Extracted GeoJSON coordinates"
                 readOnly
                 value={geoJsonData ? JSON.stringify(geoJsonData, null, 2) : "No features yet"}
-                className="min-h-28 w-full flex-1 resize-y rounded-lg border border-[#1E7A55]/30 bg-[#0D3C25] p-3 font-mono text-[11px] leading-relaxed text-[#62F8B3] placeholder:text-[#0D3C25]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                className="min-h-28 w-full flex-1 resize-y rounded-lg border border-[#1E7A55]/30 bg-[#0D3C25] p-3 font-mono text-[11px] leading-relaxed text-[#62F8B3] placeholder:text-[#0D3C25]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]"
               />
               <Button
                 type="button"

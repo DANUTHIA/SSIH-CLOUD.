@@ -261,7 +261,7 @@ export default function AdminSettings() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name or description"
-            className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+            className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--focus-ring-color)] focus:outline-none focus:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
           />
         </label>
         <Button variant={showAuditLog ? "primary" : "ghost"} size="sm" onClick={() => setShowAuditLog(!showAuditLog)} className="min-h-[44px] h-10">
@@ -336,7 +336,7 @@ export default function AdminSettings() {
                           aria-label={`${label}: ${setting.value === "true" ? "Enabled" : "Disabled"}`}
                           disabled={updateMutation.isPending}
                           onClick={() => toggleSetting(setting)}
-                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60 ${
+                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)] disabled:cursor-wait disabled:opacity-60 ${
                             setting.value === "true" ? "bg-[var(--color-pin)]" : "bg-[var(--color-ink)]/25"
                           }`}
                         >
@@ -363,7 +363,7 @@ export default function AdminSettings() {
                               aria-label={`${label} value`}
                               value={editValue}
                               onChange={(event) => setEditValue(event.target.value)}
-                              className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                              className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--focus-ring-color)] focus:outline-none focus:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
                             >
                               {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                             </select>
@@ -371,7 +371,7 @@ export default function AdminSettings() {
                         ) : (
                           <label className="block min-w-0 flex-1 text-xs font-semibold text-[var(--color-ink)]/70">
                             Value
-                            <span className="mt-1.5 flex h-10 items-center overflow-hidden rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] focus-within:border-[var(--color-mint)] focus-within:ring-2 focus-within:ring-[var(--color-mint)]/20">
+                            <span className="mt-1.5 flex h-10 items-center overflow-hidden rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] focus-within:border-[var(--focus-ring-color)] focus-within:ring-2 focus-within:ring-[var(--focus-ring-color)]/20">
                               <input
                                 aria-label={`${label} value`}
                                 type={setting.value_type === "integer" ? "number" : "text"}

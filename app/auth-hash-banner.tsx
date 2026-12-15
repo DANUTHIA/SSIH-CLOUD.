@@ -24,7 +24,7 @@ export default function AuthHashBanner() {
       <p className="mt-1 text-xs text-[#0D3C25]/70">Request a new password-reset link:</p>
       <Link
         href="/auth/reset-password"
-        className="inline-block text-xs font-semibold text-[#1E7A55] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+        className="inline-block text-xs font-semibold text-[#1E7A55] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]"
       >
         Request new link
       </Link>

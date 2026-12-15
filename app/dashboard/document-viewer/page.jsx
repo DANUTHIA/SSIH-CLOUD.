@@ -78,7 +78,7 @@ function DocumentViewerContent() {
             </dl>
             <div className="mt-auto space-y-2 border-t border-[#1E7A55]/20 p-5">
               <button type="button" disabled title="Signature verification service is not configured" className="min-h-[44px] w-full cursor-not-allowed border border-[#1E7A55]/30 bg-[#0D3C25]/5 px-3 text-xs font-semibold text-[#0D3C25]/50">Signature verification unavailable</button>
-              <button type="button" onClick={handleDownload} className="min-h-[44px] w-full bg-[#0D3C25] px-3 text-xs font-semibold text-[#F7F4EC] transition-colors hover:bg-[#1E7A55] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Download metadata JSON</button>
+              <button type="button" onClick={handleDownload} className="min-h-[44px] w-full bg-[#0D3C25] px-3 text-xs font-semibold text-[#F7F4EC] transition-colors hover:bg-[#1E7A55] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]">Download metadata JSON</button>
             </div>
           </aside>
         </div>

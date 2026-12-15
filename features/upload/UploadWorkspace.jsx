@@ -887,7 +887,7 @@ export default function UploadWorkspace() {
                     const disabled = key === "payment" && pricingModel === "free";
                     return (
                       <label key={key} className={`flex items-center gap-2 text-xs text-[#0D3C25]/70 ${disabled ? "opacity-50" : ""}`}>
-                        <input type="checkbox" checked={disabled ? false : conditions[key]} onChange={(event) => setConditions((current) => ({ ...current, [key]: event.target.checked }))} disabled={disabled} className="h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20" />
+                        <input type="checkbox" checked={disabled ? false : conditions[key]} onChange={(event) => setConditions((current) => ({ ...current, [key]: event.target.checked }))} disabled={disabled} className="h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#1E7A55]/20" />
                         {label}
                         {disabled && <span className="text-[9px] text-[#0D3C25]/50 ml-1">(not required with free access)</span>}
                       </label>
@@ -1205,7 +1205,7 @@ export default function UploadWorkspace() {
                       <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2">
                         {conditionLabels.filter(({ key }) => requirements[key] === true).map(({ key, label }) => (
                           <label key={key} className="flex items-center gap-2 text-xs text-[#0D3C25]/70">
-                            <input type="checkbox" checked={checks[key] === true} onChange={(event) => setOwnerChecks((current) => ({ ...current, [request.id]: { ...checks, [key]: event.target.checked } }))} className="h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#62F8B3]/20" />
+                            <input type="checkbox" checked={checks[key] === true} onChange={(event) => setOwnerChecks((current) => ({ ...current, [request.id]: { ...checks, [key]: event.target.checked } }))} className="h-4 w-4 rounded border-[#1E7A55]/30 text-[#0D3C25] focus:ring-2 focus:ring-[#1E7A55]/20" />
                             {label} confirmed
                           </label>
                         ))}

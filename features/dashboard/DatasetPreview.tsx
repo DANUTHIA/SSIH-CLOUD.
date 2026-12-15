@@ -266,11 +266,17 @@ export default function DatasetPreview({ datasetId, previewAssets, previewStatus
               </button>
             </div>
           </div>
-        ) : imageAsset ? (
-          <div className="flex items-center justify-center h-full bg-slate-50">
-            <span className="text-[10px] text-slate-500">Loading preview…</span>
-          </div>
-        ) : (
+) : imageAsset ? (
+  isLoading ? (
+    <div className="flex items-center justify-center h-full bg-slate-50">
+      {renderLoadingSpinner()}
+    </div>
+  ) : (
+    <div className="flex items-center justify-center h-full bg-slate-50">
+      <span className="text-[10px] text-slate-500">Loading preview…</span>
+    </div>
+  )
+) : (
           renderPlaceholder()
         )}
 

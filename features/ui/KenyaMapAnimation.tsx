@@ -119,7 +119,7 @@ export function KenyaMapAnimation({
           viewBox="0 0 100 100"
           preserveAspectRatio="xMidYMid meet"
           style={{ width: '100%', height: '100%' }}
-          aria-label="Kenya map showing connected nodes"
+          aria-label="Kenya map showing connected nodes" role="img"
         >
           {/* Fragments */}
           {KENYA_FRAGMENTS.map(fragment => (
@@ -227,7 +227,7 @@ export function KenyaMapAnimation({
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
             style={{ width: '100%', height: '100%' }}
-            aria-label="Kenya map outline - step 1"
+            aria-label="Kenya map outline - step 1" role="img"
           >
             <path d={kenyaPath} fill="none" stroke="#cbd5e1" strokeWidth="1.5" strokeDasharray="8,8" />
             <path d={centralPath} fill="none" stroke="#cbd5e1" strokeWidth="1.5" strokeDasharray="8,8" />
@@ -244,7 +244,7 @@ export function KenyaMapAnimation({
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
             style={{ width: '100%', height: '100%' }}
-            aria-label={t('Kenya map fragments assembling - step 2')}
+            aria-label={t('Kenya map fragments assembling - step 2')} role="img"
           >
             {KENYA_FRAGMENTS.map(fragment => (
               <g key={fragment.id} style={{
@@ -274,7 +274,7 @@ export function KenyaMapAnimation({
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
             style={{ width: '100%', height: '100%' }}
-            aria-label="Kenya map nodes connecting - step 3"
+            aria-label="Kenya map nodes connecting - step 3" role="img"
           >
             {/* Connections */}
             <g>
@@ -323,7 +323,7 @@ export function KenyaMapAnimation({
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
             style={{ width: '100%', height: '100%' }}
-            aria-label="Kenya map fully connected - step 4"
+            aria-label="Kenya map fully connected - step 4" role="img"
           >
             {/* Connections */}
             <g>
@@ -404,7 +404,7 @@ export function KenyaMapAnimation({
             viewBox="0 0 100 100"
             preserveAspectRatio="xMidYMid meet"
             style={{ width: '100%', height: '100%' }}
-            aria-label="Kenya map complete - fully connected"
+            aria-label="Kenya map complete - fully connected" role="img"
           >
             {/* Connections */}
             <g>

@@ -449,12 +449,12 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
     </div>
   ) : (
     <section className="space-y-3">
-      {posts.length === 0 ? (
+      {posts.length === 0 && !error ? (
         <section className="border border-dashed border-[var(--color-pin)]/30 rounded-xl p-12 sm:p-16 text-center">
           <p className="text-sm text-[var(--color-ink)]/70">No data requests found. Be the first to post a need!</p>
           <Button variant="ghost" size="sm" onClick={() => setShowNewPost(true)} className="mt-3">Post a data need</Button>
         </section>
-      ) : (
+      ) : posts.length === 0 ? null : (
         <Table size="sm">
           <Thead>
             <Tr>
@@ -468,7 +468,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
           </Thead>
           <Tbody>
             {posts.map((post: any) => (
-              <Tr key={post.id} onClick={() => loadPostDetails(post.id)} className="cursor-pointer hover:bg-[var(--color-surface-hover)] transition-colors">
+              <Tr key={post.id} onClick={() => loadPostDetails(post.id)} tabIndex={0} role="button" onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); loadPostDetails(post.id); } }} className="cursor-pointer hover:bg-[var(--color-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-inset">
                 <Td className="font-medium text-[var(--color-ink)] truncate max-w-[40ch]">{post.description}</Td>
                 <Td className="text-sm text-[var(--color-ink)]/70 truncate max-w-[20ch]">{post.theme?.name || "—"}</Td>
                 <Td align="center" className="text-sm text-[var(--color-ink)]/70">{post.county || "—"}</Td>

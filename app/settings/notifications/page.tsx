@@ -170,7 +170,7 @@ export default function NotificationSettingsPage() {
           onChange={(e) => handleSave(field, e.target.checked)}
           className="sr-only peer"
         />
-        <div className="w-11 h-6 bg-[#1E7A55]/20 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[#62F8B3] peer-focus:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[#F7F4EC] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#F7F4EC] after:border after:border-[#1E7A55]/30 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0D3C25] peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+        <div className="w-11 h-6 bg-[#1E7A55]/20 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[#1E7A55] peer-focus:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[#F7F4EC] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-[#F7F4EC] after:border after:border-[#1E7A55]/30 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0D3C25] peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
       </label>
     </div>
   );

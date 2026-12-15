@@ -18,6 +18,8 @@ function MapContent() {
   
   const [docData, setDocData] = useState<{ title: string; county: string; category: string; geom: unknown } | null>(null);
   const [status, setStatus] = useState('Initializing Map Engine...');
+  const [isOverlayLoading, setIsOverlayLoading] = useState(false);
+  const [isEncroachmentLoading, setIsEncroachmentLoading] = useState(false);
 
   const loadParcelData = useEffectEvent(async () => {
     if (!docId) {
@@ -94,21 +96,26 @@ function MapContent() {
       return;
     }
     setStatus('Loading KeNHA Corridors...');
+    setIsOverlayLoading(true);
     
-    // Import Leaflet dynamically for the button click
-    const leafletModule = await import('leaflet');
-    const L = leafletModule.default;
+    try {
+      // Import Leaflet dynamically for the button click
+      const leafletModule = await import('leaflet');
+      const L = leafletModule.default;
 
-    const { data, error } = await supabase.from('parastatal_corridors').select('*');
-    if (error) return setStatus(`Error: ${error.message}`);
+      const { data, error } = await supabase.from('parastatal_corridors').select('*');
+      if (error) return setStatus(`Error: ${error.message}`);
 
-    data.forEach(item => {
-      L.geoJSON(item.geom, {
-        style: { color: "#d97706", weight: 3, fillColor: "#fbbf24", fillOpacity: 0.45 }
-      }).bindPopup(`<b>${item.agency} Corridor Reserve</b><br>${item.corridor_name}`).addTo(layerGroup.current!);
-    });
-    
-    setStatus(`Overlayed ${data.length} corridor reserves.`);
+      data.forEach(item => {
+        L.geoJSON(item.geom, {
+          style: { color: "#d97706", weight: 3, fillColor: "#fbbf24", fillOpacity: 0.45 }
+        }).bindPopup(`<b>${item.agency} Corridor Reserve</b><br>${item.corridor_name}`).addTo(layerGroup.current!);
+      });
+      
+      setStatus(`Overlayed ${data.length} corridor reserves.`);
+    } finally {
+      setIsOverlayLoading(false);
+    }
   };
 
   const runEncroachmentCheck = async () => {
@@ -117,11 +124,12 @@ function MapContent() {
       return;
     }
     if (!supabase) {
-      setStatus('Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.');
+      setStatus('Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON KEY.');
       return;
     }
 
     setStatus('Running encroachment check (ST_Intersects)...');
+    setIsEncroachmentLoading(true);
 
     try {
       const { data: corridors, error } = await supabase
@@ -158,6 +166,8 @@ function MapContent() {
       }
     } catch (e) {
       setStatus(`Encroachment check failed: ${e instanceof Error ? e.message : 'Unknown error'}`);
+    } finally {
+      setIsEncroachmentLoading(false);
     }
   };
 
@@ -168,7 +178,7 @@ function MapContent() {
         <div className="border-b border-[#1E7A55]/20 p-5">
           <button 
             onClick={() => router.push('/dashboard')}
-            className="mb-4 flex min-h-[44px] items-center text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+            className="mb-4 flex min-h-[44px] items-center text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]"
           >
             ← Back to Database
           </button>
@@ -188,14 +198,16 @@ function MapContent() {
           <h3 className="mb-3 text-xs font-semibold text-[#0D3C25]/60">Overlay controls</h3>
           <button 
             onClick={loadCorridors}
-            className="mb-3 min-h-[44px] w-full border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25] transition-colors hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+            disabled={isOverlayLoading}
+            className="mb-3 min-h-[44px] w-full border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25] transition-colors hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Overlay KeNHA Road Reserves
           </button>
           
           <button 
             onClick={runEncroachmentCheck}
-            className="mb-3 min-h-[44px] w-full border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25] transition-colors hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+            disabled={isEncroachmentLoading}
+            className="mb-3 min-h-[44px] w-full border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25] transition-colors hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Run Encroachment Check
           </button>

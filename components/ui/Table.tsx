@@ -33,7 +33,7 @@ const variantStyles: Record<TableVariant, string> = {
 
 export const Table = forwardRef<HTMLTableElement, TableProps>(
   ({ children, variant = "default", size = "md", className = "", ...props }, ref) => (
-    <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0" role="region" aria-label="Data table" tabIndex={0}>
+    <div className="overflow-x-auto px-4 sm:px-0" role="region" aria-label="Data table" tabIndex={0}>
       <table
         ref={ref}
         className={`w-full border-collapse ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}

@@ -92,7 +92,7 @@
   /* Focus Ring */
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
-  --focus-ring-color: var(--color-mint);
+  --focus-ring-color: var(--color-pin);
 
   /* Z-Index */
   --z-dropdown: 100;

@@ -145,7 +145,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
 
           <div className="md:hidden border-t border-[var(--color-border)]">
-            <nav className="flex overflow-x-auto px-4 py-2 gap-1 -mx-4" aria-label="Admin navigation (mobile)">
+            <nav className="flex overflow-x-auto px-4 py-2 gap-1" aria-label="Admin navigation (mobile)">
               {navItems.map((item) => {
                 const isActive = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href));
                 return (

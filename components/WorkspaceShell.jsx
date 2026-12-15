@@ -115,7 +115,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
               <Greeting />
               <button
               onClick={handleSignOut}
-              className="rounded border border-[#62F8B3]/30 px-3 py-1.5 text-xs font-semibold text-[#F7F4EC] transition-colors hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+              className="rounded border border-[#62F8B3]/30 px-3 py-1.5 text-xs font-semibold text-[#F7F4EC] transition-colors hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]"
             >
               Sign out
             </button>
@@ -123,7 +123,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
           ) : (
             <Link
               href="/login"
-              className="rounded border border-[#62F8B3]/30 px-3 py-1.5 text-xs font-semibold text-[#F7F4EC] transition-colors hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+              className="rounded border border-[#62F8B3]/30 px-3 py-1.5 text-xs font-semibold text-[#F7F4EC] transition-colors hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]"
             >
               Sign in
             </Link>
