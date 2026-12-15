@@ -10,7 +10,14 @@ import {
   loadAdminUsers,
   type AdminUser,
 } from "./admin-queries";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Select, Badge, Tag } from "../../components/ui";
+import {
+  Card,
+  CardHeader,
+  CardActions,
+  Button,
+  Select,
+  Badge,
+} from "../../components/ui";
 
 const roles = ["student", "professional", "reviewer", "admin", "manager", "member", "organization"];
 
@@ -111,11 +118,11 @@ export default function AdminUsers() {
   const handleBan = (user: AdminUser) => {
     const isBanned = user.access_status === "revoked" || !user.is_active;
     if (isBanned) {
-      if (window.confirm(`Unban ${profile?.email ?? user.user_id}? This will restore their access.`)) {
+      if (window.confirm(`Unban ${user.user_id}? This will restore their access.`)) {
         unbanMutation.mutate(user.user_id);
       }
     } else {
-      const reason = window.prompt(`Ban ${profile?.email ?? user.user_id}? Enter reason (min 10 chars):`);
+      const reason = window.prompt(`Ban ${user.user_id}? Enter reason (min 10 chars):`);
       if (reason && reason.trim().length >= 10) {
         banMutation.mutate({ userId: user.user_id, reason: reason.trim() });
       } else if (reason !== null) {
@@ -125,7 +132,7 @@ export default function AdminUsers() {
   };
 
   const handleWipe = (user: AdminUser) => {
-    const confirm = window.confirm(`PERMANENTLY DELETE all content for ${profile?.email ?? user.user_id}? This cannot be undone.`);
+    const confirm = window.confirm(`PERMANENTLY DELETE all content for ${user.user_id}? This cannot be undone.`);
     if (confirm) {
       const doubleConfirm = window.prompt(`Type "DELETE ALL CONTENT" to confirm:`);
       if (doubleConfirm === "DELETE ALL CONTENT") {
@@ -134,9 +141,9 @@ export default function AdminUsers() {
     }
   };
 
-  if (usersQuery.isPending || sessionQuery.isPending || organizationsQuery.isPending) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading user authorizations…</div>;
-  if (usersQuery.error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{usersQuery.error.message}</p>;
-  if (sessionQuery.error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{sessionQuery.error.message}</p>;
+  if (usersQuery.isPending || sessionQuery.isPending || organizationsQuery.isPending) return <div className="p-6 text-sm text-[var(--color-ink)]/50">Loading user authorizations…</div>;
+  if (usersQuery.error) return <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger)]">{usersQuery.error.message}</p>;
+  if (sessionQuery.error) return <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger)]">{sessionQuery.error.message}</p>;
   const result = usersQuery.data;
   const currentUserId = sessionQuery.data.userId;
 
@@ -147,41 +154,42 @@ export default function AdminUsers() {
         subtitle="Role changes and write grants are server-authorized and audited. Organization/license verification remains an operator workflow."
         badge={<Badge variant="info" size="sm">Identity & access</Badge>}
       />
-      {notice && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 p-3 text-sm text-[#0D3C25]">{notice}</p>}
+      {notice && <p role="status" className="rounded-md border border-[var(--color-success)]/40 bg-[var(--color-success-bg)] p-3 text-sm text-[var(--color-ink)]">{notice}</p>}
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="bg-[#0D3C25]/5 text-xs uppercase tracking-wide text-[#0D3C25]/50">
+        <div className="overflow-x-auto" role="region" aria-label="User authorizations table" tabIndex={0}>
+          <table className="w-full table-fixed text-left text-sm">
+            <colgroup><col className="w-[20%]" /><col className="w-[9%]" /><col className="w-[13%]" /><col className="w-[8%]" /><col className="w-[8%]" /><col className="w-[20%]" /><col className="w-[11%]" /><col className="w-[11%]" /></colgroup>
+            <thead className="bg-[var(--color-ink)]/5 text-xs uppercase tracking-wide text-[var(--color-ink)]/50">
               <tr>
-                <th className="px-4 py-3">Account</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Upload</th>
-                <th className="px-4 py-3">Publish</th>
-                <th className="px-4 py-3">Organization</th>
-                <th className="px-4 py-3">Account access</th>
-                <th className="px-4 py-3">Moderation</th>
+                <th className="px-3 py-3">Account</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="px-3 py-3">Role</th>
+                <th className="px-3 py-3">Upload</th>
+                <th className="px-3 py-3">Publish</th>
+                <th className="px-3 py-3">Organization</th>
+                <th className="px-3 py-3">Account access</th>
+                <th className="px-3 py-3">Moderation</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E7A55]/20">
+            <tbody className="divide-y divide-[var(--color-border)]">
               {result.users.map((user) => {
                 const profile = registration(user);
                 const isCurrentUser = user.user_id === currentUserId;
                 const isBanned = user.access_status === "revoked" || !user.is_active;
                 return (
-                  <tr key={user.user_id} className="bg-[#F7F4EC]">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-[#0D3C25]">{profile?.full_name ?? "Unknown user"}</p>
-                      <p className="text-xs text-[#0D3C25]/50">{profile?.email ?? user.user_id}</p>
-                      <p className="mt-1 text-xs capitalize text-[#0D3C25]/50">{profile?.portal ?? "unknown"} portal</p>
+                  <tr key={user.user_id} className="bg-[var(--color-cream)]">
+                    <td className="px-3 py-3">
+                      <p className="font-semibold text-[var(--color-ink)] truncate">{profile?.full_name ?? "Unknown user"}</p>
+                      <p className="text-xs text-[var(--color-ink)]/50 truncate">{profile?.email ?? user.user_id}</p>
+                      <p className="mt-1 text-xs capitalize text-[var(--color-ink)]/50 truncate">{profile?.portal ?? "unknown"} portal</p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <Badge variant={user.is_active && user.access_status === "approved" ? "success" : "danger"} size="sm">
                         {user.is_active ? user.access_status : "inactive"}
                       </Badge>
-                      {isBanned && <span className="ml-2 text-xs text-[#EF4444]">(Banned)</span>}
+                      {isBanned && <span className="ml-2 text-xs text-[var(--color-danger)]">(Banned)</span>}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <Select
                         label=""
                         id={`role-${user.user_id}`}
@@ -193,34 +201,36 @@ export default function AdminUsers() {
                           }
                         }}
                         options={roles.map((role) => ({ value: role, label: role }))}
-                        className="w-36"
+                        className="w-full min-w-0"
                       />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <Button
                         variant={user.can_upload ? "success" : "ghost"}
                         size="sm"
                         disabled={updateMutation.isPending || user.access_status !== "approved" || isBanned}
                         onClick={() => toggleGrant(user, "can_upload")}
+                        className="px-2 text-xs whitespace-nowrap min-h-[44px]"
                       >
                         {user.can_upload ? "Enabled" : "Disabled"}
                       </Button>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <Button
                         variant={user.can_publish ? "success" : "ghost"}
                         size="sm"
                         disabled={updateMutation.isPending || user.access_status !== "approved" || isBanned}
                         onClick={() => toggleGrant(user, "can_publish")}
+                        className="px-2 text-xs whitespace-nowrap min-h-[44px]"
                       >
                         {user.can_publish ? "Enabled" : "Disabled"}
                       </Button>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       {organizationsQuery.isPending ? (
-                        <span className="text-xs text-[#0D3C25]/40">Loading…</span>
+                        <span className="text-xs text-[var(--color-ink)]/40">Loading…</span>
                       ) : user.access_status !== "approved" || !user.is_active || updateMutation.isPending || user.user_id === currentUserId ? (
-                        <span className="font-mono text-xs text-[#0D3C25]/50">{user.organizations?.canonical_name ?? "Not assigned"}</span>
+                        <span className="font-mono text-xs text-[var(--color-ink)]/50 truncate block overflow-hidden" title={user.organizations?.canonical_name ?? "Not assigned"}>{user.organizations?.canonical_name ?? "Not assigned"}</span>
                       ) : (
                         <Select
                           label=""
@@ -235,35 +245,37 @@ export default function AdminUsers() {
                             { value: "", label: "Not assigned" },
                             ...((organizationsQuery.data ?? []).map((org: { id: string; canonical_name: string }) => ({ value: org.id, label: org.canonical_name }))),
                           ]}
-                          className="w-48"
-                        />
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
+                          className="w-full min-w-0"
+                         />
+                       )}
+                     </td>
+                    <td className="px-3 py-3">
                       <Button
                         variant={user.is_active ? "danger" : "success"}
                         size="sm"
                         disabled={updateMutation.isPending || user.access_status !== "approved" || isCurrentUser}
                         onClick={() => {
                           const nextActive = !user.is_active;
-                          if (window.confirm(`${nextActive ? "Reactivate" : "Deactivate"} access for ${profile?.email ?? user.user_id}?`)) {
+                          if (window.confirm(`${nextActive ? "Reactivate" : "Deactivate"} access for ${user.user_id}?`)) {
                             updateMutation.mutate({
                               userId: user.user_id,
                               changes: { is_active: nextActive },
                             });
                           }
                         }}
+                        className="px-2 text-xs whitespace-nowrap min-h-[44px]"
                       >
                         {user.is_active ? "Deactivate" : "Reactivate"}
                       </Button>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3">
                       <div className="flex items-center gap-2">
                         <Button
                           variant={isBanned ? "success" : "danger"}
                           size="sm"
                           disabled={banMutation.isPending || unbanMutation.isPending || isCurrentUser || user.is_platform_admin}
                           onClick={() => handleBan(user)}
+                          className="px-2 text-xs whitespace-nowrap min-h-[44px]"
                         >
                           {isBanned ? "Unban" : "Ban"}
                         </Button>
@@ -272,7 +284,7 @@ export default function AdminUsers() {
                           size="sm"
                           disabled={wipeMutation.isPending || isCurrentUser || user.is_platform_admin}
                           onClick={() => handleWipe(user)}
-                          className="text-[#EF4444] hover:bg-[#FEF2F2]"
+                          className="px-2 text-xs whitespace-nowrap min-h-[44px] text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]"
                           title="Permanently delete all user content"
                         >
                           Wipe Content
@@ -282,15 +294,15 @@ export default function AdminUsers() {
                   </tr>
                 );
               })}
-              {result.users.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-[#0D3C25]/60">No authorization records.</td></tr>}
+              {result.users.length === 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-[var(--color-ink)]/60">No authorization records.</td></tr>}
             </tbody>
           </table>
         </div>
         <CardActions className="justify-between">
-          <span className="text-sm text-[#0D3C25]/60">{result.total} authorizations</span>
+          <span className="text-sm text-[var(--color-ink)]/60">{result.total} authorizations</span>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>Previous</Button>
-            <Button variant="ghost" size="sm" disabled={(page + 1) * result.pageSize >= result.total} onClick={() => setPage((current) => current + 1)}>Next</Button>
+            <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage((current) => current - 1)} className="px-2 text-xs whitespace-nowrap min-h-[44px]">Previous</Button>
+            <Button variant="ghost" size="sm" disabled={(page + 1) * result.pageSize >= result.total} onClick={() => setPage((current) => current + 1)} className="px-2 text-xs whitespace-nowrap min-h-[44px]">Next</Button>
           </div>
         </CardActions>
       </Card>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/app/lib/supabase";
 import { adminKeys, loadAdminSettings, loadSettingsAuditLog } from "@/features/admin/admin-queries";
-import { AlertDialog, Badge, Button, Card, CardActions, CardHeader } from "@/components/ui";
+import { AlertDialog, Badge, Button, Card, CardActions, CardHeader, Input, Select, Textarea } from "@/components/ui";
 
 type PlatformSetting = {
   id: string;
@@ -107,7 +107,7 @@ const durationOptions = [
 function humanize(value: string) {
   return value
     .replace(/_/g, " ")
-    .replace(/\b\w/g, character => character.toUpperCase());
+    .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
 function getSettingLabel(key: string) {
@@ -136,12 +136,12 @@ function getStringOptions(value: string) {
       { value: "automatic", label: "Automatic" },
     ];
   }
-  if (durationOptions.some(option => option.value === value)) return durationOptions;
+  if (durationOptions.some((option) => option.value === value)) return durationOptions;
   return null;
 }
 
 function getStringDisplayValue(value: string) {
-  return getStringOptions(value)?.find(option => option.value === value)?.label ?? value;
+  return getStringOptions(value)?.find((option) => option.value === value)?.label ?? value;
 }
 
 export default function AdminSettings() {
@@ -168,7 +168,7 @@ export default function AdminSettings() {
   const settings = settingsData?.settings ?? [];
   const auditLog = auditLogData?.entries ?? [];
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredSettings = settings.filter(setting => {
+  const filteredSettings = settings.filter((setting) => {
     if (!normalizedSearch) return true;
     return `${getSettingLabel(setting.key)} ${getSettingDescription(setting)}`.toLowerCase().includes(normalizedSearch);
   });
@@ -192,7 +192,7 @@ export default function AdminSettings() {
         queryClient.invalidateQueries({ queryKey: adminKeys.settings() }),
         queryClient.invalidateQueries({ queryKey: adminKeys.settingsAudit() }),
       ]);
-      setEditingId(current => current === variables.id ? null : current);
+      setEditingId((current) => (current === variables.id ? null : current));
       setEditValue("");
       setPendingConfirmation(null);
       setToast({ type: "success", message: "Setting saved successfully." });
@@ -227,13 +227,13 @@ export default function AdminSettings() {
     updateMutation.mutate({ id: setting.id, value: nextValue });
   };
 
-  if (settingsLoading) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading settings…</div>;
-  if (settingsError) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{settingsError.message}</p>;
+  if (settingsLoading) return <div className="p-6 text-sm text-[var(--color-ink)]/50">Loading settings…</div>;
+  if (settingsError) return <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger)]">{settingsError.message}</p>;
 
   const confirmationEnabling = pendingConfirmation?.value === "true";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <CardHeader
         title="Platform Settings"
         subtitle="Manage how the platform works. Your changes are saved individually and recorded in the audit log."
@@ -245,8 +245,8 @@ export default function AdminSettings() {
           role={toast.type === "error" ? "alert" : "status"}
           className={`fixed right-5 top-5 z-[60] max-w-sm rounded-lg border px-4 py-3 text-sm shadow-lg ${
             toast.type === "error"
-              ? "border-[#FCA5A5]/60 bg-[#FEF2F2] text-[#991B1B]"
-              : "border-[#62F8B3]/50 bg-[#F7F4EC] text-[#0D3C25]"
+              ? "border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] text-[var(--color-danger)]"
+              : "border-[var(--color-success)]/50 bg-[var(--color-cream)] text-[var(--color-ink)]"
           }`}
         >
           {toast.message}
@@ -254,40 +254,40 @@ export default function AdminSettings() {
       )}
 
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="block flex-1 text-xs font-semibold text-[#0D3C25]/70">
+        <label className="block flex-1 text-xs font-semibold text-[var(--color-ink)]/70">
           Search settings
           <input
             type="search"
             value={search}
-            onChange={event => setSearch(event.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name or description"
-            className="mt-1.5 h-11 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+            className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
           />
         </label>
-        <Button variant={showAuditLog ? "primary" : "ghost"} size="sm" onClick={() => setShowAuditLog(!showAuditLog)}>
+        <Button variant={showAuditLog ? "primary" : "ghost"} size="sm" onClick={() => setShowAuditLog(!showAuditLog)} className="min-h-[44px] h-10">
           {showAuditLog ? "Hide audit log" : "Show audit log"}
         </Button>
       </section>
 
       {showAuditLog && (
         <section className="space-y-3">
-          <h3 className="text-sm font-bold text-[#0D3C25]">Settings audit log</h3>
-          {auditLoading ? <p className="p-6 text-sm text-[#0D3C25]/50">Loading audit log…</p> : (
-            <Card>
-              {auditLog.length === 0 ? <p className="p-6 text-sm text-[#0D3C25]/60">No audit entries yet.</p> : (
-                <div className="divide-y divide-[#1E7A55]/20">
+          <h3 className="text-sm font-bold text-[var(--color-ink)]">Settings audit log</h3>
+          {auditLoading ? <p className="p-6 text-sm text-[var(--color-ink)]/50">Loading audit log…</p> : (
+            <Card className="bg-[var(--color-surface)]">
+              {auditLog.length === 0 ? <p className="p-6 text-sm text-[var(--color-ink)]/60">No audit entries yet.</p> : (
+                <div className="divide-y divide-[var(--color-border)]">
                   {auditLog.map((entry: SettingsAuditEntry) => (
                     <div key={entry.id} className="p-4">
-                      <p className="text-sm font-semibold text-[#0D3C25]">{getSettingLabel(entry.setting_key)}</p>
-                      <p className="mt-1 text-xs text-[#0D3C25]/60">
+                      <p className="text-sm font-semibold text-[var(--color-ink)]">{getSettingLabel(entry.setting_key)}</p>
+                      <p className="mt-1 text-xs text-[var(--color-ink)]/60">
                         Old: <span className="font-mono">{entry.old_value ?? "(empty)"}</span>
                         {" · "}
-                        New: <span className="font-mono text-[#0D3C25]">{entry.new_value}</span>
+                        New: <span className="font-mono text-[var(--color-ink)]">{entry.new_value}</span>
                       </p>
-                      <p className="mt-1 text-xs text-[#0D3C25]/50">
+                      <p className="mt-1 text-xs text-[var(--color-ink)]/50">
                         Changed by {entry.changer_email ?? entry.changed_by} · {new Date(entry.changed_at).toLocaleString()}
                       </p>
-                      {entry.change_reason && <p className="mt-1 text-xs text-[#0D3C25]/50">Reason: {entry.change_reason}</p>}
+                      {entry.change_reason && <p className="mt-1 text-xs text-[var(--color-ink)]/50">Reason: {entry.change_reason}</p>}
                     </div>
                   ))}
                 </div>
@@ -299,20 +299,20 @@ export default function AdminSettings() {
 
       <section className="space-y-4">
         <div>
-          <h3 className="text-sm font-bold text-[#0D3C25]">Settings</h3>
-          <p className="mt-1 text-xs text-[#0D3C25]/55">{filteredSettings.length} {filteredSettings.length === 1 ? "setting" : "settings"}</p>
+          <h3 className="text-sm font-bold text-[var(--color-ink)]">Settings</h3>
+          <p className="mt-1 text-xs text-[var(--color-ink)]/55">{filteredSettings.length} {filteredSettings.length === 1 ? "setting" : "settings"}</p>
         </div>
         {Object.keys(groupedSettings).length === 0 ? (
-          <Card className="p-6 text-sm text-[#0D3C25]/60">No settings match your search.</Card>
+          <Card className="p-6 text-sm text-[var(--color-ink)]/60">No settings match your search.</Card>
         ) : Object.entries(groupedSettings).map(([category, categorySettings]) => (
-          <Card key={category} className="overflow-hidden">
-            <div className="border-b border-[#1E7A55]/20 bg-[#F7F4EC] px-5 py-3">
-              <h4 className="text-sm font-semibold text-[#0D3C25]">
+          <Card key={category} className="overflow-hidden bg-[var(--color-surface)]">
+            <div className="border-b border-[var(--color-border)] bg-[var(--color-cream)] px-5 py-3">
+              <h4 className="text-sm font-semibold text-[var(--color-ink)]">
                 {categoryLabels[category] ?? humanize(category)}
               </h4>
             </div>
-            <div className="divide-y divide-[#1E7A55]/15">
-              {categorySettings.map(setting => {
+            <div className="divide-y divide-[var(--color-border)]/75">
+              {categorySettings.map((setting) => {
                 const label = getSettingLabel(setting.key);
                 const description = getSettingDescription(setting);
                 const unit = setting.value_type === "integer" ? getSettingUnit(setting) : null;
@@ -322,9 +322,9 @@ export default function AdminSettings() {
                 return (
                   <article key={setting.id} className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0 flex-1">
-                      <h5 className="text-base font-semibold text-[#0D3C25]">{label}</h5>
-                      <p className="mt-1 text-sm leading-5 text-[#0D3C25]/65">{description}</p>
-                      <p className="mt-1.5 truncate font-mono text-[11px] text-[#0D3C25]/40" title={setting.key}>{setting.key}</p>
+                      <h5 className="text-base font-semibold text-[var(--color-ink)]">{label}</h5>
+                      <p className="mt-1 text-sm leading-5 text-[var(--color-ink)]/65">{description}</p>
+                      <p className="mt-1.5 truncate font-mono text-[11px] text-[var(--color-ink)]/40" title={setting.key}>{setting.key}</p>
                     </div>
 
                     {setting.value_type === "boolean" ? (
@@ -336,72 +336,73 @@ export default function AdminSettings() {
                           aria-label={`${label}: ${setting.value === "true" ? "Enabled" : "Disabled"}`}
                           disabled={updateMutation.isPending}
                           onClick={() => toggleSetting(setting)}
-                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-wait disabled:opacity-60 ${
-                            setting.value === "true" ? "bg-[#1E7A55]" : "bg-[#0D3C25]/25"
+                          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60 ${
+                            setting.value === "true" ? "bg-[var(--color-pin)]" : "bg-[var(--color-ink)]/25"
                           }`}
                         >
-                          <span className={`inline-block h-5 w-5 rounded-full bg-[#F7F4EC] shadow transition-transform ${
+                          <span className={`inline-block h-5 w-5 rounded-full bg-[var(--color-cream)] shadow transition-transform ${
                             setting.value === "true" ? "translate-x-6" : "translate-x-1"
                           }`} />
                         </button>
-                        <span className="w-16 text-sm font-semibold text-[#0D3C25]">
+                        <span className="w-16 text-sm font-semibold text-[var(--color-ink)]">
                           {setting.value === "true" ? "Enabled" : "Disabled"}
                         </span>
                       </div>
                     ) : isEditing ? (
                       <form
                         className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-72 sm:flex-row sm:items-end"
-                        onSubmit={event => {
+                        onSubmit={(event) => {
                           event.preventDefault();
                           saveSetting(setting);
                         }}
                       >
                         {options ? (
-                          <label className="block flex-1 text-xs font-semibold text-[#0D3C25]/70">
+                          <label className="block flex-1 text-xs font-semibold text-[var(--color-ink)]/70">
                             Value
                             <select
                               aria-label={`${label} value`}
                               value={editValue}
-                              onChange={event => setEditValue(event.target.value)}
-                              className="mt-1.5 h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                              onChange={(event) => setEditValue(event.target.value)}
+                              className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                             >
-                              {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                              {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                             </select>
                           </label>
                         ) : (
-                          <label className="block min-w-0 flex-1 text-xs font-semibold text-[#0D3C25]/70">
+                          <label className="block min-w-0 flex-1 text-xs font-semibold text-[var(--color-ink)]/70">
                             Value
-                            <span className="mt-1.5 flex h-10 items-center overflow-hidden rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] focus-within:border-[#62F8B3] focus-within:ring-2 focus-within:ring-[#62F8B3]/20">
+                            <span className="mt-1.5 flex h-10 items-center overflow-hidden rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] focus-within:border-[var(--color-mint)] focus-within:ring-2 focus-within:ring-[var(--color-mint)]/20">
                               <input
                                 aria-label={`${label} value`}
                                 type={setting.value_type === "integer" ? "number" : "text"}
                                 step={setting.value_type === "integer" ? "1" : undefined}
                                 value={editValue}
-                                onChange={event => setEditValue(event.target.value)}
-                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-[#0D3C25] outline-none"
+                                onChange={(event) => setEditValue(event.target.value)}
+                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--color-ink)] outline-none"
                               />
-                              {unit && <span className="px-3 text-xs font-medium text-[#0D3C25]/55">{unit}</span>}
+                              {unit && <span className="px-3 text-xs font-medium text-[var(--color-ink)]/55">{unit}</span>}
                             </span>
                           </label>
                         )}
                         <CardActions className="!mt-0 shrink-0">
-                          <Button type="submit" variant="primary" size="sm" isLoading={updateMutation.isPending}>Save</Button>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => { setEditingId(null); setEditValue(""); }}>Cancel</Button>
+                          <Button type="submit" variant="primary" size="sm" isLoading={updateMutation.isPending} className="min-h-[44px] h-10">Save</Button>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => { setEditingId(null); setEditValue(""); }} className="min-h-[44px] h-10">Cancel</Button>
                         </CardActions>
                       </form>
                     ) : (
                       <div className="flex w-full shrink-0 items-center justify-between gap-4 sm:w-auto sm:justify-end">
-                        <p className="min-w-0 text-lg font-semibold text-[#0D3C25]">
+                        <p className="min-w-0 text-lg font-semibold text-[var(--color-ink)]">
                           {setting.value_type === "integer" && Number.isFinite(Number(setting.value))
                             ? Number(setting.value).toLocaleString()
                             : getStringDisplayValue(setting.value)}
-                          {unit && <span className="ml-1.5 text-sm font-medium text-[#0D3C25]/55">{unit}</span>}
+                          {unit && <span className="ml-1.5 text-sm font-medium text-[var(--color-ink)]/55">{unit}</span>}
                         </p>
                         <Button
                           variant="ghost"
                           size="sm"
                           disabled={updateMutation.isPending}
                           onClick={() => { setEditingId(setting.id); setEditValue(setting.value); }}
+                          className="min-h-[44px] h-10"
                         >
                           Edit
                         </Button>
@@ -429,8 +430,8 @@ export default function AdminSettings() {
             ? "People may not be able to use the platform while maintenance mode is on. Continue?"
             : "People will be able to use the platform again. Continue?"
           : confirmationEnabling
-            ? "New people will be able to create accounts. Continue?"
-            : "New account registrations will be closed. Continue?"}
+          ? "New people will be able to create accounts. Continue?"
+          : "New account registrations will be closed. Continue?"}
         confirmText={confirmationEnabling ? "Confirm change" : "Turn off"}
         variant={confirmationEnabling && pendingConfirmation?.key === "maintenance_mode" ? "danger" : "primary"}
         isLoading={updateMutation.isPending}

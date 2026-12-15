@@ -50,6 +50,16 @@ async function uploadBadge(id: string, file: File) {
   return path;
 }
 
+const statusBadgeVariant = (status: string) => {
+  switch (status) {
+    case "verified": return "success";
+    case "pending": return "warning";
+    case "suspended": return "danger";
+    case "revoked": return "default";
+    default: return "default";
+  }
+};
+
 export default function AdminOrganizations() {
   const queryClient = useQueryClient();
   const { data: organizations, isLoading, error } = useQuery({ queryKey: ["admin", "organizations"], queryFn: loadOrganizations });
@@ -96,69 +106,64 @@ export default function AdminOrganizations() {
     event.target.value = "";
   };
 
-  const statusBadgeVariant = (status: string) => {
-    switch (status) {
-      case "verified": return "success";
-      case "pending": return "warning";
-      case "suspended": return "danger";
-      case "revoked": return "default";
-      default: return "default";
-    }
-  };
-
-  if (isLoading) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading organizations…</div>;
-  if (error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{error.message}</p>;
+  if (isLoading) return <div className="p-6 text-sm text-[var(--color-ink)]/50">Loading organizations…</div>;
+  if (error) return <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger)]">{error.message}</p>;
 
   return (
-    <div className="space-y-5">
-      <section>
-        <p className="text-xs font-bold uppercase tracking-widest text-[#1E7A55]">Administration</p>
-        <h2 className="mt-1 text-2xl font-bold text-[#0D3C25] text-balance">Organization verification</h2>
-        <p className="mt-2 text-sm text-[#0D3C25]/70 text-pretty">Manage organization verification status and badges. Verified organizations show a badge next to their name across the platform.</p>
+    <div className="space-y-6">
+      <section aria-labelledby="organizations-heading">
+        <p id="organizations-heading" className="sr-only">Organization verification</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] text-balance">Organization verification</h1>
+        <p className="mt-2 text-sm text-[var(--color-ink)]/70 text-pretty">Manage organization verification status and badges. Verified organizations show a badge next to their name across the platform.</p>
       </section>
 
-      {errorMessage && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-3 text-sm text-[#EF4444]">{errorMessage}</p>}
-      {successMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 p-3 text-sm text-[#0D3C25]">{successMessage}</p>}
+      {errorMessage && <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger)]">{errorMessage}</p>}
+      {successMessage && <p role="status" className="rounded-md border border-[var(--color-success)]/40 bg-[var(--color-success-bg)] p-3 text-sm text-[var(--color-ink)]">{successMessage}</p>}
 
       <section className="space-y-3">
-        {organizations?.length === 0 && <p className="text-sm text-[#0D3C25]/60">No organizations registered yet.</p>}
+        {organizations?.length === 0 && <p className="text-sm text-[var(--color-ink)]/60">No organizations registered yet.</p>}
         {organizations?.map((org) => (
-          <Card key={org.id}>
-            <CardHeader
-              title={org.canonical_name}
-              badge={<Badge variant={statusBadgeVariant(org.verification_status)} size="sm">{org.verification_status}</Badge>}
-            />
-            <CardMeta>
-              <CardMetaItem label="Type" value={org.organization_type} />
-              <CardMetaItem label="Jurisdiction" value={org.jurisdiction_code ?? "—"} />
-              <CardMetaItem label="Created" value={new Date(org.created_at).toLocaleDateString()} />
-              {org.verified_at && <CardMetaItem label="Verified" value={new Date(org.verified_at).toLocaleDateString()} />}
-            </CardMeta>
+          <Card key={org.id} className="bg-[var(--color-surface)]">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <CardHeader
+                  title={org.canonical_name}
+                  badge={<Badge variant={statusBadgeVariant(org.verification_status)} size="sm">{org.verification_status}</Badge>}
+                />
+                <CardMeta>
+                  <CardMetaItem label="Type" value={org.organization_type} />
+                  <CardMetaItem label="Jurisdiction" value={org.jurisdiction_code ?? "—"} />
+                  <CardMetaItem label="Created" value={new Date(org.created_at).toLocaleDateString()} />
+                  {org.verified_at && <CardMetaItem label="Verified" value={new Date(org.verified_at).toLocaleDateString()} />}
+                </CardMeta>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                  {org.verification_status !== "verified" && (
+                    <Button variant="success" size="sm" onClick={() => handleVerify(org.id, "verified")} className="min-w-[44px] h-10 flex-1 sm:flex-none">Verify</Button>
+                  )}
+                  {org.verification_status === "verified" && (
+                    <>
+                      <Button variant="warning" size="sm" onClick={() => handleVerify(org.id, "suspended")} className="min-w-[44px] h-10 flex-1 sm:flex-none">Suspend</Button>
+                      <Button variant="danger" size="sm" onClick={() => handleVerify(org.id, "revoked")} className="min-w-[44px] h-10 flex-1 sm:flex-none">Revoke</Button>
+                    </>
+                  )}
 
-            <CardActions>
-              {org.verification_status !== "verified" && (
-                <Button variant="success" size="sm" onClick={() => handleVerify(org.id, "verified")}>Verify</Button>
-              )}
-              {org.verification_status === "verified" && (
-                <>
-                  <Button variant="warning" size="sm" onClick={() => handleVerify(org.id, "suspended")}>Suspend</Button>
-                  <Button variant="danger" size="sm" onClick={() => handleVerify(org.id, "revoked")}>Revoke</Button>
-                </>
-              )}
-
-              {org.badge_asset_url ? (
-                <div className="flex items-center gap-2">
-                  <Tag variant="outlined">Badge uploaded</Tag>
-                  <input type="file" accept="image/*" onChange={(e) => handleBadgeUpload(org.id, e)} className="sr-only" id={`badge-${org.id}`} />
-                  <label htmlFor={`badge-${org.id}`} className="h-9 rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25]/70 hover:bg-[#0D3C25]/5 cursor-pointer">Change badge</label>
+                  {org.badge_asset_url ? (
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <Tag variant="outlined" size="sm">Badge uploaded</Tag>
+                      <input type="file" accept="image/*" onChange={(e) => handleBadgeUpload(org.id, e)} className="sr-only" id={`badge-${org.id}`} />
+                      <label htmlFor={`badge-${org.id}`} className="min-h-[44px] h-10 rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-xs font-semibold text-[var(--color-ink)]/70 hover:bg-[var(--color-ink)]/5 cursor-pointer flex items-center justify-center">Change badge</label>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <input type="file" accept="image/*" onChange={(e) => handleBadgeUpload(org.id, e)} className="sr-only" id={`badge-${org.id}`} />
+                      <label htmlFor={`badge-${org.id}`} className="min-h-[44px] h-10 rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-xs font-semibold text-[var(--color-ink)]/70 hover:bg-[var(--color-ink)]/5 cursor-pointer flex items-center justify-center flex-1">Upload badge</label>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <input type="file" accept="image/*" onChange={(e) => handleBadgeUpload(org.id, e)} className="sr-only" id={`badge-${org.id}`} />
-                  <label htmlFor={`badge-${org.id}`} className="h-9 rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25]/70 hover:bg-[#0D3C25]/5 cursor-pointer">Upload badge</label>
-                </div>
-              )}
-            </CardActions>
+              </div>
+            </div>
           </Card>
         ))}
       </section>

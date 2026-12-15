@@ -4,23 +4,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../app/lib/supabase";
 import { adminKeys, loadAdminApprovals } from "./admin-queries";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Input, Textarea, Badge } from "../../components/ui";
-
-type RegistrationApplication = {
-  id: string;
-  auth_user_id: string;
-  portal: string;
-  email: string;
-  full_name: string;
-  organization_name: string | null;
-  organization_type: string | null;
-  occupation: string | null;
-  status: string;
-  review_notes: string | null;
-  submitted_at: string;
-  verificationDocumentUrl: string | null;
-  verificationDocumentUnavailable: boolean;
-};
+import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Textarea, Badge } from "../../components/ui";
 
 export default function AdminApprovals() {
   const queryClient = useQueryClient();
@@ -59,25 +43,25 @@ export default function AdminApprovals() {
     reviewMutation.mutate({ id, status: reviewAction, notes: reviewNotes.trim() });
   };
 
-  if (isLoading) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading approvals…</div>;
-  if (error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{error.message}</p>;
+  if (isLoading) return <div className="p-6 text-sm text-[var(--color-ink)]/50">Loading approvals…</div>;
+  if (error) return <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger)]">{error.message}</p>;
   const applications = data?.applications ?? [];
 
   return (
     <div className="space-y-5">
-      <section>
-        <p className="text-xs font-bold uppercase tracking-widest text-[#1E7A55]">Administration</p>
-        <h2 className="mt-1 text-2xl font-bold text-[#0D3C25] text-balance">Registration approvals</h2>
-        <p className="mt-2 text-sm text-[#0D3C25]/70 text-pretty">Review pending registration applications. Every decision is recorded and the applicant is notified.</p>
+      <section aria-labelledby="approvals-heading">
+        <p id="approvals-heading" className="sr-only">Registration approvals</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] text-balance">Registration approvals</h1>
+        <p className="mt-2 text-sm text-[var(--color-ink)]/70 text-pretty">Review pending registration applications. Every decision is recorded and the applicant is notified.</p>
       </section>
 
-      {errorMessage && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-3 text-sm text-[#EF4444]">{errorMessage}</p>}
-      {successMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 p-3 text-sm text-[#0D3C25]">{successMessage}</p>}
+      {errorMessage && <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger)]">{errorMessage}</p>}
+      {successMessage && <p role="status" className="rounded-md border border-[var(--color-success)]/40 bg-[var(--color-success-bg)] p-3 text-sm text-[var(--color-ink)]">{successMessage}</p>}
 
       <section className="space-y-3">
-        {applications.length === 0 && <p className="text-sm text-[#0D3C25]/60">No pending applications.</p>}
+        {applications.length === 0 && <p className="text-sm text-[var(--color-ink)]/60">No pending applications.</p>}
         {applications.filter((a) => a.status === "pending").map((app) => (
-          <Card key={app.id}>
+          <Card key={app.id} className="bg-[var(--color-surface)]">
             <CardHeader
               title={app.full_name}
               badge={<Badge variant="info" size="sm">{app.portal === "student" ? "Student" : "Professional / Organisation"}</Badge>}
@@ -90,43 +74,44 @@ export default function AdminApprovals() {
             </CardMeta>
 
             {reviewingId === app.id ? (
-              <Card>
+              <div className="space-y-3 pt-3 border-t border-[var(--color-border)]">
                 <Textarea
                   label="Review notes (required)"
                   id={`review-notes-${app.id}`}
                   value={reviewNotes}
                   onChange={(e) => setReviewNotes(e.target.value)}
                   placeholder="Reason for approval or rejection"
-                  className="mb-3"
                   rows={3}
                 />
-                <div className="flex items-center gap-4 mb-3">
-                  <label className="flex items-center gap-1 text-sm text-[#0D3C25]/70">
-                    <input type="radio" name={`action-${app.id}`} value="approved" checked={reviewAction === "approved"} onChange={() => setReviewAction("approved")} className="text-[#0D3C25] focus:ring-[#62F8B3]" />
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center gap-1 text-sm text-[var(--color-ink)]/70">
+                    <input type="radio" name={`action-${app.id}`} value="approved" checked={reviewAction === "approved"} onChange={() => setReviewAction("approved")} className="h-4 w-4 text-[var(--color-ink)] focus:ring-[var(--color-mint)]" />
                     Approve
                   </label>
-                  <label className="flex items-center gap-1 text-sm text-[#0D3C25]/70">
-                    <input type="radio" name={`action-${app.id}`} value="rejected" checked={reviewAction === "rejected"} onChange={() => setReviewAction("rejected")} className="text-[#0D3C25] focus:ring-[#62F8B3]" />
+                  <label className="flex items-center gap-1 text-sm text-[var(--color-ink)]/70">
+                    <input type="radio" name={`action-${app.id}`} value="rejected" checked={reviewAction === "rejected"} onChange={() => setReviewAction("rejected")} className="h-4 w-4 text-[var(--color-ink)] focus:ring-[var(--color-mint)]" />
                     Reject
                   </label>
                 </div>
                 <CardActions>
-                  <Button variant="primary" onClick={() => handleReview(app.id)}>Submit review</Button>
-                  <Button variant="ghost" onClick={() => setReviewingId(null)}>Cancel</Button>
+                  <Button variant="primary" onClick={() => handleReview(app.id)} className="min-w-[44px] h-10">Submit review</Button>
+                  <Button variant="ghost" onClick={() => setReviewingId(null)} className="min-w-[44px] h-10">Cancel</Button>
                 </CardActions>
-              </Card>
+              </div>
             ) : (
               <CardActions>
-                <Button variant="primary" size="sm" onClick={() => setReviewingId(app.id)}>Review</Button>
+                <Button variant="primary" size="sm" onClick={() => setReviewingId(app.id)} className="min-w-[44px] h-10">Review</Button>
               </CardActions>
             )}
 
             {app.verificationDocumentUrl ? (
-              <Button variant="primary" size="sm" onClick={() => { const url = app.verificationDocumentUrl; if (url) window.open(url, "_blank", "noopener"); }} className="mt-3">
-                Open verification document
-              </Button>
+              <div className="pt-3 border-t border-[var(--color-border)]">
+                <Button variant="primary" size="sm" onClick={() => { const url = app.verificationDocumentUrl; if (url) window.open(url, "_blank", "noopener"); }} className="min-w-[44px] h-10">
+                  Open verification document
+                </Button>
+              </div>
             ) : app.verificationDocumentUnavailable ? (
-              <p role="alert" className="mt-3 rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-2 text-xs text-[#EF4444]">Verification document could not be loaded.</p>
+              <p role="alert" className="mt-3 rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-2 text-xs text-[var(--color-danger)]">Verification document could not be loaded.</p>
             ) : null}
           </Card>
         ))}

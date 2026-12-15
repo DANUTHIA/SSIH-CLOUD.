@@ -136,21 +136,21 @@ export default function AdminCategories() {
     deleteMutation.mutate(id);
   };
 
-  if (isLoading) return <div className="p-6 text-sm text-[#0D3C25]/50">Loading categories…</div>;
-  if (error) return <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-4 text-sm text-[#EF4444]">{error.message}</p>;
+  if (isLoading) return <div className="p-6 text-sm text-[var(--color-ink)]/50">Loading categories…</div>;
+  if (error) return <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger)]">{error.message}</p>;
 
   return (
-    <div className="space-y-5">
-      <section>
-        <p className="text-xs font-bold uppercase tracking-widest text-[#1E7A55]">Administration</p>
-        <h2 className="mt-1 text-2xl font-bold text-[#0D3C25] text-balance">Category / Theme Management</h2>
-        <p className="mt-2 text-sm text-[#0D3C25]/70 text-pretty">Manage the theme tree. Level 1 = Themes, Level 2 = Sub-themes. Retire categories with datasets only after reassignment.</p>
+    <div className="space-y-6">
+      <section aria-labelledby="categories-heading">
+        <p id="categories-heading" className="sr-only">Category / Theme Management</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] text-balance">Category / Theme Management</h1>
+        <p className="mt-2 text-sm text-[var(--color-ink)]/70 text-pretty">Manage the theme tree. Level 1 = Themes, Level 2 = Sub-themes. Retire categories with datasets only after reassignment.</p>
       </section>
 
-      {errorMessage && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-3 text-sm text-[#EF4444]">{errorMessage}</p>}
-      {successMessage && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 p-3 text-sm text-[#0D3C25]">{successMessage}</p>}
+      {errorMessage && <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger)]">{errorMessage}</p>}
+      {successMessage && <p role="status" className="rounded-md border border-[var(--color-success)]/40 bg-[var(--color-success-bg)] p-3 text-sm text-[var(--color-ink)]">{successMessage}</p>}
 
-      <Card>
+      <Card className="bg-[var(--color-surface)]">
         <CardHeader title="Add new category" />
         <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-3">
           <Input
@@ -169,16 +169,16 @@ export default function AdminCategories() {
             options={[{ value: "", label: "— Level 1 Theme —" }, ...themeCategories.map((t) => ({ value: t.id, label: t.name }))]}
           />
           <CardActions>
-            <Button variant="primary" type="submit">Add category</Button>
+            <Button variant="primary" type="submit" className="min-h-[44px] h-10">Add category</Button>
           </CardActions>
         </form>
       </Card>
 
       <section className="space-y-4">
-        <h3 className="text-sm font-bold text-[#0D3C25]">Theme tree</h3>
-        {themeCategories.length === 0 && <p className="text-sm text-[#0D3C25]/60">No themes yet. Add your first theme above.</p>}
+        <h3 className="text-sm font-bold text-[var(--color-ink)]">Theme tree</h3>
+        {themeCategories.length === 0 && <p className="text-sm text-[var(--color-ink)]/60">No themes yet. Add your first theme above.</p>}
         {themeCategories.map((theme) => (
-          <Card key={theme.id} className="bg-[#F7F4EC]">
+          <Card key={theme.id} className="bg-[var(--color-cream)]">
             <CategoryNode
               category={theme}
               isTheme={true}
@@ -226,35 +226,35 @@ function CategoryNode({ category, isTheme, onEdit, onUpdate, onRetire, onDelete,
               label=""
             />
             <CardActions>
-              <Button variant="primary" size="sm" onClick={() => onUpdate(category.id, editName.trim())}>Save</Button>
-              <Button variant="ghost" size="sm" onClick={() => onEdit(null)}>Cancel</Button>
+              <Button variant="primary" size="sm" onClick={() => onUpdate(category.id, editName.trim())} className="min-h-[44px] h-10">Save</Button>
+              <Button variant="ghost" size="sm" onClick={() => onEdit(null)} className="min-h-[44px] h-10">Cancel</Button>
             </CardActions>
           </>
         ) : (
           <>
-            <span className={`font-semibold ${isTheme ? "text-[#0D3C25]" : "text-[#0D3C25]/70"}`}>{category.name}</span>
+            <span className={`font-semibold ${isTheme ? "text-[var(--color-ink)]" : "text-[var(--color-ink)]/70"}`}>{category.name}</span>
             <Badge variant="info" size="sm">{category.dataset_count} datasets</Badge>
             {category.sub_theme_count > 0 && <Badge variant="info" size="sm">{category.sub_theme_count} sub-themes</Badge>}
             {category.retired && <Badge variant="warning" size="sm">Retired</Badge>}
             <CardActions className="gap-1">
-              <Button variant="ghost" size="sm" onClick={() => onEdit(category.id)}>Rename</Button>
-              <Button variant={category.retired ? "success" : "warning"} size="sm" onClick={() => onRetire(category.id, !category.retired, category.dataset_count)}>
+              <Button variant="ghost" size="sm" onClick={() => onEdit(category.id)} className="min-h-[44px] h-10">Rename</Button>
+              <Button variant={category.retired ? "success" : "warning"} size="sm" onClick={() => onRetire(category.id, !category.retired, category.dataset_count)} className="min-h-[44px] h-10">
                 {category.retired ? "Un-retire" : "Retire"}
               </Button>
-              <Button variant="danger" size="sm" onClick={() => onDelete(category.id, category.dataset_count)}>Delete</Button>
+              <Button variant="danger" size="sm" onClick={() => onDelete(category.id, category.dataset_count)} className="min-h-[44px] h-10">Delete</Button>
             </CardActions>
           </>
         )}
       </div>
       {children.length > 0 && (
-        <div className="ml-6 border-l-2 border-[#1E7A55]/20 pl-4 space-y-2">
+        <div className="ml-6 border-l-2 border-[var(--color-pin)]/20 pl-4 space-y-2">
           {children.map((child) => (
             <CategoryNode key={child.id} category={child} isTheme={false} onEdit={onEdit} onUpdate={onUpdate} onRetire={onRetire} onDelete={onDelete} editingId={editingId} editName={editName} setEditName={setEditName} allCategories={allCategories} />
           ))}
         </div>
       )}
       {!isTheme && children.length === 0 && (
-        <Button variant="ghost" size="sm" onClick={() => onEdit(category.id)}>Add sub-theme</Button>
+        <Button variant="ghost" size="sm" onClick={() => onEdit(category.id)} className="min-h-[44px] h-10">Add sub-theme</Button>
       )}
     </div>
   );
