@@ -5,13 +5,18 @@ import WorkspaceShell from "../../components/WorkspaceShell";
 
 const MapDigitizer = dynamic(() => import("./MapDigitizer"), {
   ssr: false,
-  loading: () => <div className="flex h-screen items-center justify-center">Loading Spatial Environment...</div>,
+  loading: () => (
+    <div className="flex h-[calc(100dvh-4rem)] w-full flex-col items-center justify-center bg-[#F7F4EC] text-[#0D3C25]" role="status" aria-live="polite">
+      <span className="h-6 w-6 animate-pulse rounded-full bg-[#1E7A55]/20" aria-hidden="true" />
+      <p className="mt-3 text-sm font-medium">Loading Spatial Environment...</p>
+    </div>
+  ),
 });
 
 export default function MapViewerPage() {
   return (
     <WorkspaceShell compact>
-      <div className="h-[calc(100dvh-4rem)] min-h-0 w-full">
+      <div className="h-[calc(100dvh-4rem)] min-h-0 w-full overflow-hidden">
         <MapDigitizer inWorkspace />
       </div>
     </WorkspaceShell>

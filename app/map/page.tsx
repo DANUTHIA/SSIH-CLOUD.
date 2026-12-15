@@ -163,52 +163,52 @@ function MapContent() {
 
   return (
     <WorkspaceShell compact>
-    <div className="flex h-[calc(100dvh-4rem)] min-h-0 flex-col bg-[#f3f6fa] lg:flex-row">
-      <div className="flex h-[48%] w-full shrink-0 flex-col border-b border-[#cbd5e1] bg-white lg:h-full lg:w-[340px] lg:border-b-0 lg:border-r">
-        <div className="border-b border-[#e2e8f0] p-5">
+    <div className="flex h-[calc(100dvh-4rem)] min-h-0 flex-col bg-[#F7F4EC] lg:flex-row">
+      <div className="flex h-[48%] w-full shrink-0 flex-col border-b border-[#1E7A55]/20 bg-[#F7F4EC] lg:h-full lg:w-[340px] lg:border-b-0 lg:border-r">
+        <div className="border-b border-[#1E7A55]/20 p-5">
           <button 
             onClick={() => router.push('/dashboard')}
-            className="mb-4 flex items-center text-xs font-semibold text-[#006194] hover:text-[#00527c]"
+            className="mb-4 flex min-h-[44px] items-center text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
           >
             ← Back to Database
           </button>
-          <h2 className="text-base font-bold leading-tight text-[#0b1c30]">Spatial overlay viewer</h2>
-          <p className="mt-1 text-[10px] uppercase tracking-wide text-[#64748b]">PostGIS spatial record</p>
+          <h2 className="text-base font-bold leading-tight text-[#0D3C25]">Spatial overlay viewer</h2>
+          <p className="mt-1 text-xs text-[#0D3C25]/60">PostGIS spatial record</p>
         </div>
         
         <div className="flex-1 overflow-y-auto p-5">
           {docData && (
-            <div className="mb-5 border border-[#dbe3eb] bg-[#f8fafc] p-3">
-              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wide text-[#64748b]">Active target</h3>
-              <p className="text-xs font-semibold text-[#0f172a]">{docData.title}</p>
-              <p className="mt-1 text-[10px] text-[#526174]">{docData.county} · {docData.category}</p>
+            <div className="mb-5 border border-[#1E7A55]/20 bg-[#F7F4EC] p-3">
+              <h3 className="mb-2 text-xs font-semibold text-[#0D3C25]/60">Active target</h3>
+              <p className="text-xs font-semibold text-[#0D3C25]">{docData.title}</p>
+              <p className="mt-1 text-xs text-[#0D3C25]/60">{docData.county} · {docData.category}</p>
             </div>
           )}
 
-          <h3 className="mb-3 text-[10px] font-bold uppercase tracking-wide text-[#64748b]">Overlay controls</h3>
+          <h3 className="mb-3 text-xs font-semibold text-[#0D3C25]/60">Overlay controls</h3>
           <button 
             onClick={loadCorridors}
-            className="mb-3 w-full border border-[#f2d5a5] bg-[#fff8e9] px-3 py-2.5 text-xs font-semibold text-[#9a5c00] transition-colors hover:bg-[#fff1d2]"
+            className="mb-3 min-h-[44px] w-full border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25] transition-colors hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
           >
             Overlay KeNHA Road Reserves
           </button>
           
           <button 
             onClick={runEncroachmentCheck}
-            className="mb-3 w-full border border-[#f2d5a5] bg-[#fff8e9] px-3 py-2.5 text-xs font-semibold text-[#9a5c00] transition-colors hover:bg-[#fff1d2]"
+            className="mb-3 min-h-[44px] w-full border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25] transition-colors hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
           >
-            Run Encroachment Check (ST_Intersects)
+            Run Encroachment Check
           </button>
         </div>
 
-        <div className="border-t border-[#e2e8f0] bg-[#f8fafc] p-4 text-[11px] leading-relaxed">
-          <span className={status.includes('Error') || status.includes('⚠️') ? 'text-[#9a5c00]' : 'text-[#28704c]'}>
-            <span className="font-bold uppercase tracking-wide">Status · </span>{status}
+        <div className="border-t border-[#1E7A55]/20 bg-[#F7F4EC] p-4 text-xs leading-relaxed">
+          <span className={status.includes('Error') || status.includes('Warning') ? 'text-[#991B1B]' : 'text-[#1E7A55]'}>
+            <span className="font-semibold">Status · </span>{status}
           </span>
         </div>
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-[#e5ece8]">
+      <div className="relative min-h-0 flex-1 bg-[#F7F4EC]">
         <div ref={mapRef} className="absolute inset-0" />
       </div>
     </div>
