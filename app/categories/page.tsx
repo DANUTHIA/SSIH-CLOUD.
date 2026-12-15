@@ -102,53 +102,57 @@ function CategoryContent() {
       <main className="min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[1500px]">
           <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-sm">
-            <Link href="/dashboard" className="text-[#1E7A55] hover:text-[#0D3C25] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Catalogue</Link>
-            <span className="text-[#0D3C25]/40">/</span>
-            <Link href={`/categories?theme=${themeId}`} className="text-[#1E7A55] hover:text-[#0D3C25] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">{selectedTheme?.name ?? "Categories"}</Link>
+            <Link href="/dashboard" className="text-[var(--color-pin)] hover:text-[var(--color-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]">Catalogue</Link>
+            <span className="text-[var(--color-ink)]/40">/</span>
+            <Link href={`/categories?theme=${themeId}`} className="text-[var(--color-pin)] hover:text-[var(--color-ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]">{selectedTheme?.name ?? "Categories"}</Link>
             {subThemeId && (
               <>
-                <span className="text-[#0D3C25]/40">/</span>
-                <span className="text-[#0D3C25] font-semibold">{selectedSubTheme?.name}</span>
+                <span className="text-[var(--color-ink)]/40">/</span>
+                <span className="text-[var(--color-ink)] font-semibold">{selectedSubTheme?.name}</span>
               </>
             )}
           </nav>
 
           <section className="mb-6">
-            <h1 className="text-2xl font-bold text-[#0D3C25] text-balance">{selectedTheme?.name ?? "Browse by Theme"}</h1>
-            {selectedSubTheme && <p className="mt-1 text-sm text-[#0D3C25]/70 text-pretty">{selectedSubTheme.name}</p>}
+            <h1 className="text-2xl font-bold text-[var(--color-ink)] text-balance">{selectedTheme?.name ?? "Browse by Theme"}</h1>
+            {selectedSubTheme && <p className="mt-1 text-sm text-[var(--color-ink)]/70 text-pretty">{selectedSubTheme.name}</p>}
           </section>
 
           {selectedTheme && !subThemeId && (
-            <section className="mb-6">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-[#0D3C25]/50 mb-3">Sub-themes</h2>
+            <section className="mb-6" aria-label="Sub-themes">
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-[var(--color-ink)]/50">Sub-themes</h2>
               {selectedTheme.subThemes.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {selectedTheme.subThemes.map((sub) => (
-                    <Link key={sub.id} href={`/categories?theme=${themeId}&subTheme=${sub.id}`} className="border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl p-4 hover:border-[#62F8B3]/40 hover:shadow-[0_12px_35px_-28px_rgba(13,60,37,0.15)] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
-                      <h3 className="font-semibold text-[#0D3C25] text-balance">{sub.name}</h3>
-                      <p className="mt-1 text-xs text-[#0D3C25]/60">Browse datasets</p>
-                    </Link>
+                    <Card key={sub.id} className="hover:border-[var(--color-accent)]/40 transition-colors">
+                      <Link href={`/categories?theme=${themeId}&subTheme=${sub.id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]">
+                        <h3 className="font-semibold text-[var(--color-ink)] text-balance">{sub.name}</h3>
+                        <p className="mt-1 text-xs text-[var(--color-ink)]/60">Browse datasets</p>
+                      </Link>
+                    </Card>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-[#0D3C25]/60">No sub-themes for this theme.</p>
+                <Card>
+                  <p className="text-sm text-[var(--color-ink)]/60">No sub-themes for this theme.</p>
+                </Card>
               )}
             </section>
           )}
 
-          {error && <p role="alert" className="mb-4 rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] p-3 text-sm text-[#EF4444]">{error}</p>}
-          {isLoading && <p className="text-sm text-[#0D3C25]/50">Loading datasets…</p>}
+          {error && <p role="alert" className="mb-4 rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger)]">{error}</p>}
+          {isLoading && <p className="text-sm text-[var(--color-ink)]/50">Loading datasets…</p>}
 
           {!isLoading && !error && (
             <section className="space-y-3" aria-label="Datasets">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#0D3C25]">Datasets</h2>
-                <span className="text-xs text-[#0D3C25]/50 tabular-nums">{datasets.length} records</span>
+                <h2 className="text-sm font-bold text-[var(--color-ink)]">Datasets</h2>
+                <span className="text-xs text-[var(--color-ink)]/50 tabular-nums">{datasets.length} records</span>
               </div>
               {datasets.length === 0 ? (
-                <Card className="border-dashed border-[#1E7A55]/30">
-                  <p className="text-sm text-[#0D3C25]/70 text-center py-10">No datasets in this category yet.</p>
-                  <Link href="/data-wanted" className="mt-3 inline-block text-sm font-semibold text-[#1E7A55] underline hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">Post a data request on the Data Wanted board</Link>
+                <Card className="border-dashed border-[var(--color-pin)]/30">
+                  <p className="text-sm text-[var(--color-ink)]/70 text-center py-10">No datasets in this category yet.</p>
+                  <Link href="/data-wanted" className="mt-3 inline-block text-sm font-semibold text-[var(--color-pin)] underline hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]">Post a data request on the Data Wanted board</Link>
                 </Card>
               ) : (
                 datasets.map((dataset) => (
@@ -161,7 +165,7 @@ function CategoryContent() {
                         </Badge>
                       }
                     />
-                    <p className="mt-2 text-sm leading-5 text-[#0D3C25]/70 text-pretty">{dataset.description}</p>
+                    <p className="mt-2 text-sm leading-5 text-[var(--color-ink)]/70 text-pretty">{dataset.description}</p>
                     <CardMeta>
                       <CardMetaItem label="Document type" value={dataset.document_type} />
                       <CardMetaItem label="Year" value={dataset.year} tabular />
@@ -185,7 +189,7 @@ function CategoryContent() {
 
 export default function CategoryPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-[#0D3C25]/50">Loading category…</div>}>
+    <Suspense fallback={<div className="p-8 text-[var(--color-ink)]/50">Loading category…</div>}>
       <CategoryContent />
     </Suspense>
   );

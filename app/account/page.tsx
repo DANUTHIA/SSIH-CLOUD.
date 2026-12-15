@@ -219,7 +219,7 @@ export default function AccountSettingsPage() {
         };
       });
       setEditingDatasetId(null);
-    } catch (err) {
+    } catch (err: unknown) {
       setError(`Save failed: ${err instanceof Error ? err.message : "unknown error"}`);
     } finally {
       setEditSaving(false);
@@ -228,7 +228,7 @@ export default function AccountSettingsPage() {
 
   if (loading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#F7F4EC] p-6 text-sm text-[#0D3C25]/60">
+      <main className="flex min-h-dvh items-center justify-center bg-[var(--color-cream)] p-6 text-[var(--color-ink)]/60">
         <Card className="max-w-md">Loading account settings…</Card>
       </main>
     );
@@ -236,12 +236,12 @@ export default function AccountSettingsPage() {
 
   if (error) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#F7F4EC] p-6 text-[#0D3C25]">
-        <Card className="w-full max-w-md border-[#FCA5A5]/60 bg-[#FEF2F2]">
+      <main className="flex min-h-dvh items-center justify-center bg-[var(--color-cream)] p-6 text-[var(--color-ink)]">
+        <Card className="w-full max-w-md border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)]">
           <CardHeader title="Error" badge={<Badge variant="danger" size="sm">Error</Badge>} />
-          <p className="text-sm text-[#EF4444]">{error}</p>
+          <p className="text-sm text-[var(--color-danger)]">{error}</p>
           <CardActions>
-            <Link href="/dashboard" className="text-sm font-semibold text-[#1E7A55] underline hover:text-[#0D3C25]">Return to dashboard</Link>
+            <Link href="/dashboard" className="text-sm font-semibold text-[var(--color-success)] underline hover:text-[var(--color-ink)]">Return to dashboard</Link>
           </CardActions>
         </Card>
       </main>
@@ -250,12 +250,12 @@ export default function AccountSettingsPage() {
 
   if (!data) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[#F7F4EC] p-6 text-[#0D3C25]">
+      <main className="flex min-h-dvh items-center justify-center bg-[var(--color-cream)] p-6 text-[var(--color-ink)]">
         <Card className="w-full max-w-md">
           <CardHeader title="No account data" />
-          <p className="text-sm text-[#0D3C25]/70">Unable to load your personal data.</p>
+          <p className="text-sm text-[var(--color-ink)]/70">Unable to load your personal data.</p>
           <CardActions>
-            <Link href="/dashboard" className="text-sm font-semibold text-[#1E7A55] underline hover:text-[#0D3C25]">Return to dashboard</Link>
+            <Link href="/dashboard" className="text-sm font-semibold text-[var(--color-success)] underline hover:text-[var(--color-ink)]">Return to dashboard</Link>
           </CardActions>
         </Card>
       </main>
@@ -263,19 +263,22 @@ export default function AccountSettingsPage() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#F7F4EC] px-5 py-10 text-[#0D3C25] sm:px-8">
-      <section className="mx-auto max-w-3xl">
+    <main className="min-h-dvh bg-[var(--color-cream)] px-4 py-8 text-[var(--color-ink)] sm:px-8">
+      <div className="mx-auto flex max-w-3xl flex-col gap-4">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">Account settings</p>
+        <h1 className="text-2xl font-bold text-balance">Your account</h1>
+
         <Card>
           <CardHeader
             title="Account settings"
-            subtitle={<Link href="/dashboard" className="text-xs font-semibold text-[#1E7A55] hover:text-[#0D3C25] underline">Back to dashboard</Link>}
+            subtitle={<Link href="/dashboard" className="text-xs font-semibold text-[var(--color-pin)] hover:text-[var(--color-ink)] underline">Back to dashboard</Link>}
           />
 
-          {notice && <p role="status" className="rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">{notice}</p>}
-          {error && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">{error}</p>}
+          {notice && <p role="status" className="rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{notice}</p>}
+          {error && <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
 
           <section>
-            <h2 className="text-lg font-bold text-[#0D3C25] text-balance mb-6">Your personal data</h2>
+            <h2 className="mb-4 text-lg font-bold">Your personal data</h2>
 
             <div className="space-y-4">
               <CardHeader title="Auth account" badge={<Badge variant="default" size="sm">Auth</Badge>} />
@@ -315,20 +318,20 @@ export default function AccountSettingsPage() {
               {data.owned_datasets.length > 0 && (
                 <>
                   <CardHeader title="Datasets you own" badge={<Badge variant="warning" size="sm">{data.owned_datasets.length}</Badge>} />
-                  <p className="text-sm text-[#0D3C25]/70">{data.owned_datasets.length} dataset(s) owned — account deletion is blocked until these are withdrawn or transferred.</p>
-                  <ul className="mt-2 text-sm text-[#0D3C25]/70 space-y-2">
+                  <p className="text-sm text-[var(--color-ink)]/70">{data.owned_datasets.length} dataset(s) owned — account deletion is blocked until these are withdrawn or transferred.</p>
+                  <ul className="mt-2 space-y-2">
                     {data.owned_datasets.map((ds) => {
                       const isEditing = editingDatasetId === ds.id;
                       const openOnly = ds.access_level !== "restricted";
                       return (
                         <Card key={ds.id} className="p-3">
-                          <div className="flex items-center gap-2 text-sm text-[#0D3C25]/70">
+                          <div className="flex items-center gap-2 text-sm text-[var(--color-ink)]/70">
                             <span className="font-semibold">{ds.title}</span>
                             <span>{ds.access_level}</span>
                             <span>· {ds.pricing_model === "fixed" ? `Fixed KES ${ds.fixed_price_kes ?? "-"}` : ds.pricing_model === "subscription" ? `Subscription ${ds.subscription_tier ?? "-"}` : "Free"}</span>
                           </div>
                           {openOnly && (
-                            <p className="mt-1 text-xs text-[#0D3C25]/50">Open datasets are free; pricing can only be set on restricted datasets.</p>
+                            <p className="mt-1 text-xs text-[var(--color-ink)]/50">Open datasets are free; pricing can only be set on restricted datasets.</p>
                           )}
                           <CardActions>
                             {!openOnly && (
@@ -336,60 +339,59 @@ export default function AccountSettingsPage() {
                                 {isEditing ? "Cancel" : "Edit pricing"}
                               </Button>
                             )}
-                                {isEditing && !openOnly && (
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <Select
-                                      id={`edit-pricing-model-${ds.id}`}
-                                      label="Pricing model"
-                                      value={editPricingModel}
-                                      onChange={(event) => {
-                                        setEditPricingModel(event.target.value);
-                                        if (event.target.value === "free") { setEditFixedPrice(""); setEditFixedPriceError(""); setEditSubscriptionTier(""); }
-                                        if (event.target.value === "subscription") { setEditFixedPrice(""); setEditFixedPriceError(""); }
-                                      }}
-                                      options={[
-                                        { value: "free", label: "Free" },
-                                        { value: "fixed", label: "Fixed price" },
-                                        { value: "subscription", label: "Subscription" },
-                                      ]}
-                                    />
-                                    {editPricingModel === "fixed" && (
-                                      <Input
-                                        id={`edit-fixed-price-${ds.id}`}
-                                        label="Fixed price (KES)"
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        required
-                                        value={editFixedPrice}
-                                        onChange={(event) => {
-                                          setEditFixedPrice(event.target.value);
-                                          setEditFixedPriceError(validateEditFixedPrice(event.target.value));
-                                        }}
-                                        error={editFixedPriceError}
-                                      />
-                                    )}
-                                    {editPricingModel === "subscription" && (
-                                      <Select
-                                        id={`edit-subscription-tier-${ds.id}`}
-                                        label="Subscription tier"
-                                        value={editSubscriptionTier}
-                                        onChange={(event) => setEditSubscriptionTier(event.target.value)}
-                                        options={[
-                                          { value: "", label: "Select tier" },
-                                          { value: "small", label: "Small · KES 15,000/year" },
-                                          { value: "medium", label: "Medium · KES 35,000/year" },
-                                          { value: "large", label: "Large · KES 75,000/year" },
-                                        ]}
-                                      />
-                                    )}
-                                    <Button variant="primary" size="sm" onClick={() => saveEditPricing(ds.id)} disabled={editSaving || (editPricingModel === "fixed" && !!editFixedPriceError) || (editPricingModel === "subscription" && !editSubscriptionTier)}>
-                                      {editSaving ? "Saving…" : "Save"}
-                                    </Button>
-                                    <Button variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button>
-                                  </div>
+                            {isEditing && !openOnly && (
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Select
+                                  id={`edit-pricing-model-${ds.id}`}
+                                  label="Pricing model"
+                                  value={editPricingModel}
+                                  onChange={(event) => {
+                                    setEditPricingModel(event.target.value);
+                                    if (event.target.value === "free") { setEditFixedPrice(""); setEditFixedPriceError(""); setEditSubscriptionTier(""); }
+                                    if (event.target.value === "subscription") { setEditFixedPrice(""); setEditFixedPriceError(""); }
+                                  }}
+                                  options={[
+                                    { value: "free", label: "Free" },
+                                    { value: "fixed", label: "Fixed price" },
+                                    { value: "subscription", label: "Subscription" },
+                                  ]}
+                                />
+                                {editPricingModel === "fixed" && (
+                                  <Input
+                                    id={`edit-fixed-price-${ds.id}`}
+                                    label="Fixed price (KES)"
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    required
+                                    value={editFixedPrice}
+                                    onChange={(event) => {
+                                      setEditFixedPrice(event.target.value);
+                                      setEditFixedPriceError(validateEditFixedPrice(event.target.value));
+                                    }}
+                                    error={editFixedPriceError}
+                                  />
                                 )}
-                            {editError && <p className="mt-1 text-xs text-[#EF4444]">{editError}</p>}
+                                {editPricingModel === "subscription" && (
+                                  <Select
+                                    id={`edit-subscription-tier-${ds.id}`}
+                                    label="Subscription tier"
+                                    value={editSubscriptionTier}
+                                    onChange={(event) => setEditSubscriptionTier(event.target.value)}
+                                    options={[
+                                      { value: "", label: "Select tier" },
+                                      { value: "small", label: "Small · KES 15,000/year" },
+                                      { value: "medium", label: "Medium · KES 35,000/year" },
+                                      { value: "large", label: "Large · KES 75,000/year" },
+                                    ]}
+                                  />
+                                )}
+                                <Button variant="primary" size="sm" onClick={() => saveEditPricing(ds.id)} disabled={editSaving || (editPricingModel === "fixed" && !!editFixedPriceError) || (editPricingModel === "subscription" && !editSubscriptionTier)}>
+                                  {editSaving ? "Saving…" : "Save"}
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={cancelEdit}>Cancel</Button>
+                              </div>
+                            )}
                           </CardActions>
                         </Card>
                       );
@@ -400,7 +402,7 @@ export default function AccountSettingsPage() {
             </div>
 
             <CardActions>
-              <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+              <Button variant="primary" onClick={handleExport} disabled={exporting}>
                 {exporting ? "Exporting…" : "Export personal data (JSON)"}
               </Button>
               <Button variant="danger" onClick={handleDelete} disabled={deleting || data.owned_datasets.length > 0}>
@@ -408,14 +410,14 @@ export default function AccountSettingsPage() {
               </Button>
             </CardActions>
 
-            <p className="mt-4 text-xs text-[#0D3C25]/50 text-pretty">
+            <p className="mt-4 text-xs text-[var(--color-ink)]/50 text-pretty">
               Exporting downloads a JSON file containing your personal data as stored by the platform. Deleting your account
               removes or anonymises your personal data. Payment records and audit logs that the platform must legally keep
               are retained in anonymised form. If you own datasets, you must withdraw or transfer them before deletion.
             </p>
           </section>
         </Card>
-      </section>
+      </div>
     </main>
   );
 }

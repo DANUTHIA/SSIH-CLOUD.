@@ -300,7 +300,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   };
 
   if (isLoading) {
-    return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-[#0D3C25]/50">Loading Data Wanted board…</div></WorkspaceShell>;
+    return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-[var(--color-ink)]/50">Loading Data Wanted board…</div></WorkspaceShell>;
   }
 
   const fmtDate = (value: string | null) => (value ? new Date(value).toLocaleDateString() : "—");
@@ -311,10 +311,10 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
         ← Back to board
       </Button>
 
-      <section className="border border-[#C4D8CE] rounded-xl p-5 sm:p-6 bg-[#FFFFFF]">
+      <section className="border border-[var(--color-border)] rounded-xl p-5 sm:p-6 bg-[var(--color-surface)]">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
           <div>
-            <h1 className="text-xl font-bold text-[#0D3C25] text-balance">{activePost.description}</h1>
+            <h1 className="text-xl font-bold text-[var(--color-ink)] text-balance">{activePost.description}</h1>
             <Badge variant={statusBadgeVariant(activePost.status)} size="sm">{activePost.status}</Badge>
           </div>
         </div>
@@ -331,15 +331,15 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
 
         {activePost.purpose && (
           <section className="mt-6">
-            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Purpose</h2>
-            <p className="text-sm text-[#0D3C25]/70 text-pretty">{activePost.purpose}</p>
+            <h2 className="text-sm font-semibold text-[var(--color-ink)] mb-2">Purpose</h2>
+            <p className="text-sm text-[var(--color-ink)]/70 text-pretty">{activePost.purpose}</p>
           </section>
         )}
 
         {(activePost.time_period_start || activePost.time_period_end) && (
           <section className="mt-6">
-            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Time period</h2>
-            <p className="text-sm text-[#0D3C25]/70">
+            <h2 className="text-sm font-semibold text-[var(--color-ink)] mb-2">Time period</h2>
+            <p className="text-sm text-[var(--color-ink)]/70">
               {activePost.time_period_start && `from ${new Date(activePost.time_period_start).toLocaleDateString()}`}
               {activePost.time_period_end && ` to ${new Date(activePost.time_period_end).toLocaleDateString()}`}
             </p>
@@ -348,7 +348,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
 
         {activePost.preferred_formats.length > 0 && (
           <section className="mt-6">
-            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Preferred formats</h2>
+            <h2 className="text-sm font-semibold text-[var(--color-ink)] mb-2">Preferred formats</h2>
             <div className="flex flex-wrap gap-1">
               {activePost.preferred_formats.map((fmt) => (
                 <Badge key={fmt} variant="default" size="sm">{fmt}</Badge>
@@ -358,10 +358,10 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
         )}
 
         {activePost.status === "answered" && activePost.answered_dataset && (
-          <section className="mt-6 border-t border-[#C4D8CE] pt-4">
-            <h2 className="text-sm font-semibold text-[#0D3C25] mb-2">Answered with dataset</h2>
-            <p className="text-sm font-semibold text-[#1E7A55]">{activePost.answered_dataset.title}</p>
-            <p className="text-xs text-[#0D3C25]/60">({activePost.answered_dataset.format}, {activePost.answered_dataset.year})</p>
+          <section className="mt-6 border-t border-[var(--color-border)] pt-4">
+            <h2 className="text-sm font-semibold text-[var(--color-ink)] mb-2">Answered with dataset</h2>
+            <p className="text-sm font-semibold text-[var(--color-pin)]">{activePost.answered_dataset.title}</p>
+            <p className="text-xs text-[var(--color-ink)]/60">({activePost.answered_dataset.format}, {activePost.answered_dataset.year})</p>
           </section>
         )}
 
@@ -377,18 +377,18 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
 
         {responses.length > 0 && (
           <section className="mt-6">
-            <h2 className="text-sm font-semibold text-[#0D3C25] mb-3">Responses ({responses.length})</h2>
+            <h2 className="text-sm font-semibold text-[var(--color-ink)] mb-3">Responses ({responses.length})</h2>
             <div className="space-y-3">
               {responses.map((resp) => (
-                <div key={resp.id} className="p-3 rounded-lg border border-[#C4D8CE] bg-[#F0F7F3]">
+                <div key={resp.id} className="p-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-hover)]">
                   <div className="flex items-center gap-2 mb-1">
                     <Badge variant={responseTypeBadgeVariant(resp.response_type)} size="sm">{resp.response_type}</Badge>
-                    <span className="text-xs text-[#0D3C25]/50">by {resp.responder?.full_name || "Unknown"} · {new Date(resp.created_at).toLocaleString()}</span>
+                    <span className="text-xs text-[var(--color-ink)]/50">by {resp.responder?.full_name || "Unknown"} · {new Date(resp.created_at).toLocaleString()}</span>
                   </div>
                   {resp.linked_dataset && (
-                    <p className="text-sm text-[#1E7A55]">Linked dataset: {resp.linked_dataset.title} ({resp.linked_dataset.format})</p>
+                    <p className="text-sm text-[var(--color-pin)]">Linked dataset: {resp.linked_dataset.title} ({resp.linked_dataset.format})</p>
                   )}
-                  {resp.message && <p className="text-sm text-[#0D3C25]/70 mt-1">{resp.message}</p>}
+                  {resp.message && <p className="text-sm text-[var(--color-ink)]/70 mt-1">{resp.message}</p>}
                 </div>
               ))}
             </div>
@@ -397,7 +397,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
 
         {activePost.status === "open" && (
           <section className="mt-6">
-            <h2 className="text-sm font-semibold text-[#0D3C25] mb-3">Respond to this request</h2>
+            <h2 className="text-sm font-semibold text-[var(--color-ink)] mb-3">Respond to this request</h2>
             <Modal
               isOpen={showResponseModal}
               onClose={() => setShowResponseModal(false)}
@@ -450,8 +450,8 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   ) : (
     <section className="space-y-3">
       {posts.length === 0 ? (
-        <section className="border border-dashed border-[#1E7A55]/30 rounded-xl p-12 sm:p-16 text-center">
-          <p className="text-sm text-[#0D3C25]/70">No data requests found. Be the first to post a need!</p>
+        <section className="border border-dashed border-[var(--color-pin)]/30 rounded-xl p-12 sm:p-16 text-center">
+          <p className="text-sm text-[var(--color-ink)]/70">No data requests found. Be the first to post a need!</p>
           <Button variant="ghost" size="sm" onClick={() => setShowNewPost(true)} className="mt-3">Post a data need</Button>
         </section>
       ) : (
@@ -468,10 +468,10 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
           </Thead>
           <Tbody>
             {posts.map((post: any) => (
-              <Tr key={post.id} onClick={() => loadPostDetails(post.id)} className="cursor-pointer hover:bg-[#F0F7F3] transition-colors">
-                <Td className="font-medium text-[#0D3C25] truncate max-w-[40ch]">{post.description}</Td>
-                <Td className="text-sm text-[#0D3C25]/70 truncate max-w-[20ch]">{post.theme?.name || "—"}</Td>
-                <Td align="center" className="text-sm text-[#0D3C25]/70">{post.county || "—"}</Td>
+              <Tr key={post.id} onClick={() => loadPostDetails(post.id)} className="cursor-pointer hover:bg-[var(--color-surface-hover)] transition-colors">
+                <Td className="font-medium text-[var(--color-ink)] truncate max-w-[40ch]">{post.description}</Td>
+                <Td className="text-sm text-[var(--color-ink)]/70 truncate max-w-[20ch]">{post.theme?.name || "—"}</Td>
+                <Td align="center" className="text-sm text-[var(--color-ink)]/70">{post.county || "—"}</Td>
                 <Td align="center">
                   <Badge variant={statusBadgeVariant(post.status)} size="sm">{post.status}</Badge>
                 </Td>
@@ -484,7 +484,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
       )}
 
       {/* Filters */}
-      <section className="mt-6 grid gap-3 border border-[#C4D8CE] p-4 sm:grid-cols-4">
+      <section className="mt-6 grid gap-3 border border-[var(--color-border)] p-4 sm:grid-cols-4">
         <Select
           label="Status"
           id="filter-status"
@@ -522,7 +522,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
 
       {/* New post form */}
       {showNewPost && (
-        <section className="mt-6 border border-[#C4D8CE] rounded-xl p-5 sm:p-6 bg-[#FFFFFF]">
+        <section className="mt-6 border border-[var(--color-border)] rounded-xl p-5 sm:p-6 bg-[var(--color-surface)]">
           <NewPostForm
             themes={themes}
             newPost={newPost}
@@ -536,10 +536,10 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   );
 
   const header = (
-    <section className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#C4D8CE] pb-4 sm:pb-6 mb-6">
+    <section className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[var(--color-border)] pb-4 sm:pb-6 mb-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Data requests</h1>
-        <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Post your data needs or browse what others are looking for. Providers can respond with existing datasets or offer to create new data.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Data requests</h1>
+        <p className="mt-1 max-w-2xl text-sm text-[var(--color-ink)]/70 text-pretty">Post your data needs or browse what others are looking for. Providers can respond with existing datasets or offer to create new data.</p>
       </div>
       <Button variant="primary" onClick={() => setShowNewPost(true)}>Post a data need</Button>
     </section>
@@ -548,8 +548,8 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   if (embedded) return (
     <>
       {header}
-      {error && <p role="alert" className="rounded-md border border-[#991B1B]/40 bg-[#991B1B]/10 px-3 py-2 text-sm text-[#991B1B]">{error}</p>}
-      {statusMessage && <p role="status" className="rounded-md border border-[#1E7A55]/40 bg-[#1E7A55]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>}
+      {error && <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
+      {statusMessage && <p role="status" className="rounded-md border border-[var(--color-pin)]/40 bg-[var(--color-pin)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
       {activePostView}
     </>
   );
@@ -557,8 +557,8 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={() => { clearDemoSession(); supabase?.auth.signOut(); router.replace("/login"); }}>
       {header}
-      {error && <p role="alert" className="rounded-md border border-[#991B1B]/40 bg-[#991B1B]/10 px-3 py-2 text-sm text-[#991B1B]">{error}</p>}
-      {statusMessage && <p role="status" className="rounded-md border border-[#1E7A55]/40 bg-[#1E7A55]/10 px-3 py-2 text-sm text-[#0D3C25]">{statusMessage}</p>}
+      {error && <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
+      {statusMessage && <p role="status" className="rounded-md border border-[var(--color-pin)]/40 bg-[var(--color-pin)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
       {activePostView}
     </WorkspaceShell>
   );

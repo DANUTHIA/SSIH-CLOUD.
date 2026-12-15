@@ -168,7 +168,7 @@ export default function DataWantedPageClient() {
   };
 
   if (isLoading) {
-    return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-[#0D3C25]/50">Loading Data Wanted board…</div></WorkspaceShell>;
+    return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-[var(--color-ink)]/50">Loading Data Wanted board…</div></WorkspaceShell>;
   }
 
   return (

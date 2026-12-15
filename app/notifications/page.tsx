@@ -198,19 +198,19 @@ export default function NotificationCentrePage() {
               </div>
             </CardActions>
 
-            <div className="mb-4 text-xs font-semibold uppercase tracking-wide text-[#0D3C25]/50">
+            <div className="mb-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-ink)]/50">
               {unreadCount} unread
             </div>
 
             <div className="space-y-2">
               {filtered.length === 0 ? (
-                <p className="text-sm text-[#0D3C25]/60 text-center py-8">No notifications.</p>
+                <p className="text-sm text-[var(--color-ink)]/60 text-center py-8">No notifications.</p>
               ) : (
                 filtered.map((notification) => (
                   <Card
                     key={notification.id}
                     padded={false}
-                    className={`p-3 cursor-pointer transition-colors ${notification.read ? "bg-[#F7F4EC]" : "bg-[#62F8B3]/5 border-[#62F8B3]/30"}`}
+                    className={`p-3 cursor-pointer transition-colors ${notification.read ? "bg-[var(--color-cream)]" : "border-[var(--color-accent)]/30 bg-[var(--color-accent)]/5 border"}`}
                     onClick={() => {
                       markAsRead(notification.id);
                       if (notification.link) window.location.href = notification.link;
@@ -220,13 +220,13 @@ export default function NotificationCentrePage() {
                       <div className="flex items-center gap-2">
                         <Badge variant={typeBadgeVariant[notification.type]} size="sm">{notification.type.charAt(0).toUpperCase()}</Badge>
                         <div>
-                          <p className="text-sm font-semibold text-[#0D3C25]">{notification.title}</p>
-                          <p className="mt-1 text-xs text-[#0D3C25]/70">{notification.body}</p>
+                          <p className="text-sm font-semibold text-[var(--color-ink)]">{notification.title}</p>
+                          <p className="mt-1 text-xs text-[var(--color-ink)]/70">{notification.body}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 text-[10px]">
-                        <span className="text-[#0D3C25]/40">{new Date(notification.created_at).toLocaleDateString()}</span>
-                        {!notification.read && <span className="h-2 w-2 rounded-full bg-[#62F8B3]" aria-hidden="true" />}
+                        <span className="text-[var(--color-ink)]/40">{new Date(notification.created_at).toLocaleDateString()}</span>
+                        {!notification.read && <span className="h-2 w-2 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />}
                       </div>
                     </div>
                   </Card>
@@ -234,7 +234,7 @@ export default function NotificationCentrePage() {
               )}
             </div>
 
-            <p className="mt-6 text-[10px] text-[#0D3C25]/50">
+            <p className="mt-6 text-[10px] text-[var(--color-ink)]/50">
               Security and payment notifications (new-device sign-in, payment confirmation, access revocation) are always delivered and cannot be switched off.
               Manage email delivery per category in your account settings.
             </p>

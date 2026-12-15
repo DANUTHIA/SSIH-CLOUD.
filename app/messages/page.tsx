@@ -312,45 +312,45 @@ function MessagesContent() {
   };
 
   if (isLoading) {
-    return <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}><div className="p-8 text-[#0D3C25]/50">Loading messages…</div></WorkspaceShell>;
+    return <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}><div className="p-8 text-[var(--color-ink)]/50">Loading messages…</div></WorkspaceShell>;
   }
 
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
       <main className="min-h-[calc(100vh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-          <section className="flex flex-col justify-between gap-4 border-b border-[#1E7A55]/20 pb-5 sm:flex-row sm:items-end">
+          <section className="flex flex-col justify-between gap-4 border-b border-[var(--color-pin)]/20 pb-5 sm:flex-row sm:items-end">
             <div>
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Messages</p>
-              <h1 className="text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Conversations</h1>
-              <p className="mt-1 max-w-2xl text-sm text-[#0D3C25]/70 text-pretty">Communicate with data providers. Students and researchers can start conversations about datasets or request information.</p>
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">Messages</p>
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Conversations</h1>
+              <p className="mt-1 max-w-2xl text-sm text-[var(--color-ink)]/70 text-pretty">Communicate with data providers. Students and researchers can start conversations about datasets or request information.</p>
             </div>
             <Button variant="primary" onClick={() => setShowNewThread(true)}>New conversation</Button>
           </section>
 
-          {error && <p role="alert" className="rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">{error}</p>}
+          {error && <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
 
           <section className="grid gap-4 lg:grid-cols-[320px_1fr]">
             {/* Threads list */}
-            <aside className="space-y-2 overflow-y-auto max-h-[calc(100vh-8rem)] p-4 border border-[#1E7A55]/20 bg-[#F7F4EC] rounded-xl sticky top-20">
-              <h2 className="text-sm font-bold text-[#0D3C25] mb-3">Conversations</h2>
+            <aside className="space-y-2 overflow-y-auto max-h-[calc(100vh-8rem)] p-4 border border-[var(--color-pin)]/20 bg-[var(--color-cream)] rounded-xl sticky top-20">
+              <h2 className="text-sm font-bold text-[var(--color-ink)] mb-3">Conversations</h2>
               {threads.length === 0 ? (
-                <p className="text-sm text-[#0D3C25]/60">No conversations yet. Start a new one!</p>
+                <p className="text-sm text-[var(--color-ink)]/60">No conversations yet. Start a new one!</p>
               ) : (
                 threads.map((thread) => (
                   <button
                     key={thread.id}
                     onClick={() => setActiveThread(thread)}
-                    className={`w-full text-left p-3 rounded-lg border transition-colors duration-200 ${activeThread?.id === thread.id ? "border-[#62F8B3] bg-[#62F8B3]/10" : "border-[#1E7A55]/20 hover:bg-[#0D3C25]/5"}`}
+                    className={`w-full text-left p-3 rounded-lg border transition-colors duration-200 ${activeThread?.id === thread.id ? "border-[var(--color-accent)] bg-[var(--color-accent)]/10" : "border-[var(--color-pin)]/20 hover:bg-[var(--color-ink)]/5"}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#0D3C25] truncate">{thread.subject}</p>
-                        <p className="text-[10px] text-[#0D3C25]/50 truncate mt-1">{thread.lastMessage?.content || "No messages yet"}</p>
+                        <p className="text-xs font-semibold text-[var(--color-ink)] truncate">{thread.subject}</p>
+                        <p className="text-[10px] text-[var(--color-ink)]/50 truncate mt-1">{thread.lastMessage?.content || "No messages yet"}</p>
                       </div>
-                      {thread.unreadCount > 0 && <span className="text-[10px] font-bold bg-[#62F8B3] text-[#F7F4EC] px-1.5 py-0.5 rounded-full">{thread.unreadCount}</span>}
+                      {thread.unreadCount > 0 && <span className="text-[10px] font-bold bg-[var(--color-accent)] text-[var(--color-cream)] px-1.5 py-0.5 rounded-full">{thread.unreadCount}</span>}
                     </div>
-                    <p className="mt-1 text-[10px] text-[#0D3C25]/40">{new Date(thread.updatedAt).toLocaleString()}</p>
+                    <p className="mt-1 text-[10px] text-[var(--color-ink)]/40">{new Date(thread.updatedAt).toLocaleString()}</p>
                   </button>
                 ))
               )}
@@ -373,14 +373,14 @@ function MessagesContent() {
                       const isOwn = message.senderId === currentUserId;
                       return (
                         <div key={message.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
-                          <div className={`max-w-[70%] rounded-xl px-3 py-2 text-xs ${isOwn ? "bg-[#0D3C25] text-[#F7F4EC] rounded-br-none" : "bg-[#F7F4EC] text-[#0D3C25] border border-[#1E7A55]/20 rounded-bl-none"}`}>
+                          <div className={`max-w-[70%] rounded-xl px-3 py-2 text-xs ${isOwn ? "bg-[var(--color-ink)] text-[var(--color-cream)] rounded-br-none" : "bg-[var(--color-cream)] text-[var(--color-ink)] border border-[var(--color-pin)]/20 rounded-bl-none"}`}>
                             <p>{message.content}</p>
-                            <p className={`mt-1 text-[9px] ${isOwn ? "text-[#62F8B3]/70" : "text-[#0D3C25]/40"}`}>{new Date(message.createdAt).toLocaleString()}</p>
+                            <p className={`mt-1 text-[9px] ${isOwn ? "text-[var(--color-accent)]/70" : "text-[var(--color-ink)]/40"}`}>{new Date(message.createdAt).toLocaleString()}</p>
                           </div>
                         </div>
                       );
                     })}
-                    {messages.length === 0 && <p className="text-center text-[#0D3C25]/50 text-sm py-10">No messages yet. Start the conversation!</p>}
+                    {messages.length === 0 && <p className="text-center text-[var(--color-ink)]/50 text-sm py-10">No messages yet. Start the conversation!</p>}
                   </div>
                 </Card>
 
@@ -398,8 +398,8 @@ function MessagesContent() {
                 </form>
               </section>
             ) : (
-              <Card className="border-dashed border-[#1E7A55]/30 text-center py-10">
-                <p className="text-sm text-[#0D3C25]/70">Select a conversation or start a new one</p>
+              <Card className="border-dashed border-[var(--color-pin)]/30 text-center py-10">
+                <p className="text-sm text-[var(--color-ink)]/70">Select a conversation or start a new one</p>
                 <Button variant="ghost" size="sm" onClick={() => setShowNewThread(true)} className="mt-3">Start new conversation</Button>
               </Card>
             )}
@@ -412,7 +412,7 @@ function MessagesContent() {
 
 export default function MessagesPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-[#0D3C25]/50">Loading messages…</div>}>
+    <Suspense fallback={<div className="p-8 text-[var(--color-ink)]/50">Loading messages…</div>}>
       <MessagesContent />
     </Suspense>
   );

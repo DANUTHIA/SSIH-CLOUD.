@@ -1,1 +1,54 @@
-export { default } from "../../../features/upload/UploadPage";
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import WorkspaceShell from "../../../components/WorkspaceShell";
+import { supabase } from "../../lib/supabase";
+
+const UploadWorkspace = dynamic(() => import("../../../features/upload/UploadWorkspace"), {
+  ssr: false,
+  loading: () => <div className="p-8 text-slate-500">Loading upload workspace...</div>,
+});
+
+export default function UploadPage() {
+  const router = useRouter();
+  const [accountCategory, setAccountCategory] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!active) return;
+      if (!user) { setLoaded(true); setAccountCategory("professional"); return; }
+      const { data: auth } = await supabase
+        .from("user_authorizations")
+        .select("account_category")
+        .eq("user_id", user.id)
+        .single();
+      if (active) setAccountCategory(auth?.account_category ?? "professional");
+      if (active) setLoaded(true);
+    });
+    return () => { active = false; };
+  }, [setAccountCategory, setLoaded]);
+
+  useEffect(() => {
+    if (loaded && accountCategory === "student") {
+      router.replace("/dashboard?notice=Upload+is+not+available+to+student+accounts");
+    }
+  }, [loaded, accountCategory, router]);
+
+  if (!loaded || accountCategory === "student") {
+    return null;
+  }
+
+  return (
+    <WorkspaceShell>
+      <main className="min-h-[calc(100vh-4rem)] bg-[#F7F4EC] px-4 py-5 text-[#0D3C25] sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-[1500px]">
+          <UploadWorkspace />
+        </div>
+      </main>
+    </WorkspaceShell>
+  );
+}

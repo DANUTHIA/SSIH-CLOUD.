@@ -38,8 +38,8 @@ const formatOptions = [
 
 export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCancel }: NewPostFormProps) {
   return (
-    <section className="border border-[#C4D8CE] rounded-xl p-5 sm:p-6 bg-[#FFFFFF]">
-      <h2 className="text-lg font-bold text-[#0D3C25] text-balance mb-4">Post a new data need</h2>
+    <section className="border border-[var(--color-border)] rounded-xl p-5 sm:p-6 bg-[var(--color-surface)]">
+      <h2 className="text-lg font-bold text-[var(--color-ink)] text-balance mb-4">Post a new data need</h2>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Select
@@ -79,7 +79,7 @@ export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCan
             value={newPost.timePeriodEnd}
             onChange={(e) => onChange("timePeriodEnd", e.target.value)}
           />
-          <label htmlFor="new-post-formats" className="block text-xs font-semibold text-[#0D3C25]/70 sm:col-span-2">
+          <label htmlFor="new-post-formats" className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
             Preferred formats
             <select
               id="new-post-formats"
@@ -89,7 +89,7 @@ export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCan
                 const selected = Array.from(e.target.selectedOptions).map((o) => o.value);
                 onChange("preferredFormats", selected);
               }}
-              className="mt-1.5 h-24 w-full rounded-lg border border-[#1E7A55]/30 bg-[#FFFFFF] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+              className="mt-1.5 h-24 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/20"
             >
               {formatOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -97,7 +97,7 @@ export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCan
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-[#0D3C25]/50">Hold Ctrl/Cmd to select multiple</span>
+            <span className="mt-1 block text-xs text-[var(--color-ink)]/50">Hold Ctrl/Cmd to select multiple</span>
           </label>
           <Textarea
             label="Description"

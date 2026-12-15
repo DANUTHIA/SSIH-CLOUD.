@@ -41,7 +41,7 @@ const sections = [
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="min-h-dvh bg-[#F7F4EC] text-[#0D3C25]">
+    <main className="min-h-dvh bg-[var(--color-cream)] text-[var(--color-ink)]">
       <div className="mx-auto max-w-4xl px-5 py-12 sm:px-8">
         <Card>
           <CardHeader
@@ -49,28 +49,28 @@ export default function PrivacyPolicyPage() {
             subtitle="Last updated: 5 November 2026"
             badge={<Tag variant="outlined">Legal</Tag>}
           />
-          <p className="text-base leading-7 text-[#0D3C25]/70 text-pretty">
+          <p className="text-base leading-7 text-[var(--color-ink)]/70 text-pretty">
             This Privacy Policy explains how Sovereign Spatial collects, uses, stores, and protects personal information when you access or use our website, dashboards, applications, and related services (the "Services"). By using the Services, you agree to this policy.
           </p>
 
           <div className="mt-8 space-y-7">
             {sections.map((section) => (
               <section key={section.title}>
-                <h2 className="text-lg font-bold text-[#0D3C25] text-balance">{section.title}</h2>
-                <p className="mt-2 text-sm leading-7 text-[#0D3C25]/70 text-pretty">{section.body}</p>
+                <h2 className="text-lg font-bold text-[var(--color-ink)] text-balance">{section.title}</h2>
+                <p className="mt-2 text-sm leading-7 text-[var(--color-ink)]/70 text-pretty">{section.body}</p>
               </section>
             ))}
           </div>
 
-          <Card className="mt-8 border-[#62F8B3]/30 bg-[#62F8B3]/5">
-            <p className="font-semibold text-[#0D3C25]">Contact us</p>
-            <p className="mt-2 text-sm text-[#0D3C25]/70">Sovereign Spatial</p>
-            <p className="text-sm text-[#0D3C25]/70">Email: privacy@yourdomain.com</p>
-            <p className="text-sm text-[#0D3C25]/50">Replace this with your official privacy contact address before publication.</p>
+          <Card className="mt-8 border-[var(--color-accent)]/30 bg-[var(--color-accent)]/5">
+            <p className="font-semibold text-[var(--color-ink)]">Contact us</p>
+            <p className="mt-2 text-sm text-[var(--color-ink)]/70">Sovereign Spatial</p>
+            <p className="text-sm text-[var(--color-ink)]/70">Email: privacy@yourdomain.com</p>
+            <p className="text-sm text-[var(--color-ink)]/50">Replace this with your official privacy contact address before publication.</p>
           </Card>
 
           <CardActions>
-            <Link href="/" className="inline-flex h-10 items-center justify-center rounded-lg border border-[#62F8B3]/40 bg-[#F7F4EC] px-4 text-xs font-semibold text-[#1E7A55] transition-colors duration-200 hover:bg-[#62F8B3]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]">
+            <Link href="/" className="inline-flex h-11 items-center justify-center rounded-lg border border-[var(--color-accent)]/40 bg-[var(--color-cream)] px-4 text-xs font-semibold text-[var(--color-pin)] transition-colors duration-200 hover:bg-[var(--color-accent)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]">
               Back to home
             </Link>
           </CardActions>
