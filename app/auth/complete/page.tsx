@@ -211,30 +211,29 @@ export default function AuthOnboardingPage() {
   };
 
   if (isLoading) {
-    return <main className="flex min-h-screen items-center justify-center bg-[#f3f6fa] p-6 text-sm text-slate-600">Loading account…</main>;
+    return     <main className="flex min-h-screen items-center justify-center bg-[var(--color-cream)] p-6 text-sm text-[var(--color-ink)]">Loading account…</main>;
   }
   if (!userId) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f3f6fa] p-6 text-[#0b1c30]">
-        <section className="w-full max-w-md rounded border border-[#dbe3eb] bg-white p-6">
-          <h1 className="text-xl font-bold">Registration unavailable</h1>
-          <p className="mt-3 text-sm text-rose-800" role="alert">{error || "Sign in with a verified Google account to continue."}</p>
-          <Link href="/login" className="mt-5 inline-block text-sm font-semibold text-sky-800 underline">Return to sign in</Link>
+      <main className="flex min-h-screen items-center justify-center bg-[var(--color-cream)] p-6 text-sm text-[var(--color-ink)]">
+        <section className="w-full max-w-md rounded border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6">
+          <h1 className="text-xl font-bold text-[var(--color-ink)]">Registration unavailable</h1>
+          <p className="mt-3 text-sm text-[var(--color-ink)]" role="alert">{error || "Sign in with a verified Google account to continue."}</p>
+          <Link href="/login" className="mt-5 inline-block text-sm font-semibold text-[var(--color-pin)] underline focus-visible:outline-[var(--color-mint)]">Return to sign in</Link>
         </section>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f3f6fa] px-5 py-10 text-[#0b1c30]">
-      <section className="mx-auto max-w-2xl rounded-xl border border-[#dbe3eb] bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-widest text-sky-800">Complete account registration</p>
-        <h1 className="mt-2 text-2xl font-bold">Choose your access path</h1>
-        <p className="mt-2 text-sm text-slate-600">Your identity provider verifies your email. Your portal details and evidence are still reviewed before access is approved.</p>
-        <p className="mt-4 rounded bg-slate-50 px-3 py-2 text-sm text-slate-700">{email}</p>
+    <main className="min-h-dvh bg-[var(--color-cream)] px-5 py-10 text-[var(--color-ink)]">
+      <section className="mx-auto max-w-2xl rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 shadow-sm sm:p-8">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-ink)]">Choose your access path</h1>
+        <p className="mt-2 text-sm text-[var(--color-ink)]/60">Your identity provider verifies your email. Your portal details and evidence are still reviewed before access is approved.</p>
+        <p className="mt-4 rounded bg-[var(--color-surface-hover)] px-3 py-2 text-sm text-[var(--color-ink)]/70">{email}</p>
 
-        {error && <p className="mt-4 rounded border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">{success}</p>}
+        {error && <p className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]" role="alert">{error}</p>}
+        {success && <p className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]" role="status">{success}</p>}
 
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2">
           {(["student", "researcher", "professional", "administrator", "organization"] as const).map((value) => (
@@ -242,7 +241,7 @@ export default function AuthOnboardingPage() {
               key={value}
               type="button"
               onClick={() => setPortal(value)}
-              className={`rounded border px-3 py-2 text-sm font-semibold capitalize ${portal === value ? "border-sky-800 bg-sky-900 text-white" : "border-slate-300 bg-white text-slate-700"}`}
+              className={`rounded border px-3 py-2 text-sm font-semibold capitalize ${portal === value ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-cream)]" : "border-[var(--color-pin)]/30 bg-[var(--color-surface)] text-[var(--color-ink)]/70"}`}
             >
               {value === "student" ? "Student" : value === "researcher" ? "Researcher" : value === "professional" ? "Professional" : value === "administrator" ? "Admin" : "Organization"}
             </button>
@@ -258,7 +257,7 @@ export default function AuthOnboardingPage() {
               maxLength={160}
               value={profile.fullName}
               onChange={(event: ChangeEvent<HTMLInputElement>) => updateProfile("fullName", event.target.value)}
-              className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal"
+              className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal"
             />
           </label>
 
@@ -266,96 +265,96 @@ export default function AuthOnboardingPage() {
             <>
               <label className="block text-sm font-semibold">
                 Institution / university
-                <input maxLength={200} value={profile.institution} onChange={(event) => updateProfile("institution", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={200} value={profile.institution} onChange={(event) => updateProfile("institution", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Program / course
-                <input maxLength={200} value={profile.program} onChange={(event) => updateProfile("program", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={200} value={profile.program} onChange={(event) => updateProfile("program", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Student identity / registration number
-                <input maxLength={120} value={profile.studentId} onChange={(event) => updateProfile("studentId", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={120} value={profile.studentId} onChange={(event) => updateProfile("studentId", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
             </>
           ) : portal === "researcher" ? (
             <>
               <label className="block text-sm font-semibold">
                 Institution / research center
-                <input maxLength={200} value={profile.institution} onChange={(event) => updateProfile("institution", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={200} value={profile.institution} onChange={(event) => updateProfile("institution", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Field of study
-                <input maxLength={200} value={profile.fieldOfStudy} onChange={(event) => updateProfile("fieldOfStudy", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={200} value={profile.fieldOfStudy} onChange={(event) => updateProfile("fieldOfStudy", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Researcher ID / staff number
-                <input maxLength={120} value={profile.researcherId} onChange={(event) => updateProfile("researcherId", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={120} value={profile.researcherId} onChange={(event) => updateProfile("researcherId", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Researcher email
-                <input type="email" maxLength={254} value={profile.researcherEmail} onChange={(event) => updateProfile("researcherEmail", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input type="email" maxLength={254} value={profile.researcherEmail} onChange={(event) => updateProfile("researcherEmail", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
             </>
           ) : portal === "professional" ? (
             <>
               <label className="block text-sm font-semibold">
                 Organization
-                <input maxLength={200} value={profile.organizationName} onChange={(event) => updateProfile("organizationName", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={200} value={profile.organizationName} onChange={(event) => updateProfile("organizationName", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Organization type
-                <input maxLength={120} value={profile.organizationType} onChange={(event) => updateProfile("organizationType", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={120} value={profile.organizationType} onChange={(event) => updateProfile("organizationType", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Occupation / job title
-                <input maxLength={160} value={profile.occupation} onChange={(event) => updateProfile("occupation", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={160} value={profile.occupation} onChange={(event) => updateProfile("occupation", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Office role
-                <input maxLength={160} value={profile.role} onChange={(event) => updateProfile("role", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={160} value={profile.role} onChange={(event) => updateProfile("role", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Phone
-                <input maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
             </>
           ) : portal === "administrator" ? (
             <>
               <label className="block text-sm font-semibold">
                 Admin email
-                <input type="email" maxLength={254} value={profile.adminEmail} onChange={(event) => updateProfile("adminEmail", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input type="email" maxLength={254} value={profile.adminEmail} onChange={(event) => updateProfile("adminEmail", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Admin access code
-                <input maxLength={120} value={profile.adminAccessCode} onChange={(event) => updateProfile("adminAccessCode", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={120} value={profile.adminAccessCode} onChange={(event) => updateProfile("adminAccessCode", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
-              <p className="text-xs text-slate-500">Administrator accounts require an access code and are subject to enhanced security review.</p>
+              <p className="text-xs text-[var(--color-ink)]/50">Administrator accounts require an access code and are subject to enhanced security review.</p>
             </>
           ) : (
             <>
               <label className="block text-sm font-semibold">
                 Organization name
-                <input maxLength={200} value={profile.organizationName} onChange={(event) => updateProfile("organizationName", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={200} value={profile.organizationName} onChange={(event) => updateProfile("organizationName", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Organization type
-                <input maxLength={120} value={profile.organizationType} onChange={(event) => updateProfile("organizationType", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={120} value={profile.organizationType} onChange={(event) => updateProfile("organizationType", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Registration number
-                <input maxLength={120} value={profile.organizationRegistrationNumber} onChange={(event) => updateProfile("organizationRegistrationNumber", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={120} value={profile.organizationRegistrationNumber} onChange={(event) => updateProfile("organizationRegistrationNumber", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Organization email
-                <input type="email" maxLength={254} value={profile.orgEmail} onChange={(event) => updateProfile("orgEmail", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input type="email" maxLength={254} value={profile.orgEmail} onChange={(event) => updateProfile("orgEmail", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Role in organization
-                <input maxLength={160} value={profile.role} onChange={(event) => updateProfile("role", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={160} value={profile.role} onChange={(event) => updateProfile("role", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
               <label className="block text-sm font-semibold">
                 Phone
-                <input maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                <input maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
             </>
           )}
@@ -367,19 +366,19 @@ export default function AuthOnboardingPage() {
               type="file"
               accept=".pdf,.png,.jpg,.jpeg"
               onChange={handleFileChange}
-              className="mt-1 block w-full rounded border border-slate-300 p-2 text-sm font-normal"
+              className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] p-2 h-11 text-sm font-normal"
             />
           </label>
           {verificationFile && (
-            <p className="mt-1 text-xs text-slate-500">Attached: {verificationFile.name}</p>
+            <p className="mt-1 text-xs text-[var(--color-ink)]/50">Attached: {verificationFile.name}</p>
           )}
-          {fileError && (
-            <p className="mt-1 rounded border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800" role="alert">
-              {fileError}
-            </p>
-          )}
-          <p className="text-xs text-slate-500">A registration remains pending until an administrator reviews it. Google sign-in does not grant upload or publishing privileges.</p>
-          <button type="submit" disabled={isSubmitting} className="w-full rounded bg-sky-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+  {fileError && (
+    <p className="mt-1 rounded border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 p-2 text-xs text-[var(--color-ink)]" role="alert">
+      {fileError}
+    </p>
+  )}
+          <p className="text-xs text-[var(--color-ink)]/50">A registration remains pending until an administrator reviews it. Google sign-in does not grant upload or publishing privileges.</p>
+          <button type="submit" disabled={isSubmitting} className="w-full rounded bg-[var(--color-ink)] px-4 py-3 text-sm font-semibold text-[var(--color-cream)] disabled:opacity-60 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">
             {isSubmitting ? "Submitting registration…" : "Submit for approval"}
           </button>
         </form>

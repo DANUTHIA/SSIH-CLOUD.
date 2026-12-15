@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
+import { C2Mark } from "@/components/ui";
 
 type Step = "request" | "reset" | "success";
 
@@ -209,22 +210,22 @@ export default function ResetPasswordPage() {
 
   if (!sessionReady) {
     return (
-      <main className="min-h-dvh flex items-center justify-center bg-[#F7F4EC] text-[#0D3C25] p-6">
-        <p className="text-sm text-[#0D3C25]/60">Loading your session…</p>
+      <main className="min-h-dvh flex items-center justify-center bg-[var(--color-cream)] text-[var(--color-ink)] p-6">
+        <p className="text-sm text-[var(--color-ink)]/60">Loading your session…</p>
       </main>
     );
   }
 
   if (step === "success") {
     return (
-      <main className="min-h-dvh flex items-center justify-center bg-[#F7F4EC] text-[#0D3C25]">
-        <section className="rounded-2xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-6 sm:p-8">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Password reset</p>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#0D3C25]">Password reset successful</h2>
-          <p className="mt-3 text-sm text-[#0D3C25]/70">{message}</p>
+      <main className="min-h-dvh flex items-center justify-center bg-[var(--color-cream)] text-[var(--color-ink)]">
+        <section className="rounded-2xl border border-[var(--color-pin)]/20 bg-[var(--color-cream)] p-6 sm:p-8">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">Password reset</p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-ink)]">Password reset successful</h2>
+          <p className="mt-3 text-sm text-[var(--color-ink)]/70">{message}</p>
           <Link
             href={isSetPassword ? "/admin/login" : "/login?reset-password=success"}
-            className="mt-5 inline-block rounded-lg border border-[#1E7A55]/30 bg-white px-4 py-2 text-xs font-semibold text-[#1E7A55] hover:bg-[#F7F4EC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+            className="mt-5 inline-block rounded-lg border border-[var(--color-pin)]/30 bg-white px-4 py-2 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-cream)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
           >
             {isSetPassword ? "Go to admin sign in" : "Go to sign in"}
           </Link>
@@ -234,14 +235,14 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-[#F7F4EC] text-[#0D3C25]">
-      <header className="relative z-10 flex h-16 items-center justify-between border-b border-[#1E7A55]/20 bg-[#F7F4EC] px-5 sm:px-8">
+    <main className="relative min-h-dvh overflow-hidden bg-[var(--color-cream)] text-[var(--color-ink)]">
+      <header className="relative z-10 flex h-16 items-center justify-between border-b border-[var(--color-pin)]/20 bg-[var(--color-cream)] px-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3" aria-label="Sovereign Spatial Intelligence Hub home">
-          <span className="text-xs font-bold uppercase tracking-wide text-[#0D3C25]">SSIH</span>
+          <C2Mark />
         </Link>
         <Link
           href={isSetPassword ? "/admin/login" : "/login"}
-          className="text-xs font-semibold uppercase tracking-wide text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+          className="text-xs font-semibold uppercase tracking-wide text-[var(--color-pin)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
         >
           {isSetPassword ? "Back to admin sign in" : "Back to sign in"}
         </Link>
@@ -249,38 +250,37 @@ export default function ResetPasswordPage() {
 
       <div className="relative z-10 mx-auto grid min-h-[calc(100vh-4rem)] items-center gap-10 px-5 pb-10 pt-8 sm:px-8">
         <section className="max-w-lg pl-0 md:pl-8 hidden md:block">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-[#1E7A55]">Republic of Kenya · KNSDI Portal</p>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">Republic of Kenya · KNSDI Portal</p>
           <h1 className="mt-3 text-3xl font-bold leading-[0.95] tracking-tight sm:text-5xl text-balance">Password reset</h1>
-          <p className="mt-4 max-w-md text-base leading-6 text-[#0D3C25]/70 text-pretty">
+          <p className="mt-4 max-w-md text-base leading-6 text-[var(--color-ink)]/70 text-pretty">
             Set a new password for your account using the reset link sent to your email.
           </p>
         </section>
 
         <form
           onSubmit={step === "reset" ? handleResetSubmit : handleRequestSubmit}
-          className="w-full max-w-md rounded-2xl border border-[#1E7A55]/20 bg-[#F7F4EC] p-6 shadow-[0_10px_30px_rgba(13,60,37,0.08)] sm:p-8"
+          className="w-full max-w-md rounded-2xl border border-[var(--color-pin)]/20 bg-[var(--color-cream)] p-6 shadow-[0_10px_30px_rgba(13,60,37,0.08)] sm:p-8"
         >
           {step === "request" ? (
             <>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-[#EF4444]">Request reset link</p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">Forgot your password?</h2>
-              <p className="mt-2 text-sm text-[#0D3C25]/60">
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Forgot your password?</h2>
+              <p className="mt-2 text-sm text-[var(--color-ink)]/60">
                 Enter your email address and we will send you a secure link to set a new password.
               </p>
 
               {error && (
-                <p id="reset-request-error" role="alert" className="mt-4 rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">
+                <p id="reset-request-error" role="alert" className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">
                   {error}
                 </p>
               )}
               {message && (
-                <p id="reset-request-message" role="status" className="mt-4 rounded-md border border-[#62F8B3]/40 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#0D3C25]">
+                <p id="reset-request-message" role="status" className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">
                   {message}
                 </p>
               )}
 
               <div className="mt-6">
-                <label htmlFor="reset-email" className="mb-1.5 block text-xs font-semibold text-[#0D3C25]/70">Email address</label>
+                <label htmlFor="reset-email" className="mb-1.5 block text-xs font-semibold text-[var(--color-ink)]/70">Email address</label>
                 <input
                   id="reset-email"
                   type="email"
@@ -288,7 +288,7 @@ export default function ResetPasswordPage() {
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] placeholder:text-[#0D3C25]/40 focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  className="h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   placeholder="name@example.go.ke"
                   aria-describedby="reset-email-hint"
                 />
@@ -298,25 +298,24 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="mt-6 h-11 w-full rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-wait disabled:opacity-60 disabled:hover:bg-[#0D3C25]"
+                className="mt-6 h-11 w-full rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60 disabled:hover:bg-[var(--color-ink)]"
               >
                 {isSubmitting ? "Sending…" : "Send reset link"}
               </button>
             </>
           ) : (
             <>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-[#EF4444]">Set new password</p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#0D3C25] text-balance">{isSetPassword ? "Set a password for your account" : "Create a new password"}</h2>
-              <p className="mt-2 text-sm text-[#0D3C25]/60">{isSetPassword ? "Create a password to sign in with your email address." : "Choose a strong password you have not used before."}</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">{isSetPassword ? "Set a password for your account" : "Create a new password"}</h2>
+              <p className="mt-2 text-sm text-[var(--color-ink)]/60">{isSetPassword ? "Create a password to sign in with your email address." : "Choose a strong password you have not used before."}</p>
 
               {error && (
-                <p id="reset-error" role="alert" className="mt-4 rounded-md border border-[#FCA5A5]/60 bg-[#FEF2F2] px-3 py-2 text-sm text-[#EF4444]">
+                <p id="reset-error" role="alert" className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">
                   {error}
                 </p>
               )}
 
               <div className="mt-6">
-                <label htmlFor="new-password" className="mb-1.5 block text-xs font-semibold text-[#0D3C25]/70">New password</label>
+                <label htmlFor="new-password" className="mb-1.5 block text-xs font-semibold text-[var(--color-ink)]/70">New password</label>
                 <input
                   id="new-password"
                   type="password"
@@ -325,7 +324,7 @@ export default function ResetPasswordPage() {
                   minLength={8}
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
-                  className="h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  className="h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   placeholder="••••••••"
                   aria-describedby="new-password-hint"
                 />
@@ -333,7 +332,7 @@ export default function ResetPasswordPage() {
               </div>
 
               <div className="mt-4">
-                <label htmlFor="confirm-password" className="mb-1.5 block text-xs font-semibold text-[#0D3C25]/70">Confirm password</label>
+                <label htmlFor="confirm-password" className="mb-1.5 block text-xs font-semibold text-[var(--color-ink)]/70">Confirm password</label>
                 <input
                   id="confirm-password"
                   type="password"
@@ -342,7 +341,7 @@ export default function ResetPasswordPage() {
                   minLength={8}
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
-                  className="h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                  className="h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                   placeholder="••••••••"
                   aria-describedby="confirm-password-hint"
                 />
@@ -352,7 +351,7 @@ export default function ResetPasswordPage() {
               {awaitingNonce && (
                 <>
                   <div className="mt-4">
-                    <label htmlFor="reset-code" className="mb-1.5 block text-xs font-semibold text-[#0D3C25]/70">Sign-in code</label>
+                    <label htmlFor="reset-code" className="mb-1.5 block text-xs font-semibold text-[var(--color-ink)]/70">Sign-in code</label>
                     <input
                       id="reset-code"
                       type="text"
@@ -362,7 +361,7 @@ export default function ResetPasswordPage() {
                       maxLength={6}
                       value={nonce}
                       onChange={(event) => setNonce(event.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-sm text-[#0D3C25] focus:border-[#62F8B3] focus:outline-none focus:ring-2 focus:ring-[#62F8B3]/20"
+                      className="h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                       placeholder="123456"
                       aria-describedby="reset-code-hint"
                     />
@@ -373,7 +372,7 @@ export default function ResetPasswordPage() {
                       type="button"
                       disabled={isResending}
                       onClick={handleResendCode}
-                      className="flex-1 h-10 rounded-lg border border-[#1E7A55]/30 bg-[#F7F4EC] px-3 text-xs font-semibold text-[#1E7A55] transition-colors hover:bg-[#F7F4EC]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-wait disabled:opacity-60"
+                      className="flex-1 h-10 rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-xs font-semibold text-[var(--color-pin)] transition-colors hover:bg-[var(--color-cream)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60"
                     >
                       {isResending ? "Resending…" : "Request a new code"}
                     </button>
@@ -384,16 +383,16 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="mt-6 h-11 w-full rounded-lg bg-[#0D3C25] px-4 text-xs font-semibold uppercase tracking-wide text-[#F7F4EC] transition-colors duration-200 hover:bg-[#0D3C25]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] disabled:cursor-wait disabled:opacity-60 disabled:hover:bg-[#0D3C25]"
+                className="mt-6 h-11 w-full rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60 disabled:hover:bg-[var(--color-ink)]"
               >
                 {isSubmitting ? "Resetting…" : "Reset password"}
               </button>
 
-              <div className="mt-4 flex items-center justify-between border-t border-[#1E7A55]/20 pt-4 text-xs text-[#0D3C25]/60">
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--color-pin)]/20 pt-4 text-xs text-[var(--color-ink)]/60">
                 <button
                   type="button"
                   onClick={requestLink}
-                  className="font-semibold text-[#1E7A55] hover:text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                  className="font-semibold text-[var(--color-pin)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
                 >
                   Request a new link
                 </button>
