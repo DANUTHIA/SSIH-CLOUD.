@@ -8,19 +8,44 @@ import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButt
 import { C2Mark } from "@/components/ui";
 
 const portalConfig = {
-  professional: {
-    label: "High-Access Professionals & Organisations",
-    shortLabel: "Institutional portal",
-    description: "Access secure datasets, manage institutional workflows, and coordinate geospatial exchange requests.",
-    accent: "Institutional access",
-  },
   student: {
     label: "Students",
     shortLabel: "Student portal",
     description: "Access teaching resources, approved datasets, and learning-focused spatial tools for academic use.",
     accent: "Academic access",
+    destination: "/dashboard",
+  },
+  professional: {
+    label: "Professionals",
+    shortLabel: "Professional portal",
+    description: "Access secure datasets, manage institutional workflows, and coordinate geospatial exchange requests.",
+    accent: "Professional access",
+    destination: "/dashboard",
+  },
+  researcher: {
+    label: "Researchers",
+    shortLabel: "Research portal",
+    description: "Access research datasets, field-study tools, and collaborative spatial analysis.",
+    accent: "Research access",
+    destination: "/research",
+  },
+  organization: {
+    label: "Organisations & NGOs",
+    shortLabel: "Organisation portal",
+    description: "Access organisation datasets, project workflows, and partner coordination tools.",
+    accent: "Organisation access",
+    destination: "/org-dashboard",
   },
 } as const;
+
+type Portal = keyof typeof portalConfig;
+
+const PORTAL_LABEL: Record<Portal, string> = {
+  student: "Student",
+  professional: "Professional",
+  researcher: "Researcher",
+  organization: "Organisation",
+};
 
 function KenyaNodeMapMini({ className = "w-full h-[200px]" }) {
   return (
@@ -60,7 +85,7 @@ function KenyaNodeMapMini({ className = "w-full h-[200px]" }) {
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const selectedPortal = searchParams.get("portal") === "student" ? "student" : "professional";
+  const selectedPortal = (searchParams.get("portal") as Portal) ?? "student";
   const portal = portalConfig[selectedPortal];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -88,7 +113,13 @@ function LoginPageContent() {
       if (!active || !user) return;
 
       if (await hasApprovedAccess(user.id)) {
-        router.replace("/dashboard");
+        const { data: authData } = await client
+          .from("user_authorizations")
+          .select("portal")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const actualPortal = (authData?.portal as Portal) ?? selectedPortal;
+        router.replace(portalConfig[actualPortal].destination);
         return;
       }
 
@@ -98,7 +129,13 @@ function LoginPageContent() {
 
     void checkExistingSession();
     return () => { active = false; };
-  }, [router]);
+  }, [router, selectedPortal]);
+
+  const handlePortalChange = (portal: Portal) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("portal", portal);
+    router.replace(`?${params.toString()}`);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -110,7 +147,7 @@ function LoginPageContent() {
       if (demoLogin) {
         setDemoSession(demoLogin.email, demoLogin.name, demoLogin.portal);
         setIsSubmitting(false);
-        router.replace("/dashboard");
+        router.replace(portalConfig[demoLogin.portal as Portal].destination);
         return;
       }
     }
@@ -146,7 +183,22 @@ function LoginPageContent() {
       return;
     }
 
-    router.replace("/dashboard");
+    const { data: authData } = await supabase
+      .from("user_authorizations")
+      .select("portal")
+      .eq("user_id", data.user.id)
+      .maybeSingle();
+    const actualPortal = (authData?.portal as Portal) ?? selectedPortal;
+    const destination = portalConfig[actualPortal].destination;
+
+    if (actualPortal !== selectedPortal) {
+      setError(`This account is registered as ${PORTAL_LABEL[actualPortal]} — taking you there`);
+      setIsSubmitting(false);
+      setTimeout(() => router.replace(destination), 1000);
+      return;
+    }
+
+    router.replace(destination);
   };
 
   return (
@@ -178,14 +230,31 @@ function LoginPageContent() {
           <h1 className="mt-3 text-3xl font-bold leading-[0.95] tracking-tight sm:text-5xl text-balance">{portal.label}</h1>
           <p className="mt-4 max-w-md text-base leading-6 text-[var(--color-ink)]/70 text-pretty">{portal.description}</p>
 
-          <div className="mt-6 flex items-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             <span className="rounded border border-[var(--color-mint)]/30 bg-[var(--color-cream)] px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">{portal.accent}</span>
-            <Link href="/" className="text-xs font-semibold text-[var(--color-pin)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">Change portal</Link>
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Portal selection">
+              {(["student", "researcher", "professional", "organization"] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedPortal === p}
+                  onClick={() => handlePortalChange(p)}
+                  className={`h-11 px-4 text-sm font-semibold rounded-lg transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] ${
+                    selectedPortal === p
+                      ? "bg-[var(--color-ink)] text-[var(--color-cream)]"
+                      : "bg-[var(--color-surface)] text-[var(--color-ink)]/70 border border-[var(--color-pin)]/20 hover:bg-[var(--color-surface-hover)]"
+                  }`}
+                >
+                  {PORTAL_LABEL[p]}
+                </button>
+              ))}
+            </div>
           </div>
         </section>
 
         <form onSubmit={handleSubmit} className="w-full rounded-2xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 shadow-[0_10px_30px_rgba(13,60,37,0.08)] sm:p-8">
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Sign in to your {selectedPortal === "student" ? "student" : "professional"} account</h2>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Sign in to your {PORTAL_LABEL[selectedPortal]} account</h2>
           <p className="mt-2 text-sm text-[var(--color-ink)]/60">Enter your registered email and password.</p>
 
           <div className="mt-6">
@@ -233,7 +302,7 @@ function LoginPageContent() {
             disabled={isSubmitting}
             className="mt-6 h-11 w-full rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60 disabled:hover:bg-[var(--color-ink)]"
           >
-            {isSubmitting ? "Signing in..." : `Sign in to ${selectedPortal === "student" ? "student" : "professional"} portal`}
+            {isSubmitting ? "Signing in..." : `Sign in to ${PORTAL_LABEL[selectedPortal]} portal`}
           </button>
 
           <div className="mt-4 flex items-center gap-3 text-xs uppercase tracking-wide text-[var(--color-ink)]/40" aria-hidden="true">

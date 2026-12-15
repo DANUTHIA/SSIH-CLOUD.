@@ -85,7 +85,7 @@ export default function AuthOnboardingPage() {
       const metadataPortal = user.user_metadata.user_type;
       setEmail(user.email ?? "");
       setUserId(user.id);
-      setPortal(metadataPortal === "professional" ? "professional" : "student");
+      setPortal((metadataPortal as Portal) ?? "student");
       setProfile((current) => ({
         ...current,
         fullName: typeof metadataName === "string" ? metadataName : "",
