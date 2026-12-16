@@ -267,7 +267,20 @@ export default function DatasetCard({
     setChanging(false);
   };
 
-  const startPaymentPolling = () => {
+  const stopPaymentPolling = () => {
+    if (payPollTimer.current !== null) {
+      clearTimeout(payPollTimer.current);
+      payPollTimer.current = null;
+    }
+  };
+
+  const failPayment = (message: string) => {
+    stopPaymentPolling();
+    setPayStage("failed");
+    setPayError(message);
+  };
+
+  const startPaymentPolling = (paymentId?: string) => {
     const maxPolls = 24; // 5 second interval, up to 2 minutes
     let polls = 0;
     const poll = async () => {
@@ -283,13 +296,38 @@ export default function DatasetCard({
       const grant = data as { revoked_at: string | null; expires_at: string | null } | undefined;
       const active = Boolean(grant && !grant.revoked_at && (!grant.expires_at || new Date(grant.expires_at) > now));
       if (active) {
+        stopPaymentPolling();
         setPayStage("success");
         setHasActiveGrant(true);
         return;
       }
+      if (paymentId) {
+        const { data: paymentData } = await supabase
+          .from("payments")
+          .select("status, mpesa_result_code, mpesa_result_desc")
+          .eq("id", paymentId)
+          .eq("payer_id", userId)
+          .maybeSingle();
+        const payment = paymentData as { status: string; mpesa_result_code: string | null; mpesa_result_desc: string | null } | undefined;
+        if (payment) {
+          const code = (payment.mpesa_result_code ?? "").trim();
+          const desc = payment.mpesa_result_desc ?? "";
+          const cancelled = payment.status === "cancelled" || code === "1032" || /cancel/i.test(desc);
+          const timedOut = payment.status === "timeout" || code === "1037" || /timed?\s*out/i.test(desc);
+          if (cancelled || timedOut || payment.status === "failed") {
+            failPayment(
+              cancelled
+                ? "Payment was cancelled. Nothing was deducted — pay again to continue."
+                : timedOut
+                  ? "Payment timed out before you entered your PIN. Nothing was deducted — pay again to continue."
+                  : desc || "Payment failed. Nothing was deducted — pay again to continue.",
+            );
+            return;
+          }
+        }
+      }
       if (polls >= maxPolls) {
-        setPayStage("failed");
-        setPayError("Payment not confirmed within 2 minutes. Please retry.");
+        failPayment("Payment not confirmed within 2 minutes. Please pay again.");
         return;
       }
       const timer = setTimeout(poll, 5000);
@@ -328,7 +366,7 @@ export default function DatasetCard({
         return;
       }
       setPayStage("awaitingPin");
-      startPaymentPolling();
+      startPaymentPolling(typeof body.paymentId === "string" ? body.paymentId : undefined);
     } catch {
       setPayStage("failed");
       setPayError("STK push failed. Please try again.");
@@ -453,7 +491,7 @@ export default function DatasetCard({
                 }}
                 className={buttonSecondary}
               >
-                Retry
+                Pay again
               </button>
             </div>
           )}
