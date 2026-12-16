@@ -18,6 +18,31 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  headers: () => {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy-Report-Only",
+            value: "default-src 'self'; img-src 'self' https://*.supabase.co https://server.arcgisonline.com https://*.tile.openstreetmap.org https://images.unsplash.com data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; script-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
+          },
+          {
+            key: "X-Content-Type-Options",
+            value: "nosniff",
+          },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
