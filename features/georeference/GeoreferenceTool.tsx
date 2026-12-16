@@ -222,7 +222,7 @@ export default function GeoreferenceTool({ datasetId, filePath, format, initialC
               <button
                 key={crs.code}
                 onClick={() => handleCRSSelect(crs.code)}
-                className={`p-3 rounded border text-left transition ${sourceCRS === crs.code ? "border-sky-600 bg-sky-50" : "border-slate-200 hover:border-sky-300"}`}
+                className={`p-3 rounded border text-left transition ${sourceCRS === crs.code ? "border-sky-600 bg-sky-50" : "border-slate-200 hover:border-sky-300"} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]`}
               >
                 <div className="font-semibold text-slate-900">{crs.name}</div>
                 <div className="text-xs text-slate-500">{crs.code} · {crs.type} · {crs.datum}</div>
@@ -232,7 +232,7 @@ export default function GeoreferenceTool({ datasetId, filePath, format, initialC
 
           <div className="pt-2">
             <label className="text-xs font-semibold text-slate-600">Or search EPSG registry</label>
-            <input type="text" placeholder="e.g. EPSG:21036" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" onChange={(e) => setSourceCRS(e.target.value)} />
+            <input type="text" placeholder="e.g. EPSG:21036" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]" onChange={(e) => setSourceCRS(e.target.value)} />
           </div>
         </div>
       )}
@@ -283,7 +283,7 @@ export default function GeoreferenceTool({ datasetId, filePath, format, initialC
                 <button
                   onClick={() => startAddPoint("pixel")}
                   disabled={addingPoint.current !== null}
-                  className="px-3 py-1 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50"
+                  className="px-3 py-1 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]"
                 >
                   {addingPoint.current === "pixel" ? "Click on image…" : "Add control point"}
                 </button>
@@ -310,7 +310,7 @@ export default function GeoreferenceTool({ datasetId, filePath, format, initialC
                 <button
                   onClick={() => startAddPoint("map")}
                   disabled={addingPoint.current !== null || !tempPixel.current}
-                  className="px-3 py-1 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50"
+                  className="px-3 py-1 text-xs font-semibold rounded border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]"
                 >
                   {addingPoint.current === "map" ? "Click on map…" : "Add map coordinate"}
                 </button>
@@ -329,7 +329,7 @@ export default function GeoreferenceTool({ datasetId, filePath, format, initialC
                 <span className="flex-1">Pixel: [{cp.pixel[0].toFixed(0)}, {cp.pixel[1].toFixed(0)}]</span>
                 <span className="flex-1">Map: [{cp.map[0].toFixed(6)}, {cp.map[1].toFixed(6)}]</span>
                 <span className="px-2 py-0.5 rounded text-[9px] bg-slate-100 capitalize">{cp.source || "manual"}</span>
-                <button onClick={() => deletePoint(cp.id)} className="text-rose-600 hover:text-rose-800">×</button>
+                <button onClick={() => deletePoint(cp.id)} className="text-rose-600 hover:text-rose-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]">×</button>
               </div>
             ))}
           </div>
@@ -341,8 +341,8 @@ export default function GeoreferenceTool({ datasetId, filePath, format, initialC
           )}
 
           <div className="flex justify-end gap-2 pt-4 border-t border-slate-200">
-            <button onClick={handleCancel} className="px-4 py-2 text-sm font-semibold rounded border border-slate-300 bg-white hover:bg-slate-50">Cancel</button>
-            <button onClick={handleConfirm} disabled={isLoading || controlPoints.length < 4} className="px-4 py-2 text-sm font-semibold rounded bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50">
+            <button onClick={handleCancel} className="px-4 py-2 text-sm font-semibold rounded border border-slate-300 bg-white hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]">Cancel</button>
+            <button onClick={handleConfirm} disabled={isLoading || controlPoints.length < 4} className="px-4 py-2 text-sm font-semibold rounded bg-sky-600 text-white hover:bg-sky-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]">
               {isLoading ? "Confirming…" : "Confirm Georeferencing"}
             </button>
           </div>

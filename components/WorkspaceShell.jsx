@@ -147,7 +147,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
                     title={compact ? item.label : undefined}
                     className={`flex items-center gap-3 rounded px-3 py-2.5 text-xs transition-colors duration-200 ${
                       active
-                        ? "border-l-2 border-[#62F8B3] bg-[#0D3C25]/10 font-semibold text-[#62F8B3]"
+                        ? "border-l-2 border-[var(--color-pin)] bg-[#0D3C25]/10 font-semibold text-[var(--color-ink)]"
                         : "text-[#0D3C25]/60 hover:bg-[#0D3C25]/5 hover:text-[#0D3C25]"
                     }`}
                   >
@@ -170,7 +170,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
                     title={compact ? item.label : undefined}
                     className={`flex items-center gap-3 rounded px-3 py-2.5 text-xs transition-colors duration-200 ${
                       active
-                        ? "border-l-2 border-[#62F8B3] bg-[#0D3C25]/10 font-semibold text-[#62F8B3]"
+                        ? "border-l-2 border-[var(--color-pin)] bg-[#0D3C25]/10 font-semibold text-[var(--color-ink)]"
                         : "text-[#0D3C25]/60 hover:bg-[#0D3C25]/5 hover:text-[#0D3C25]"
                     }`}
                   >
@@ -198,11 +198,11 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`shrink-0 rounded px-3 py-2 text-xs font-medium transition-colors duration-200 ${
-                    active
-                      ? "bg-[#0D3C25]/10 text-[#62F8B3]"
-                      : "text-[#0D3C25]/60 hover:bg-[#0D3C25]/5"
-                  }`}
+                    className={`shrink-0 rounded px-3 py-2 text-xs font-medium transition-colors duration-200 ${
+                      active
+                        ? "bg-[#0D3C25]/10 text-[var(--color-ink)]"
+                        : "text-[#0D3C25]/60 hover:bg-[#0D3C25]/5"
+                    }`}
                 >
                   {item.label}
                 </Link>

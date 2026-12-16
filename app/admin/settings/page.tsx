@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/app/lib/supabase";
 import { adminKeys, loadAdminSettings, loadSettingsAuditLog } from "@/features/admin/admin-queries";
-import { AlertDialog, Badge, Button, Card, CardActions, CardHeader, Input, Select, Textarea } from "@/components/ui";
+import { AlertDialog, Badge, Button, Card, CardActions, CardHeader, SkeletonText, SkeletonList } from "@/components/ui";
 
 type PlatformSetting = {
   id: string;
@@ -227,7 +227,19 @@ export default function AdminSettings() {
     updateMutation.mutate({ id: setting.id, value: nextValue });
   };
 
-  if (settingsLoading) return <div className="p-6 text-sm text-[var(--color-ink)]/50">Loading settings…</div>;
+  if (settingsLoading) {
+    return (
+      <div className="space-y-6">
+        <CardHeader
+          title="Platform Settings"
+          subtitle="Manage how the platform works. Your changes are saved individually and recorded in the audit log."
+          badge={<Badge variant="info" size="sm">Administration</Badge>}
+        />
+        <SkeletonText lines={2} className="w-1/2" />
+        <SkeletonList items={6} showAvatar={false} lines={2} />
+      </div>
+    );
+  }
   if (settingsError) return <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-4 text-sm text-[var(--color-danger)]">{settingsError.message}</p>;
 
   const confirmationEnabling = pendingConfirmation?.value === "true";
@@ -261,7 +273,7 @@ export default function AdminSettings() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search by name or description"
-            className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--focus-ring-color)] focus:outline-none focus:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+            className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus-visible:border-[var(--focus-ring-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2"
           />
         </label>
         <Button variant={showAuditLog ? "primary" : "ghost"} size="sm" onClick={() => setShowAuditLog(!showAuditLog)} className="min-h-[44px] h-10">
@@ -272,7 +284,7 @@ export default function AdminSettings() {
       {showAuditLog && (
         <section className="space-y-3">
           <h3 className="text-sm font-bold text-[var(--color-ink)]">Settings audit log</h3>
-          {auditLoading ? <p className="p-6 text-sm text-[var(--color-ink)]/50">Loading audit log…</p> : (
+          {auditLoading ? <SkeletonList items={4} showAvatar={false} lines={2} className="border border-[var(--color-border)] bg-[var(--color-surface)] rounded-lg" /> : (
             <Card className="bg-[var(--color-surface)]">
               {auditLog.length === 0 ? <p className="p-6 text-sm text-[var(--color-ink)]/60">No audit entries yet.</p> : (
                 <div className="divide-y divide-[var(--color-border)]">
@@ -363,7 +375,7 @@ export default function AdminSettings() {
                               aria-label={`${label} value`}
                               value={editValue}
                               onChange={(event) => setEditValue(event.target.value)}
-                              className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--focus-ring-color)] focus:outline-none focus:ring-2 focus-visible:ring-[var(--focus-ring-color)]"
+                              className="mt-1.5 h-10 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus-visible:border-[var(--focus-ring-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-offset-2"
                             >
                               {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                             </select>
@@ -378,7 +390,7 @@ export default function AdminSettings() {
                                 step={setting.value_type === "integer" ? "1" : undefined}
                                 value={editValue}
                                 onChange={(event) => setEditValue(event.target.value)}
-                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--color-ink)] outline-none"
+                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-[var(--color-ink)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring-color)]"
                               />
                               {unit && <span className="px-3 text-xs font-medium text-[var(--color-ink)]/55">{unit}</span>}
                             </span>

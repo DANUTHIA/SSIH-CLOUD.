@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, useEffect } from "react";
 import { supabase } from "@/app/lib/supabase";
 import Image from "next/image";
 import { renderPdfFirstPageToPng } from "../datasets/pdfThumbnail";
+import { useReducedMotion } from "@/features/ui/motion";
 
 type DatasetPreviewProps = {
   datasetId: string;
@@ -24,6 +25,7 @@ export default function DatasetPreview({ datasetId, previewAssets, previewStatus
   const [regenerating, setRegenerating] = useState(false);
   const [localPreviewStatus, setLocalPreviewStatus] = useState(previewStatus);
   const [isOwner, setIsOwner] = useState<boolean | null>(null);
+  const prefersReduced = useReducedMotion();
 
   const imageAsset = useMemo(() => {
     if (format === "PDF") {
@@ -226,7 +228,7 @@ export default function DatasetPreview({ datasetId, previewAssets, previewStatus
 
   const renderLoadingSpinner = () => (
     <div className="flex flex-col items-center gap-2 text-slate-500">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
+      <div className={`h-6 w-6 rounded-full border-2 border-sky-500 border-t-transparent ${prefersReduced ? "animate-none" : "animate-spin"}`} />
       <span className="text-xs">{regenerating ? "Regenerating…" : "Generating preview…"}</span>
     </div>
   );
