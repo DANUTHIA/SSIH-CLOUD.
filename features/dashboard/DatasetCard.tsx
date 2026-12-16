@@ -79,6 +79,13 @@ const buttonPrimary = "inline-flex min-h-[44px] items-center justify-center roun
 const buttonSecondary = "inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-cream)] px-4 text-xs font-semibold text-[var(--color-pin)] transition-colors duration-200 hover:bg-[var(--color-mint)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50";
 const buttonGhost = "inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-xs font-semibold text-[var(--color-ink)] transition-colors duration-200 hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50";
 
+const tierRank = (tier: string | null): number => {
+  if (tier === "small") return 1;
+  if (tier === "medium") return 2;
+  if (tier === "large") return 3;
+  return 0;
+};
+
 export default function DatasetCard({
   dataset,
   request,
@@ -148,17 +155,19 @@ export default function DatasetCard({
       }
       const { data } = await supabase
         .from("organization_subscriptions")
-        .select("id, status, current_period_end")
+        .select("id, status, current_period_end, tier")
         .eq("subscriber_org_id", organization)
         .eq("provider_org_id", dataset.owner_organization)
         .eq("status", "active")
         .gte("current_period_end", new Date().toISOString())
         .maybeSingle();
       if (!active) return;
-      setHasActiveSubscription(Boolean(data));
+      const subscription = data as { id: string; tier: string | null } | undefined;
+      const tierMet = Boolean(subscription && subscription.tier && dataset.subscription_tier && tierRank(subscription.tier) >= tierRank(dataset.subscription_tier));
+      setHasActiveSubscription(Boolean(subscription && tierMet));
     };
     void checkActiveSubscription();
-  }, [dataset.id, dataset.owner_organization, dataset.pricing_model, userId, isOwner, organization]);
+  }, [dataset.id, dataset.owner_organization, dataset.pricing_model, dataset.access_level, dataset.subscription_tier, userId, isOwner, organization]);
 
   useEffect(() => {
     return () => {

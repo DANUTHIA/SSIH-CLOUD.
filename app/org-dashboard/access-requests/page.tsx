@@ -79,9 +79,8 @@ export default function AccessRequestsPage() {
       setLoadError(`Could not update request: ${error.message}`);
       return;
     }
-    const now = new Date().toISOString();
     if (status === "approved") {
-      await supabase!
+      const { error: upsertError } = await supabase!
         .from("dataset_access_grants")
         .upsert(
           {
@@ -96,13 +95,10 @@ export default function AccessRequestsPage() {
           },
           { onConflict: "dataset_id, grantee_id" },
         );
-    } else {
-      await supabase!
-        .from("dataset_access_grants")
-        .update({ revoked_at: now })
-        .eq("dataset_id", request.dataset_id)
-        .eq("grantee_id", request.requester_id)
-        .is("revoked_at", null);
+      if (upsertError) {
+        setLoadError(`Grant upsert failed: ${upsertError.message}`);
+        return;
+      }
     }
     setRequests((current) => current.map((r) => (r.id === request.id ? { ...r, status } : r)));
     setLoadError("");

@@ -74,13 +74,23 @@ export async function POST(
         if (buyerOrgId) {
           const { data: subscription } = await supabase
             .from("organization_subscriptions")
-            .select("id")
+            .select("id, tier")
             .eq("subscriber_org_id", buyerOrgId)
             .eq("provider_org_id", dataset.owner_organization)
             .eq("status", "active")
             .gte("current_period_end", now)
             .maybeSingle();
-          hasActiveSubscription = Boolean(subscription);
+          
+          // Subscription tier gate: rank small=1 medium=2 large=3; fail closed null/unknown
+          const tierRank = (tier: string | null): number => {
+            if (tier === "small") return 1;
+            if (tier === "medium") return 2;
+            if (tier === "large") return 3;
+            return 0;
+          };
+          const tierMet = Boolean(subscription && subscription.tier && dataset.subscription_tier && tierRank(subscription.tier) >= tierRank(dataset.subscription_tier));
+          
+          hasActiveSubscription = Boolean(subscription && tierMet);
         }
       }
 

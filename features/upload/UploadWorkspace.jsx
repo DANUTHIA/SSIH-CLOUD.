@@ -662,9 +662,8 @@ export default function UploadWorkspace() {
       return;
     }
 
-    const now = new Date().toISOString();
     if (status === "approved") {
-      await supabase.from("dataset_access_grants").upsert(
+      const { error: upsertError } = await supabase.from("dataset_access_grants").upsert(
         {
           dataset_id: request.dataset_id,
           grantee_id: request.requester_id,
@@ -677,11 +676,11 @@ export default function UploadWorkspace() {
         },
         { onConflict: "dataset_id, grantee_id" },
       );
-    } else {
-      await supabase.from("dataset_access_grants").update({ revoked_at: now })
-        .eq("dataset_id", request.dataset_id)
-        .eq("grantee_id", request.requester_id)
-        .is("revoked_at", null);
+      if (upsertError) {
+        setOwnerStatus(`Grant upsert failed: ${upsertError.message}`);
+        setSavingRequestId("");
+        return;
+      }
     }
 
     setOwnerStatus(`Access request ${status}.`);

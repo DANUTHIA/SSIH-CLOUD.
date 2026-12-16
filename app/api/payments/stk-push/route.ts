@@ -147,18 +147,27 @@ export async function POST(req: NextRequest) {
       }
       const { data: subscription } = await supabaseService
         .from("organization_subscriptions")
-        .select("id, status, current_period_end")
+        .select("id, status, current_period_end, tier")
         .eq("subscriber_org_id", buyerOrgId)
         .eq("provider_org_id", dataset.owner_organization)
         .eq("status", "active")
         .gte("current_period_end", new Date().toISOString())
         .maybeSingle();
       
-      if (subscription) {
-        // Active subscription covering provider - grant access without payment
+      // Subscription tier gate: rank small=1 medium=2 large=3; fail closed null/unknown
+      const tierRank = (tier: string | null): number => {
+        if (tier === "small") return 1;
+        if (tier === "medium") return 2;
+        if (tier === "large") return 3;
+        return 0;
+      };
+      const tierMet = Boolean(subscription && subscription.tier && dataset.subscription_tier && tierRank(subscription.tier) >= tierRank(dataset.subscription_tier));
+
+      if (subscription && tierMet) {
+        // Active subscription covering provider with sufficient tier - grant access without payment
         return NextResponse.json({ covered: true, message: "Subscription covers this dataset. Access granted." }, { status: 200 });
       }
-      // No active subscription - fall through to payment only if fixed price exists, else 403
+      // No active subscription with sufficient tier - fall through to payment only if fixed price exists, else 403
       if (dataset.fixed_price_kes != null && dataset.fixed_price_kes > 0) {
         amount = dataset.fixed_price_kes;
       } else {
