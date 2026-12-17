@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
-import { themes } from "../../features/datasets/catalogue";
 import DataWantedContent, { DataWantedContentProps } from "../../features/data-wanted/DataWantedContent";
 import NewPostForm from "../../features/data-wanted/NewPostForm";
 import { Card, Button, Input, Select, Textarea, Badge } from "../../components/ui";

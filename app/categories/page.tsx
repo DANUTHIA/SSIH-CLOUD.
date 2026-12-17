@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
 import { supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
-import { themes } from "../../features/datasets/catalogue";
+import { buildDatasetThemes, loadDatasetCategories, type DatasetCategory } from "../../features/datasets/categories";
 import { Card, CardHeader, CardMeta, CardMetaItem, Badge } from "../../components/ui";
 
 type Dataset = {
@@ -57,12 +57,33 @@ function CategoryContent() {
   const themeId = searchParams.get("theme");
   const subThemeId = searchParams.get("subTheme");
 
-  const selectedTheme = themes.find((t) => t.id === themeId);
-  const selectedSubTheme = selectedTheme?.subThemes.find((s) => s.id === subThemeId);
+
 
   const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [categories, setCategories] = useState<DatasetCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    loadDatasetCategories()
+      .then((loadedCategories) => {
+        if (active) setCategories(loadedCategories);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setCategoriesError(loadError instanceof Error ? loadError.message : String(loadError));
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const themes = buildDatasetThemes(categories);
+  const selectedTheme = themes.find((theme) => theme.id === themeId);
+  const selectedSubTheme = selectedTheme?.subThemes.find((subTheme) => subTheme.id === subThemeId);
 
   useEffect(() => {
     let active = true;
@@ -117,6 +138,10 @@ function CategoryContent() {
             <h1 className="text-2xl font-bold text-[var(--color-ink)] text-balance">{selectedTheme?.name ?? "Browse by Theme"}</h1>
             {selectedSubTheme && <p className="mt-1 text-sm text-[var(--color-ink)]/70 text-pretty">{selectedSubTheme.name}</p>}
           </section>
+
+          {categoriesError && <p role="alert" className="mb-4 rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger)]">Could not load categories: {categoriesError}</p>}
+          {categoriesLoading && <p role="status" className="mb-4 text-sm text-[var(--color-ink)]/50">Loading categories…</p>}
+          {!categoriesLoading && !categoriesError && themes.length === 0 && <p className="mb-4 text-sm text-[var(--color-ink)]/60">No active themes available.</p>}
 
           {selectedTheme && !subThemeId && (
             <section className="mb-6" aria-label="Sub-themes">

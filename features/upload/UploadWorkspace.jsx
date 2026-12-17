@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../app/lib/supabase";
-import { datasetFormats, documentTypes, licences, subThemes, themes, validateDatasetFile } from "../datasets/catalogue";
+import { datasetFormats, documentTypes, licences, validateDatasetFile } from "../datasets/catalogue";
+import { buildDatasetThemes, loadDatasetCategories } from "../datasets/categories";
 import { renderPdfFirstPageToPng } from "../datasets/pdfThumbnail";
 import { Card, CardHeader, CardActions, Button, Input, Select, Textarea, Badge, Tag } from "../../components/ui";
 
@@ -43,7 +44,10 @@ export default function UploadWorkspace() {
   const [fixedPriceKes, setFixedPriceKes] = useState("");
   const [fixedPriceError, setFixedPriceError] = useState("");
   const [scheduledPublishAt, setScheduledPublishAt] = useState("");
-  const [metadata, setMetadata] = useState({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", subThemeId: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
+  const [metadata, setMetadata] = useState({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", themeQuery: "", subThemeId: "", subThemeQuery: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
   const [uploadStatus, setUploadStatus] = useState("");
   const [ownerDatasets, setOwnerDatasets] = useState([]);
   const [accessRequests, setAccessRequests] = useState([]);
@@ -51,6 +55,25 @@ export default function UploadWorkspace() {
   const [ownerStatus, setOwnerStatus] = useState("");
   const [savingRequestId, setSavingRequestId] = useState("");
   const [ownerChecks, setOwnerChecks] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    loadDatasetCategories()
+      .then((loadedCategories) => {
+        if (active) setCategories(loadedCategories);
+      })
+      .catch((error) => {
+        if (active) setCategoriesError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const themes = buildDatasetThemes(categories);
+  const selectedTheme = themes.find((theme) => theme.id === metadata.themeId);
+  const selectedSubThemes = selectedTheme?.subThemes ?? [];
 
   const loadOwnerData = useCallback(async (ownerId) => {
     if (!supabase || !ownerId) return;
@@ -280,6 +303,14 @@ export default function UploadWorkspace() {
       setUploadStatus("Sign in with an approved account before uploading.");
       return;
     }
+    if (!themes.some((theme) => theme.id === metadata.themeId)) {
+      setUploadStatus("Select a valid theme from the list before uploading.");
+      return;
+    }
+    if (metadata.subThemeId && !selectedSubThemes.some((subTheme) => subTheme.id === metadata.subThemeId)) {
+      setUploadStatus("Select a sub-theme from the list or clear the sub-theme selection.");
+      return;
+    }
     if (!format) {
       setUploadStatus("Select the data format before choosing a file.");
       return;
@@ -462,6 +493,7 @@ export default function UploadWorkspace() {
           `${current} Cover image not saved: ${err instanceof Error ? err.message : String(err)}.`,
         );
       }
+
     }
 
     let pdfThumbnailReady = false;
@@ -485,6 +517,7 @@ export default function UploadWorkspace() {
       } catch (err) {
         console.error("Client-side PDF thumbnail failed, falling back to edge function:", err);
       }
+
     }
 
     const coverNote = coverSaved ? " Cover image saved." : coverFile ? " Cover image not saved." : "";
@@ -503,7 +536,7 @@ export default function UploadWorkspace() {
     setSubscriptionTier("");
     setFixedPriceKes("");
     setFixedPriceError("");
-    setMetadata({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", subThemeId: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
+    setMetadata({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", themeQuery: "", subThemeId: "", subThemeQuery: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
     form.reset();
     if (!pdfThumbnailReady) {
       try {
@@ -534,6 +567,14 @@ export default function UploadWorkspace() {
 
   const handleBulkUpload = async () => {
     if (!supabase || !userId || bulkFiles.length === 0) return;
+    if (!themes.some((theme) => theme.id === metadata.themeId)) {
+      setUploadStatus("Select a valid theme from the list before uploading.");
+      return;
+    }
+    if (metadata.subThemeId && !selectedSubThemes.some((subTheme) => subTheme.id === metadata.subThemeId)) {
+      setUploadStatus("Select a sub-theme from the list or clear the sub-theme selection.");
+      return;
+    }
 
     setUploadStatus("Uploading files in bulk...");
 
@@ -821,21 +862,36 @@ export default function UploadWorkspace() {
               onChange={(event) => setMetadata((current) => ({ ...current, county: event.target.value }))}
               placeholder="e.g. Kisumu County"
             />
-            <Select
+            <CategoryTypeahead
               label="Theme"
               id="upload-theme"
               required
-              value={metadata.themeId}
-              onChange={(event) => { setMetadata((current) => ({ ...current, themeId: event.target.value, subThemeId: "" })); }}
-              options={[{ value: "", label: "Select theme" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]}
+              value={themes.find((theme) => theme.id === metadata.themeId)?.name ?? metadata.themeQuery ?? ""}
+              options={themes}
+              disabled={categoriesLoading || !!categoriesError}
+              hint={categoryPickerHint(categoriesLoading, categoriesError, themes.length, "No active themes available.")}
+              onChange={(themeQuery) => {
+                const theme = themes.find((option) => option.name === themeQuery);
+                setMetadata((current) => ({
+                  ...current,
+                  themeId: theme?.id ?? "",
+                  themeQuery,
+                  subThemeId: "",
+                  subThemeQuery: "",
+                }));
+              }}
             />
-            <Select
+            <CategoryTypeahead
               label="Sub-theme"
               id="upload-sub-theme"
-              value={metadata.subThemeId}
-              onChange={(event) => setMetadata((current) => ({ ...current, subThemeId: event.target.value }))}
-              disabled={!metadata.themeId}
-              options={[{ value: "", label: "Select sub-theme (optional)" }, ...(metadata.themeId ? themes.find((t) => t.id === metadata.themeId)?.subThemes.map((sub) => ({ value: sub.id, label: sub.name })) || [] : [])]}
+              value={selectedSubThemes.find((subTheme) => subTheme.id === metadata.subThemeId)?.name ?? metadata.subThemeQuery ?? ""}
+              options={selectedSubThemes}
+              disabled={!metadata.themeId || categoriesLoading || !!categoriesError || selectedSubThemes.length === 0}
+              hint={categoryPickerHint(categoriesLoading, categoriesError, selectedSubThemes.length, metadata.themeId ? "No active sub-themes for this theme." : "Select a theme first.")}
+              onChange={(subThemeQuery) => {
+                const subTheme = selectedSubThemes.find((option) => option.name === subThemeQuery);
+                setMetadata((current) => ({ ...current, subThemeId: subTheme?.id ?? "", subThemeQuery }));
+              }}
             />
             <Input
               label="Uploader / organization"
@@ -1057,8 +1113,37 @@ export default function UploadWorkspace() {
                   <Select value={metadata.documentType} onChange={(e) => setMetadata({...metadata, documentType: e.target.value})} options={[{ value: "", label: "Choose document type" }, ...documentTypes.map((type) => ({ value: type, label: type }))]} />
                   <Input type="number" min={1800} max={2200} placeholder="Year" value={metadata.year} onChange={(e) => setMetadata({...metadata, year: e.target.value})} />
                   <Input placeholder="County / location" value={metadata.county} onChange={(e) => setMetadata({...metadata, county: e.target.value})} />
-                  <Select value={metadata.themeId} onChange={(e) => setMetadata({...metadata, themeId: e.target.value, subThemeId: ""})} options={[{ value: "", label: "Select theme" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]} />
-                  <Select value={metadata.subThemeId} onChange={(e) => setMetadata({...metadata, subThemeId: e.target.value})} disabled={!metadata.themeId} options={[{ value: "", label: "Select sub-theme (optional)" }, ...(metadata.themeId ? themes.find((t) => t.id === metadata.themeId)?.subThemes.map((sub) => ({ value: sub.id, label: sub.name })) || [] : [])]} />
+                  <CategoryTypeahead
+                    label="Theme"
+                    id="bulk-upload-theme"
+                    required
+                    value={themes.find((theme) => theme.id === metadata.themeId)?.name ?? metadata.themeQuery ?? ""}
+                    options={themes}
+                    disabled={categoriesLoading || !!categoriesError}
+                    hint={categoryPickerHint(categoriesLoading, categoriesError, themes.length, "No active themes available.")}
+                    onChange={(themeQuery) => {
+                      const theme = themes.find((option) => option.name === themeQuery);
+                      setMetadata((current) => ({
+                        ...current,
+                        themeId: theme?.id ?? "",
+                        themeQuery,
+                        subThemeId: "",
+                        subThemeQuery: "",
+                      }));
+                    }}
+                  />
+                  <CategoryTypeahead
+                    label="Sub-theme (optional)"
+                    id="bulk-upload-sub-theme"
+                    value={selectedSubThemes.find((subTheme) => subTheme.id === metadata.subThemeId)?.name ?? metadata.subThemeQuery ?? ""}
+                    options={selectedSubThemes}
+                    disabled={!metadata.themeId || categoriesLoading || !!categoriesError || selectedSubThemes.length === 0}
+                    hint={categoryPickerHint(categoriesLoading, categoriesError, selectedSubThemes.length, metadata.themeId ? "No active sub-themes for this theme." : "Select a theme first.")}
+                    onChange={(subThemeQuery) => {
+                      const subTheme = selectedSubThemes.find((option) => option.name === subThemeQuery);
+                      setMetadata((current) => ({ ...current, subThemeId: subTheme?.id ?? "", subThemeQuery }));
+                    }}
+                  />
                   <Input placeholder="Uploader / organization" value={organization} onChange={(e) => setOrganization(e.target.value)} />
                   <Select value={accessLevel} onChange={(e) => setAccessLevel(e.target.value)} options={[{ value: "restricted", label: "Restricted · approval required" }, { value: "open", label: "Open · public download" }]} />
                   <Select value={metadata.format} onChange={(e) => setMetadata({...metadata, format: e.target.value})} options={[{ value: "", label: "Default format (can override per file)" }, ...datasetFormats.map((item) => ({ value: item.value, label: item.value }))]} />
@@ -1248,5 +1333,35 @@ export default function UploadWorkspace() {
         </section>
       </Card>
     </div>
+  );
+}
+
+function categoryPickerHint(isLoading, error, optionCount, emptyMessage) {
+  if (isLoading) return "Loading categories...";
+  if (error) return `Could not load categories: ${error}`;
+  if (optionCount === 0) return emptyMessage;
+  return "Start typing to search.";
+}
+
+function CategoryTypeahead({ label, id, value, options, onChange, required = false, disabled = false, hint }) {
+  const listId = `${id}-options`;
+  return (
+    <>
+      <Input
+        label={label}
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        list={listId}
+        autoComplete="off"
+        placeholder="Search categories"
+        required={required}
+        disabled={disabled || options.length === 0}
+        hint={hint}
+      />
+      <datalist id={listId}>
+        {options.map((option) => <option key={option.id} value={option.name} />)}
+      </datalist>
+    </>
   );
 }

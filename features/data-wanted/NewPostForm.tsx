@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { themes } from "../../features/datasets/catalogue";
+import type { DatasetTheme } from "../datasets/categories";
 import { Input, Textarea, Select, Button, Badge } from "../../components/ui";
 
 type NewPostFormProps = {
-  themes: typeof themes;
+  themes: DatasetTheme[];
+  categoriesLoading: boolean;
+  categoriesError: string;
   newPost: {
     themeId: string;
     subThemeId: string;
@@ -36,7 +38,10 @@ const formatOptions = [
   { value: "LAZ", label: "LAZ" },
 ];
 
-export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCancel }: NewPostFormProps) {
+export default function NewPostForm({ themes, categoriesLoading, categoriesError, newPost, onChange, onSubmit, onCancel }: NewPostFormProps) {
+  const selectedTheme = themes.find((theme) => theme.id === newPost.themeId);
+  const subThemes = selectedTheme?.subThemes ?? [];
+
   return (
     <section className="border border-[var(--color-border)] rounded-xl p-5 sm:p-6 bg-[var(--color-surface)]">
       <h2 className="text-lg font-bold text-[var(--color-ink)] text-balance mb-4">Post a new data need</h2>
@@ -46,16 +51,22 @@ export default function NewPostForm({ themes, newPost, onChange, onSubmit, onCan
             label="Theme"
             id="new-post-theme"
             value={newPost.themeId}
-            onChange={(e) => onChange("themeId", e.target.value)}
-            options={[{ value: "", label: "Select theme" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]}
+            onChange={(e) => {
+              onChange("themeId", e.target.value);
+              onChange("subThemeId", "");
+            }}
+            disabled={categoriesLoading || !!categoriesError || themes.length === 0}
+            error={categoriesError ? `Could not load categories: ${categoriesError}` : undefined}
+            options={[{ value: "", label: categoriesLoading ? "Loading themes..." : categoriesError ? "Themes unavailable" : themes.length ? "Select theme" : "No active themes" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]}
           />
           <Select
             label="Sub-theme"
             id="new-post-sub-theme"
             value={newPost.subThemeId}
             onChange={(e) => onChange("subThemeId", e.target.value)}
-            disabled={!newPost.themeId}
-            options={[{ value: "", label: "Select sub-theme" }, ...(newPost.themeId ? themes.find((t) => t.id === newPost.themeId)?.subThemes.map((sub) => ({ value: sub.id, label: sub.name })) || [] : [])]}
+            disabled={!newPost.themeId || categoriesLoading || !!categoriesError || subThemes.length === 0}
+            error={categoriesError ? `Could not load categories: ${categoriesError}` : undefined}
+            options={[{ value: "", label: !newPost.themeId ? "Select a theme first" : categoriesLoading ? "Loading sub-themes..." : categoriesError ? "Sub-themes unavailable" : subThemes.length ? "Select sub-theme" : "No active sub-themes" }, ...subThemes.map((sub) => ({ value: sub.id, label: sub.name }))]}
           />
           <Input
             label="County / location"

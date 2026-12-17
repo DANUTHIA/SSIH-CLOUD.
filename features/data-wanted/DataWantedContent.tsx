@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
-import { themes } from "../../features/datasets/catalogue";
+import { buildDatasetThemes, loadDatasetCategories, type DatasetCategory } from "../datasets/categories";
 import NewPostForm from "./NewPostForm";
 import {
   Badge,
@@ -101,6 +101,9 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
     keyword: "",
   });
   const [showNewPost, setShowNewPost] = useState(false);
+  const [categories, setCategories] = useState<DatasetCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState("");
   const [newPost, setNewPost] = useState({
     themeId: "",
     subThemeId: "",
@@ -120,6 +123,23 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   });
   const [userEmail, setUserEmail] = useState("");
   const [showResponseModal, setShowResponseModal] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadDatasetCategories()
+      .then((loadedCategories) => {
+        if (active) setCategories(loadedCategories);
+      })
+      .catch((loadError: unknown) => {
+        if (active) setCategoriesError(loadError instanceof Error ? loadError.message : String(loadError));
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const themes = buildDatasetThemes(categories);
 
   useEffect(() => {
     let active = true;
@@ -509,7 +529,12 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
           id="filter-theme"
           value={filters.themeId}
           onChange={(e) => setFilters({ ...filters, themeId: e.target.value })}
-          options={[{ value: "", label: "All themes" }, ...themes.map((theme) => ({ value: theme.id, label: theme.name }))]}
+          disabled={categoriesLoading || !!categoriesError || themes.length === 0}
+          error={categoriesError ? `Could not load categories: ${categoriesError}` : undefined}
+          options={[
+            { value: "", label: categoriesLoading ? "Loading themes..." : categoriesError ? "Themes unavailable" : themes.length ? "All themes" : "No active themes" },
+            ...themes.map((theme) => ({ value: theme.id, label: theme.name })),
+          ]}
         />
         <Input
           label="Keyword"
@@ -525,6 +550,8 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
         <section className="mt-6 border border-[var(--color-border)] rounded-xl p-5 sm:p-6 bg-[var(--color-surface)]">
           <NewPostForm
             themes={themes}
+            categoriesLoading={categoriesLoading}
+            categoriesError={categoriesError}
             newPost={newPost}
             onChange={(field, value) => setNewPost((prev) => ({ ...prev, [field]: value }))}
             onSubmit={handleCreatePost}
