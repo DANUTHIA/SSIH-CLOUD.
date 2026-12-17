@@ -141,7 +141,7 @@ export function SkeletonTable({
   ...props 
 }: SkeletonTableProps) {
   return (
-    <div className={`overflow-x-auto ${className}`} {...props}>
+    <div className={`${className}`} {...props}>
       <table className="w-full border-collapse" role="table" aria-label="Loading table">
         {showHeader && (
           <thead className="bg-[var(--color-muted)]/50">

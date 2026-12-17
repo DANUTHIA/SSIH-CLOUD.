@@ -114,6 +114,7 @@ const componentGroups = [
     components: [
       { 
         label: "Default Card", 
+        isCard: true,
         component: (
           <Card className="w-80">
             <CardHeader title="Dataset Title" subtitle="Updated 2 hours ago" />
@@ -127,6 +128,7 @@ const componentGroups = [
       },
       { 
         label: "Elevated Card", 
+        isCard: true,
         component: (
           <Card variant="elevated" className="w-80">
             <CardHeader title="Elevated Card" subtitle="With shadow" />
@@ -136,6 +138,7 @@ const componentGroups = [
       },
       { 
         label: "Card with Meta", 
+        isCard: true,
         component: (
           <Card className="w-80">
             <CardHeader title="Dataset with Meta" />
@@ -150,6 +153,7 @@ const componentGroups = [
       },
       { 
         label: "Card Section", 
+        isCard: true,
         component: (
           <Card className="w-80">
             <CardHeader title="Collapsible Section" />
@@ -479,6 +483,7 @@ const componentGroups = [
       },
       { 
         label: "Reduced Motion Toggle", 
+        isCard: true,
         component: <ReducedMotionDemo /> 
       },
     ],
@@ -598,7 +603,7 @@ export default function ComponentsGallery() {
   return (
     <ToastProvider>
       <div className="min-h-screen bg-[var(--color-background)]">
-        <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)] sticky top-0 z-50">
+        <header className="border-b border-[var(--color-border)] bg-[var(--color-background)] sticky top-0 z-50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 py-4">
               <div>
@@ -613,7 +618,7 @@ export default function ComponentsGallery() {
                       onClick={() => setActiveRegister(reg as any)}
                       className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
                         activeRegister === reg
-                          ? "bg-[var(--color-surface)] text-[var(--color-ink)] shadow-sm"
+                          ? "bg-[var(--color-cream)] text-[var(--color-ink)] shadow-sm"
                           : "text-[var(--color-ink)]/70 hover:text-[var(--color-ink)]"
                       }`}
                     >
@@ -651,14 +656,27 @@ export default function ComponentsGallery() {
                 </Badge>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {group.components.map(({ label, component }) => (
-                  <Card key={label} padded={true} className="h-full">
-                    <div className="text-[10px] font-semibold uppercase text-[var(--color-ink)]/50 mb-3">{label}</div>
-                    <div className="flex items-center justify-center min-h-[80px]">
-                      {component}
-                    </div>
-                  </Card>
-                ))}
+                {group.components.map(({ label, component }) => {
+                  const isCard = 'isCard' in component && (component as { isCard?: boolean }).isCard;
+                  if (isCard) {
+                    return (
+                      <div key={label} className="min-h-[80px]">
+                        <div className="text-[10px] font-semibold uppercase text-[var(--color-ink)]/50 mb-3">{label}</div>
+                        <div className="flex items-center justify-center min-h-[80px]">
+                          {component}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <Card key={label} padded={true} className="h-full">
+                      <div className="text-[10px] font-semibold uppercase text-[var(--color-ink)]/50 mb-3">{label}</div>
+                      <div className="flex items-center justify-center min-h-[80px]">
+                        {component}
+                      </div>
+                    </Card>
+                  );
+                })}
               </div>
             </section>
           ))}

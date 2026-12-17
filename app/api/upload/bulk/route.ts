@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { checkInMemoryRateLimit, rateLimitResponse } from "../../../../app/lib/rate-limit";
 import { validateUploadedFile, MAX_DATASET_BYTES } from "../../../../app/lib/upload-validation";
+import { datasetFormats, type DatasetFormat } from "@/features/datasets/catalogue";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -59,23 +60,27 @@ export async function POST(req: NextRequest) {
       "themeId", "subThemeId", "licence", "customLicence", "quality"
     ]);
 
-    type BulkMetadata = {
-      title?: string;
-      documentType?: string;
-      year?: unknown;
-      county?: string;
-      format?: string;
-      description?: string;
-      accessLevel?: string;
-      accessConditions?: unknown;
-      version?: string;
-      publisher?: string;
-      themeId?: unknown;
-      subThemeId?: unknown;
-      licence?: string;
-      customLicence?: string;
-      quality?: unknown;
-    };
+type BulkMetadata = {
+  title?: string;
+  documentType?: string;
+  year?: unknown;
+  county?: string;
+  format?: DatasetFormat;
+  description?: string;
+  accessLevel?: string;
+  accessConditions?: unknown;
+  version?: string;
+  publisher?: string;
+  themeId?: unknown;
+  subThemeId?: unknown;
+  licence?: string;
+  customLicence?: string;
+  quality?: unknown;
+};
+
+function isDatasetFormat(value: unknown): value is DatasetFormat {
+  return typeof value === "string" && datasetFormats.some(f => f.value === value);
+}
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -97,9 +102,13 @@ export async function POST(req: NextRequest) {
       }
 
       const overrideFormat = fileOverrides[i] && typeof fileOverrides[i] === "object" && "format" in fileOverrides[i]
-        ? (fileOverrides[i] as { format?: string }).format
+        ? (fileOverrides[i] as { format?: unknown }).format
         : undefined;
       const format = overrideFormat ?? metadata.format;
+      if (format !== undefined && !isDatasetFormat(format)) {
+        results.push({ file: file.name, success: false, error: "Invalid format" });
+        continue;
+      }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
       const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
       const validation = validateUploadedFile(file, {

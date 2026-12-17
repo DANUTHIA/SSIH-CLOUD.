@@ -52,7 +52,7 @@ export function PageHeader({
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className={`${titleStyles[variant]} font-bold text-[var(--color-ink)] text-balance truncate`}>
+            <h1 className={`${titleStyles[variant]} font-bold text-[var(--color-ink)] text-balance`}>
               {title}
             </h1>
             {badge && <div className="shrink-0">{badge}</div>}
