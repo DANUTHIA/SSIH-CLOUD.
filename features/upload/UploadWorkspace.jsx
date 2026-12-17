@@ -24,6 +24,7 @@ export default function UploadWorkspace() {
   const [userId, setUserId] = useState("");
   const [profileReady, setProfileReady] = useState(false);
   const [organization, setOrganization] = useState("");
+  const [ownerOrganizationId, setOwnerOrganizationId] = useState(null);
   const [format, setFormat] = useState("");
   const [file, setFile] = useState(null);
   const [files, setFiles] = useState([]);
@@ -253,6 +254,28 @@ export default function UploadWorkspace() {
           setOrganization(profile?.organization_name || profile?.full_name || user.email || "");
         }
       }
+
+      // Fetch user's organization_id from user_authorizations and canonical_name from organizations
+      const { data: userAuth } = await supabase
+        .from("user_authorizations")
+        .select("organization_id")
+        .eq("user_id", user.id)
+        .single();
+      if (userAuth?.organization_id) {
+        setOwnerOrganizationId(userAuth.organization_id);
+        // Fetch canonical name from organizations
+        const { data: org } = await supabase
+          .from("organizations")
+          .select("canonical_name")
+          .eq("id", userAuth.organization_id)
+          .single();
+        if (org?.canonical_name) {
+          setOrganization(org.canonical_name);
+        }
+      } else {
+        setOwnerOrganizationId(null);
+      }
+
       setProfileReady(true);
       void loadOwnerData(user.id);
     };
@@ -435,6 +458,7 @@ export default function UploadWorkspace() {
       description: metadata.description.trim(),
       owner_id: userId,
       owner_organization: organization.trim(),
+      owner_organization_id: ownerOrganizationId,
       access_level: accessLevel,
       access_conditions: accessConditions,
       version: metadata.version.trim(),

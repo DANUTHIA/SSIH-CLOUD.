@@ -21,6 +21,7 @@ type Dataset = {
   description: string;
   owner_id: string;
   owner_organization: string;
+  owner_organization_id: string | null;
   access_level: "open" | "restricted";
   access_conditions: Record<string, boolean>;
   file_name: string;

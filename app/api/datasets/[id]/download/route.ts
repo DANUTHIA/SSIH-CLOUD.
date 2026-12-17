@@ -72,14 +72,22 @@ export async function POST(
           .maybeSingle();
         const buyerOrgId = buyerAuth?.organization_id ?? null;
         if (buyerOrgId) {
-          const { data: subscription } = await supabase
+          // Use owner_organization_id (FK) when available, fallback to owner_organization text for legacy datasets
+          let subscriptionQuery = supabase
             .from("organization_subscriptions")
             .select("id, tier")
             .eq("subscriber_org_id", buyerOrgId)
-            .eq("provider_org_id", dataset.owner_organization)
             .eq("status", "active")
-            .gte("current_period_end", now)
-            .maybeSingle();
+            .gte("current_period_end", now);
+          
+          if (dataset.owner_organization_id) {
+            subscriptionQuery = subscriptionQuery.eq("provider_org_id", dataset.owner_organization_id);
+          } else {
+            // Fallback: join organizations to match by canonical_name
+            subscriptionQuery = subscriptionQuery.eq("organizations.canonical_name", dataset.owner_organization);
+          }
+          
+          const { data: subscription } = await subscriptionQuery.maybeSingle();
           
           // Subscription tier gate: rank small=1 medium=2 large=3; fail closed null/unknown
           const tierRank = (tier: string | null): number => {

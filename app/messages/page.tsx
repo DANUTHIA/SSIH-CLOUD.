@@ -46,8 +46,9 @@ function MessagesContent() {
   const [newMessage, setNewMessage] = useState("");
   const [showNewThread, setShowNewThread] = useState(false);
   const [newThreadForm, setNewThreadForm] = useState({ providerId: "", subject: "", initialMessage: "", datasetId: "" });
-  const [providers, setProviders] = useState<Array<{id: string, name: string, email: string}>>([]);
+  const [providers, setProviders] = useState<Array<{ id: string; label: string }>>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isCreatingThread, setIsCreatingThread] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -127,18 +128,22 @@ function MessagesContent() {
 
       setThreads(formattedThreads);
 
-      // Load providers for new thread
-      const { data: providersData } = await client
-        .from("user_authorizations")
-        .select("user_id, full_name:user_metadata->full_name, email")
-        .in("account_category", ["professional", "organization"])
-        .eq("access_status", "approved");
+      try {
+        const { data: { session }, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!session) throw new Error("Your session expired. Sign in again to load providers.");
 
-      setProviders((providersData ?? []).map((p: any) => ({
-        id: p.user_id,
-        name: p.full_name || p.email,
-        email: p.email,
-      })));
+        const response = await fetch("/api/messages/providers", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const providersData = await response.json();
+        if (!response.ok) {
+          throw new Error(providersData.error || "Could not load providers.");
+        }
+        setProviders(Array.isArray(providersData.providers) ? providersData.providers : []);
+      } catch (providerError) {
+        setError(`Could not load providers: ${providerError instanceof Error ? providerError.message : "Unknown error"}`);
+      }
 
       if (threadId) {
         setActiveThread(formattedThreads.find(t => t.id === threadId) || null);
@@ -236,9 +241,13 @@ function MessagesContent() {
     e.preventDefault();
     if (!newThreadForm.providerId || !newThreadForm.initialMessage.trim() || !supabase) return;
 
+    setIsCreatingThread(true);
+    setError("");
+
     try {
       const session = await supabase.auth.getSession();
-      if (!session?.data?.session?.access_token) return;
+      if (session.error) throw session.error;
+      if (!session.data.session?.access_token) throw new Error("Your session expired. Sign in again to start a conversation.");
 
       const response = await fetch("/api/messages/threads", {
         method: "POST",
@@ -254,7 +263,10 @@ function MessagesContent() {
         }),
       });
 
-      if (!response.ok) throw new Error("Failed to create thread");
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({ error: "Failed to create thread" }));
+        throw new Error(errData.error || "Failed to create thread");
+      }
 
       const { threadId } = await response.json();
       setShowNewThread(false);
@@ -301,7 +313,9 @@ function MessagesContent() {
         setActiveThread(formattedThreads.find(t => t.id === threadId) || null);
       }
     } catch (err) {
-      setError("Failed to create conversation");
+      setError(err instanceof Error ? err.message : "Failed to create conversation");
+    } finally {
+      setIsCreatingThread(false);
     }
   };
 
@@ -404,6 +418,125 @@ function MessagesContent() {
               </Card>
             )}
           </section>
+
+          <Modal
+            isOpen={showNewThread}
+            onClose={() => {
+              setShowNewThread(false);
+              setNewThreadForm({ providerId: "", subject: "", initialMessage: "", datasetId: "" });
+              setError("");
+            }}
+            title="Start new conversation"
+            description="Select a provider and write your initial message."
+            size="lg"
+          >
+            <form onSubmit={handleCreateThread} className="space-y-4">
+              <div>
+                <label htmlFor="provider-select" className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                  Provider <span className="text-[var(--color-danger)]">*</span>
+                </label>
+                <select
+                  id="provider-select"
+                  value={newThreadForm.providerId}
+                  onChange={(e) => setNewThreadForm({ ...newThreadForm, providerId: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20 min-h-[44px]"
+                  required
+                  disabled={providers.length === 0}
+                >
+                  <option value="">Select a provider</option>
+                  {providers.length === 0 ? (
+                    <option value="" disabled>No eligible providers are available</option>
+                  ) : (
+                    providers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))
+                  )}
+                </select>
+                {providers.length === 0 && (
+                  <p className="mt-1 text-xs text-[var(--color-ink)]/60">
+                    Eligible providers are approved professionals or organizations that own datasets.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="subject-input" className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                  Subject
+                </label>
+                <input
+                  id="subject-input"
+                  type="text"
+                  value={newThreadForm.subject}
+                  onChange={(e) => setNewThreadForm({ ...newThreadForm, subject: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20 min-h-[44px]"
+                  placeholder="e.g., Question about dataset access"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="initial-message" className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                  Initial message <span className="text-[var(--color-danger)]">*</span>
+                </label>
+                <textarea
+                  id="initial-message"
+                  value={newThreadForm.initialMessage}
+                  onChange={(e) => setNewThreadForm({ ...newThreadForm, initialMessage: e.target.value })}
+                  rows={4}
+                  className="mt-1 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 py-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20 min-h-[44px] resize-y"
+                  placeholder="Describe your question or request..."
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="dataset-select" className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                  Related dataset (optional)
+                </label>
+                <select
+                  id="dataset-select"
+                  value={newThreadForm.datasetId}
+                  onChange={(e) => setNewThreadForm({ ...newThreadForm, datasetId: e.target.value })}
+                  className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20 min-h-[44px]"
+                >
+                  <option value="">No dataset linked</option>
+                  {threads
+                    .filter((t) => t.datasetId)
+                    .reduce((acc, t) => {
+                      if (!acc.some((d) => d.id === t.datasetId)) {
+                        acc.push({ id: t.datasetId!, subject: t.subject });
+                      }
+                      return acc;
+                    }, [] as Array<{ id: string; subject: string }>)
+                    .map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.subject}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {error && (
+                <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] px-3 py-2 text-sm text-[var(--color-danger)]">
+                  {error}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="ghost" size="sm" type="button" onClick={() => {
+                  setShowNewThread(false);
+                  setNewThreadForm({ providerId: "", subject: "", initialMessage: "", datasetId: "" });
+                  setError("");
+                }}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" type="submit" isLoading={isCreatingThread} disabled={!newThreadForm.providerId || !newThreadForm.initialMessage.trim()}>
+                  Start conversation
+                </Button>
+              </div>
+            </form>
+          </Modal>
         </div>
       </main>
     </WorkspaceShell>

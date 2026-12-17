@@ -3,9 +3,50 @@ import { requireVerifiedUser } from "../../../lib/auth-server";
 import { checkInMemoryRateLimit, clientIp, rateLimitResponse } from "../../../lib/rate-limit";
 
 type Geometry = {
-  type: "Point" | "Polygon" | "MultiPolygon";
-  coordinates: number[][] | number[][][] | number[][][][];
+  type: "Polygon" | "MultiPolygon";
+  coordinates: unknown;
 };
+
+function formatPosition(value: unknown): string {
+  if (!Array.isArray(value) || value.length < 2 || !value.slice(0, 2).every(
+    (coordinate) => typeof coordinate === "number" && Number.isFinite(coordinate),
+  )) {
+    throw new Error("Geometry contains an invalid coordinate.");
+  }
+  return `${value[0]} ${value[1]}`;
+}
+
+function formatRing(value: unknown): string {
+  if (!Array.isArray(value) || value.length < 4) {
+    throw new Error("Polygon rings must contain at least four coordinates.");
+  }
+  const positions = value.map(formatPosition);
+  if (positions[0] !== positions[positions.length - 1]) {
+    throw new Error("Polygon rings must be closed.");
+  }
+  return `(${positions.join(",")})`;
+}
+
+function geometryToWkt(geometry: Geometry): string {
+  if (geometry.type === "Polygon" && Array.isArray(geometry.coordinates)) {
+    if (geometry.coordinates.length === 0) throw new Error("Polygon must contain at least one ring.");
+    return `POLYGON(${geometry.coordinates.map(formatRing).join(",")})`;
+  }
+  if (geometry.type === "MultiPolygon" && Array.isArray(geometry.coordinates)) {
+    if (geometry.coordinates.length === 0) throw new Error("MultiPolygon must contain at least one polygon.");
+    return `MULTIPOLYGON(${geometry.coordinates.map((polygon) => {
+      if (!Array.isArray(polygon) || polygon.length === 0) {
+        throw new Error("MultiPolygon members must contain at least one ring.");
+      }
+      return `(${polygon.map(formatRing).join(",")})`;
+    }).join(",")})`;
+  }
+  throw new Error("Geometry must be a Polygon or MultiPolygon.");
+}
+
+function quoteFilterTerm(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
 
 export async function POST(request: NextRequest) {
   const result = await requireVerifiedUser(request);
@@ -25,138 +66,79 @@ export async function POST(request: NextRequest) {
   }
 
   const body = payload as Record<string, unknown>;
+  const filters = body.filters && typeof body.filters === "object" && !Array.isArray(body.filters)
+    ? body.filters as Record<string, unknown>
+    : {};
+  const limit = typeof body.limit === "number" && Number.isInteger(body.limit) && body.limit > 0 && body.limit <= 500
+    ? body.limit
+    : 50;
+  const offset = typeof body.offset === "number" && Number.isInteger(body.offset) && body.offset >= 0
+    ? body.offset
+    : 0;
 
-  const filters = body.filters as Record<string, unknown> | undefined;
-  const limit = typeof body.limit === "number" && body.limit > 0 && body.limit <= 500 ? body.limit : 50;
-  const offset = typeof body.offset === "number" && body.offset >= 0 ? body.offset : 0;
-
-  let geometry: Geometry | null = null;
-  if (body.geometry && typeof body.geometry === "object") {
-    geometry = body.geometry as Geometry;
-    if (!["Polygon", "MultiPolygon"].includes(geometry.type)) {
+  let spatialWkt: string | null = null;
+  if (body.geometry !== undefined && body.geometry !== null) {
+    if (typeof body.geometry !== "object" || Array.isArray(body.geometry)) {
       return NextResponse.json({ error: "Geometry must be a Polygon or MultiPolygon." }, { status: 400 });
     }
-  }
-
-  const geojson = geometry ? JSON.stringify(geometry) : null;
-  const srid = 4326;
-
-  let whereClause = "true";
-  const params: (string | number | null)[] = [];
-  let paramIndex = 1;
-
-  if (geojson) {
-    whereClause += ` AND ST_Intersects(geom, ST_SetSRID(ST_GeomFromGeoJSON($${paramIndex++}), ${srid}))`;
-    params.push(geojson);
-  }
-
-  if (filters) {
-    if (filters.themeId && typeof filters.themeId === "string") {
-      whereClause += ` AND theme_id = $${paramIndex++}`;
-      params.push(filters.themeId);
-    }
-    if (filters.subThemeId && typeof filters.subThemeId === "string") {
-      whereClause += ` AND sub_theme_id = $${paramIndex++}`;
-      params.push(filters.subThemeId);
-    }
-    if (filters.access && typeof filters.access === "string" && ["open", "restricted"].includes(filters.access)) {
-      whereClause += ` AND access_level = $${paramIndex++}`;
-      params.push(filters.access);
-    }
-    if (filters.pricing && typeof filters.pricing === "string" && ["free", "fixed", "subscription"].includes(filters.pricing)) {
-      whereClause += ` AND pricing_model = $${paramIndex++}`;
-      params.push(filters.pricing);
-    }
-    if (filters.county && typeof filters.county === "string") {
-      whereClause += ` AND county ILIKE $${paramIndex++}`;
-      params.push(`%${filters.county}%`);
-    }
-    if (filters.format && typeof filters.format === "string") {
-      whereClause += ` AND format = $${paramIndex++}`;
-      params.push(filters.format);
-    }
-    if (filters.year && typeof filters.year === "number") {
-      whereClause += ` AND year = $${paramIndex++}`;
-      params.push(filters.year);
-    }
-    if (filters.organization && typeof filters.organization === "string") {
-      whereClause += ` AND owner_organization ILIKE $${paramIndex++}`;
-      params.push(`%${filters.organization}%`);
-    }
-    if (filters.publisher && typeof filters.publisher === "string") {
-      whereClause += ` AND publisher ILIKE $${paramIndex++}`;
-      params.push(`%${filters.publisher}%`);
-    }
-    if (filters.documentType && typeof filters.documentType === "string") {
-      whereClause += ` AND document_type = $${paramIndex++}`;
-      params.push(filters.documentType);
-    }
-    if (filters.keyword && typeof filters.keyword === "string") {
-      whereClause += ` AND (title ILIKE $${paramIndex} OR description ILIKE $${paramIndex})`;
-      params.push(`%${filters.keyword}%`);
-      paramIndex++;
+    try {
+      const geometry = body.geometry as Geometry;
+      if (!["Polygon", "MultiPolygon"].includes(geometry.type)) {
+        return NextResponse.json({ error: "Geometry must be a Polygon or MultiPolygon." }, { status: 400 });
+      }
+      spatialWkt = geometryToWkt(geometry);
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid geometry." }, { status: 400 });
     }
   }
-
-  const query = `
-    SELECT id, title, document_type, year, county, format, description,
-           owner_id, owner_organization, access_level, access_conditions,
-           file_name, storage_path, version, publisher, preview_assets,
-           preview_status, extent, licence, custom_licence_terms,
-           quality, lineage, problem_reports_count,
-           pricing_model, fixed_price_kes, subscription_tier, coverage,
-           theme_id, sub_theme_id,
-           ST_AsGeoJSON(geom) as geom_geojson
-    FROM platform_datasets
-    WHERE ${whereClause}
-    ORDER BY created_at DESC
-    LIMIT $${paramIndex++} OFFSET $${paramIndex}
-  `;
-  params.push(limit, offset);
-
-  const execSql = result.supabase.rpc as unknown as <T = Record<string, unknown>>(fn: "exec_sql", args: { sql: string; params: (string | number | null)[] }) => Promise<{ data: T[] | null; error: { message: string } | null }>;
 
   try {
-    const { data, error } = await execSql("exec_sql", {
-      sql: query,
-      params,
-    });
+    let query = result.supabase
+      .from("platform_datasets")
+      .select(
+        "id, title, document_type, year, county, format, description, owner_id, owner_organization, owner_organization_id, access_level, access_conditions, file_name, storage_path, version, publisher, preview_assets, preview_status, extent, licence, custom_licence_terms, quality, lineage, pricing_model, fixed_price_kes, subscription_tier, theme_id, sub_theme_id, geom",
+        { count: "exact" },
+      )
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
 
+    if (spatialWkt) {
+      query = query.filter("geom", "st_intersects" as never, `SRID=4326;${spatialWkt}`);
+    }
+    if (typeof filters.themeId === "string" && filters.themeId) query = query.eq("theme_id", filters.themeId);
+    if (typeof filters.subThemeId === "string" && filters.subThemeId) query = query.eq("sub_theme_id", filters.subThemeId);
+    if (typeof filters.access === "string" && ["open", "restricted"].includes(filters.access)) query = query.eq("access_level", filters.access);
+    if (typeof filters.pricing === "string" && ["free", "fixed", "subscription"].includes(filters.pricing)) query = query.eq("pricing_model", filters.pricing);
+    if (typeof filters.county === "string" && filters.county) query = query.ilike("county", `%${filters.county}%`);
+    if (typeof filters.format === "string" && filters.format) query = query.eq("format", filters.format);
+    if (typeof filters.year === "number" && Number.isInteger(filters.year)) query = query.eq("year", filters.year);
+    if (typeof filters.organization === "string" && filters.organization) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(filters.organization);
+      query = isUuid
+        ? query.eq("owner_organization_id", filters.organization)
+        : query.ilike("owner_organization", `%${filters.organization}%`);
+    }
+    if (typeof filters.publisher === "string" && filters.publisher) query = query.ilike("publisher", `%${filters.publisher}%`);
+    if (typeof filters.documentType === "string" && filters.documentType) query = query.eq("document_type", filters.documentType);
+    if (typeof filters.keyword === "string" && filters.keyword) {
+      const keyword = quoteFilterTerm(`%${filters.keyword}%`);
+      query = query.or(`title.ilike.${keyword},description.ilike.${keyword}`);
+    }
+
+    const { data, count, error } = await query;
     if (error) {
-      console.error("Catalogue search RPC error:", error.message);
+      console.error("Catalogue search query error:", error.message);
       return NextResponse.json({ error: "Catalogue search failed." }, { status: 503 });
     }
 
-    const countQuery = `
-      SELECT COUNT(*) as total
-      FROM platform_datasets
-      WHERE ${whereClause}
-    `;
-    const countParams = params.slice(0, -2);
-
-    const { data: countData, error: countError } = await execSql<{ total: number }>("exec_sql", {
-      sql: countQuery,
-      params: countParams,
-    });
-
-    if (countError) {
-      console.error("Catalogue search count error:", countError.message);
-    }
-
-    const results = (data || []).map((row: Record<string, unknown>) => ({
-      ...row,
-      geom: row.geom_geojson ? JSON.parse(row.geom_geojson as string) : null,
-      geom_geojson: undefined,
-    }));
-
     return NextResponse.json({
-      results,
-      total: (countData?.[0]?.total as number) || 0,
+      results: data ?? [],
+      total: count ?? 0,
       limit,
       offset,
     });
-  } catch (e) {
-    console.error("Catalogue search error:", e);
+  } catch (error) {
+    console.error("Catalogue search error:", error);
     return NextResponse.json({ error: "Catalogue search failed." }, { status: 503 });
   }
 }

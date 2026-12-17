@@ -33,6 +33,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     
+    // Fetch canonical name from organizations if user has an organization_id
+    let ownerOrganization = userAuth.organization_id || "";
+    const ownerOrganizationId = userAuth.organization_id || null;
+    if (userAuth.organization_id) {
+      const { data: org } = await supabase
+        .from("organizations")
+        .select("canonical_name")
+        .eq("id", userAuth.organization_id)
+        .single();
+      if (org?.canonical_name) {
+        ownerOrganization = org.canonical_name;
+      }
+    }
+    
     // Students cannot bulk upload
     if (userAuth.account_category === "student") {
       return NextResponse.json({ error: "Students are not permitted to bulk upload datasets" }, { status: 403 });
@@ -170,7 +184,8 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         format: metadata.format,
         description: metadata.description?.trim() || "",
         owner_id: user.id,
-        owner_organization: userAuth.organization_id || "",
+        owner_organization: ownerOrganization,
+        owner_organization_id: ownerOrganizationId,
         access_level: metadata.accessLevel || "restricted",
         access_conditions: metadata.accessConditions || {},
         version: metadata.version?.trim() || "1.0",

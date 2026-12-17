@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "../../app/lib/supabase";
 import type { RealtimePostgresChangesPayload } from "@supabase/realtime-js";
 
@@ -24,31 +24,40 @@ export function useRealtimeSubscription<T extends Record<string, unknown> = Reco
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
+  // Use refs for callbacks to avoid re-subscription on callback changes
+  const callbacksRef = useRef({ onInsert, onUpdate, onDelete, onError });
+  callbacksRef.current = { onInsert, onUpdate, onDelete, onError };
+
   const handlePayload = useCallback((payload: RealtimePostgresChangesPayload<T>) => {
+    const { onInsert: cbInsert, onUpdate: cbUpdate, onDelete: cbDelete } = callbacksRef.current;
     switch (payload.eventType) {
       case "INSERT":
-        onInsert?.({ new: payload.new });
+        cbInsert?.({ new: payload.new });
         break;
       case "UPDATE":
-        onUpdate?.({ new: payload.new, old: payload.old });
+        cbUpdate?.({ new: payload.new, old: payload.old });
         break;
       case "DELETE":
-        onDelete?.({ old: payload.old });
+        cbDelete?.({ old: payload.old });
         break;
     }
-  }, [onInsert, onUpdate, onDelete]);
+  }, []);
+
+  const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
 
   useEffect(() => {
     const client = supabase;
     if (!client || !enabled) return;
 
-    const channelName = `realtime:${table}:${event}:${filter || "all"}:${Date.now()}`;
+    const channelName = `realtime:${table}:${event}:${filter || "all"}`;
     const channel = client.channel(channelName, {
       config: {
         broadcast: { self: false },
         presence: { key: "" },
       },
     });
+
+    channelRef.current = channel;
 
     channel
       .on<T>(
@@ -63,21 +72,24 @@ export function useRealtimeSubscription<T extends Record<string, unknown> = Reco
       )
       .subscribe((status, err) => {
         if (status === "SUBSCRIBED") {
-          setIsConnected(true);
-          setError(null);
+          setIsConnected((prev) => prev === true ? prev : true);
+          setError((prev) => prev === null ? prev : null);
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setIsConnected(false);
+          setIsConnected((prev) => prev === false ? prev : false);
           const error = new Error(`Realtime subscription ${status.toLowerCase()}: ${err?.message ?? "No additional details were provided."}`);
-          setError(error);
-          onError?.(error);
+          setError((prev) => prev?.message === error.message ? prev : error);
+          callbacksRef.current.onError?.(error);
         }
       });
 
     return () => {
-      void client.removeChannel(channel);
+      if (channelRef.current) {
+        void client.removeChannel(channelRef.current);
+        channelRef.current = null;
+      }
       setIsConnected(false);
     };
-  }, [table, event, filter, enabled, handlePayload, onError]);
+  }, [table, event, filter, enabled, handlePayload]);
 
   return { isConnected, error };
 }

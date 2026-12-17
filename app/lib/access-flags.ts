@@ -18,6 +18,7 @@ type HasRequiredFields = {
   access_level: "open" | "restricted";
   pricing_model: string;
   owner_organization: string;
+  owner_organization_id: string | null;
   subscription_tier: string | null;
 };
 
@@ -56,21 +57,47 @@ export async function loadAccessFlags(
   }
 
   // One query: subscription coverage for my organization against any provider org
-  const { data: subRows, error: subError } = await supabase
-    .from("organization_subscriptions")
-    .select("id, provider_org_id, tier, current_period_end")
-    .eq("subscriber_org_id", organization)
-    .eq("status", "active")
-    .gte("current_period_end", new Date().toISOString());
+  // Use owner_organization_id (FK) when available, fallback to owner_organization text for legacy datasets
+  const providerOrgIds = [...new Set(datasets.map((d) => d.owner_organization_id).filter(Boolean))];
+  const legacyProviderNames = [...new Set(datasets.filter((d) => !d.owner_organization_id).map((d) => d.owner_organization))];
 
-  if (subError) {
-    return flags; // fail closed: no subscriptions considered active
+  const subByProviderId = new Map<string, { tier: string | null }>();
+  const subByProviderName = new Map<string, { tier: string | null }>();
+
+  if (providerOrgIds.length > 0) {
+    const { data: subRows, error: subError } = await supabase
+      .from("organization_subscriptions")
+      .select("id, provider_org_id, tier, current_period_end")
+      .eq("subscriber_org_id", organization)
+      .eq("status", "active")
+      .gte("current_period_end", new Date().toISOString())
+      .in("provider_org_id", providerOrgIds);
+
+    if (!subError) {
+      for (const row of (subRows ?? []) as Array<{ provider_org_id: string; tier: string | null }>) {
+        if (!subByProviderId.has(row.provider_org_id)) {
+          subByProviderId.set(row.provider_org_id, { tier: row.tier });
+        }
+      }
+    }
   }
 
-  const subByProvider = new Map<string, { tier: string | null }>();
-  for (const row of (subRows ?? []) as Array<{ provider_org_id: string; tier: string | null }>) {
-    if (!subByProvider.has(row.provider_org_id)) {
-      subByProvider.set(row.provider_org_id, { tier: row.tier });
+  if (legacyProviderNames.length > 0) {
+    const { data: subRows, error: subError } = await supabase
+      .from("organization_subscriptions")
+      .select("id, provider_org_id, tier, current_period_end, organizations!provider_org_id(canonical_name)")
+      .eq("subscriber_org_id", organization)
+      .eq("status", "active")
+      .gte("current_period_end", new Date().toISOString())
+      .in("organizations.canonical_name", legacyProviderNames);
+
+    if (!subError) {
+      for (const row of (subRows ?? []) as Array<{ provider_org_id: string; tier: string | null; organizations: Array<{ canonical_name: string }> }>) {
+        const canonicalName = row.organizations?.[0]?.canonical_name;
+        if (canonicalName && !subByProviderName.has(canonicalName)) {
+          subByProviderName.set(canonicalName, { tier: row.tier });
+        }
+      }
     }
   }
 
@@ -84,7 +111,12 @@ export async function loadAccessFlags(
 
     // Subscription check only for subscription-priced, restricted, non-owner datasets with an org
     if (dataset.pricing_model === "subscription" && dataset.access_level === "restricted" && !isOwner && organization) {
-      const sub = subByProvider.get(dataset.owner_organization);
+      let sub = null;
+      if (dataset.owner_organization_id) {
+        sub = subByProviderId.get(dataset.owner_organization_id);
+      } else {
+        sub = subByProviderName.get(dataset.owner_organization);
+      }
       const tierMet = Boolean(sub && sub.tier && dataset.subscription_tier && tierRank(sub.tier) >= tierRank(dataset.subscription_tier));
       flags.get(dataset.id)!.hasActiveSubscription = Boolean(sub && tierMet);
     }

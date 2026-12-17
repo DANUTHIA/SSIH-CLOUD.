@@ -500,6 +500,7 @@ export type Database = {
           extent: Json | null
           file_name: string
           file_pending: boolean
+          fixed_price_kes: number | null
           format: string
           free_category_policy: Json
           geom: unknown
@@ -509,16 +510,21 @@ export type Database = {
           lineage: Json
           owner_id: string
           owner_organization: string
+          owner_organization_id: string | null
           preview_enabled: boolean
           preview_status: string
           publisher: string | null
+          pricing_model: string
           quality: Json
           scheduled_publish_at: string | null
           source_crs: string | null
           storage_path: string
           content_sha256?: string
+          subscription_tier: string | null
           sub_theme: string | null
+          sub_theme_id: string | null
           theme: string | null
+          theme_id: string | null
           title: string
           version: string | null
           year: number
@@ -535,6 +541,7 @@ export type Database = {
           extent?: Json | null
           file_name: string
           file_pending?: boolean
+          fixed_price_kes?: number | null
           format: string
           free_category_policy?: Json
           geom?: unknown
@@ -544,16 +551,21 @@ export type Database = {
           lineage?: Json
           owner_id: string
           owner_organization: string
+          owner_organization_id?: string | null
           preview_enabled?: boolean
           preview_status?: string
           publisher?: string | null
+          pricing_model?: string
           quality?: Json
           scheduled_publish_at?: string | null
           source_crs?: string | null
           storage_path: string
           content_sha256?: string
+          subscription_tier?: string | null
           sub_theme?: string | null
+          sub_theme_id?: string | null
           theme?: string | null
+          theme_id?: string | null
           title: string
           version?: string | null
           year: number
@@ -570,6 +582,7 @@ export type Database = {
           extent?: Json | null
           file_name?: string
           file_pending?: boolean
+          fixed_price_kes?: number | null
           format?: string
           free_category_policy?: Json
           geom?: unknown
@@ -579,21 +592,34 @@ export type Database = {
           lineage?: Json
           owner_id?: string
           owner_organization?: string
+          owner_organization_id?: string | null
           preview_enabled?: boolean
           preview_status?: string
           publisher?: string | null
+          pricing_model?: string
           quality?: Json
           scheduled_publish_at?: string | null
           source_crs?: string | null
           storage_path?: string
           content_sha256?: string
+          subscription_tier?: string | null
           sub_theme?: string | null
+          sub_theme_id?: string | null
           theme?: string | null
+          theme_id?: string | null
           title?: string
           version?: string | null
           year?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "platform_datasets_owner_organization_id_fkey"
+            columns: ["owner_organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       registration_applications: {
         Row: {

@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "@/app/lib/supabase";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { datasetFormats, documentTypes, type DatasetFormat } from "@/features/datasets/catalogue";
 import DatasetCard from "@/features/dashboard/DatasetCard";
 import { loadAccessFlags } from "@/app/lib/access-flags";
@@ -21,6 +22,7 @@ type Dataset = {
   description: string;
   owner_id: string;
   owner_organization: string;
+  owner_organization_id: string | null;
   access_level: "open" | "restricted";
   access_conditions: Record<string, boolean>;
   file_name: string;
@@ -130,7 +132,7 @@ export default function CatalogueSearchPage() {
   const [themes, setThemes] = useState<Theme[]>([]);
   const [themesLoading, setThemesLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
-  const [zeroResultsSuggestion, setZeroResultsSuggestion] = useState<{ theme: string; subTheme: string; count: number } | null>(null);
+  const [zeroResultsSuggestion, setZeroResultsSuggestion] = useState<{ themeId: string; theme: string; subThemeId: string; subTheme: string; count: number } | null>(null);
   const [nearestDatasets, setNearestDatasets] = useState<Dataset[]>([]);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -230,62 +232,65 @@ export default function CatalogueSearchPage() {
 
   const fetchSuggestions = useCallback(async () => {
     if (!supabase) return;
+    const client = supabase;
     try {
       let suggestedTheme = filters.themeId;
       let suggestedSubTheme = filters.subThemeId;
 
       if (!suggestedTheme && themes.length > 0) {
-        const { data: themeCounts } = await supabase.rpc("exec_sql", {
-          sql: `
-            SELECT c.id, c.name, c.parent_id,
-              (SELECT count(*) FROM platform_datasets d WHERE d.theme_id = c.id OR d.sub_theme_id = c.id) as dataset_count
-            FROM dataset_categories c
-            WHERE c.retired = false AND c.parent_id IS NULL
-            ORDER BY dataset_count DESC
-            LIMIT 1
-          `,
-          params: [],
-        });
-        if (themeCounts?.[0]?.dataset_count > 0) {
-          suggestedTheme = themeCounts[0].id;
-        }
+        const themeCounts = await Promise.all(themes.map(async (theme) => {
+          const { count, error } = await client
+            .from("platform_datasets")
+            .select("id", { count: "exact", head: true })
+            .eq("theme_id", theme.id);
+          if (error) throw error;
+          return { id: theme.id, count: count ?? 0 };
+        }));
+        suggestedTheme = themeCounts.sort((a, b) => b.count - a.count).find((theme) => theme.count > 0)?.id || "";
       }
 
       if (suggestedTheme && !suggestedSubTheme) {
-        const { data: subCounts } = await supabase.rpc("exec_sql", {
-          sql: `
-            SELECT c.id, c.name,
-              (SELECT count(*) FROM platform_datasets d WHERE d.sub_theme_id = c.id) as dataset_count
-            FROM dataset_categories c
-            WHERE c.retired = false AND c.parent_id = $1
-            ORDER BY dataset_count DESC
-            LIMIT 1
-          `,
-          params: [suggestedTheme],
-        });
-        if (subCounts?.[0]?.dataset_count > 0) {
-          suggestedSubTheme = subCounts[0].id;
-        }
+        const theme = themes.find((item) => item.id === suggestedTheme);
+        const subCounts = await Promise.all((theme?.subThemes ?? []).map(async (subTheme) => {
+          const { count, error } = await client
+            .from("platform_datasets")
+            .select("id", { count: "exact", head: true })
+            .eq("sub_theme_id", subTheme.id);
+          if (error) throw error;
+          return { id: subTheme.id, count: count ?? 0 };
+        }));
+        suggestedSubTheme = subCounts.sort((a, b) => b.count - a.count).find((subTheme) => subTheme.count > 0)?.id || "";
       }
 
       if (suggestedTheme) {
         const theme = themes.find((t) => t.id === suggestedTheme);
         const subTheme = suggestedSubTheme ? theme?.subThemes.find((s) => s.id === suggestedSubTheme) : null;
-        const count = theme ? (await supabase.rpc("exec_sql", {
-          sql: "SELECT count(*) as c FROM platform_datasets WHERE theme_id = $1 OR sub_theme_id = $1",
-          params: [suggestedTheme],
-        })).data?.[0]?.c || 0 : 0;
-        setZeroResultsSuggestion({ theme: theme?.name || "", subTheme: subTheme?.name || "", count });
+        const { count, error } = await client
+          .from("platform_datasets")
+          .select("id", { count: "exact", head: true })
+          .eq("theme_id", suggestedTheme);
+        if (error) throw error;
+        if (theme) {
+          setZeroResultsSuggestion({
+            themeId: theme.id,
+            theme: theme.name,
+            subThemeId: subTheme?.id || "",
+            subTheme: subTheme?.name || "",
+            count: count ?? 0,
+          });
+        }
       }
 
-      const { data: nearest } = await supabase
+      const { data: nearest, error: nearestError } = await client
         .from("platform_datasets")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(5);
+      if (nearestError) throw nearestError;
       setNearestDatasets((nearest || []) as Dataset[]);
     } catch (e) {
       console.error("Failed to fetch suggestions:", e);
+      setStatusMessage(`Suggestions unavailable: ${e instanceof Error ? e.message : "Unknown error"}`);
     }
   }, [supabase, filters.themeId, filters.subThemeId, themes]);
 
@@ -298,9 +303,13 @@ export default function CatalogueSearchPage() {
     setNearestDatasets([]);
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const response = await fetch("/api/search/catalogue", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
         body: JSON.stringify({
           geometry: spatialFilter,
           filters: {
@@ -331,7 +340,7 @@ export default function CatalogueSearchPage() {
       setSearchTotal(data.total);
 
       const params = filtersToParams(filters, spatialFilter, searchPage);
-      router.replace(`/search?${params}`, { scroll: false });
+      router.replace(params ? `/search?${params}` : "/search", { scroll: false });
 
       if (data.total === 0 && (filters.keyword || filters.themeId || filters.subThemeId || filters.county || filters.format || filters.year || filters.organization || filters.publisher || filters.documentType || filters.access || filters.pricing || spatialFilter)) {
         setStatusMessage("No datasets found. Showing suggestions...");
@@ -458,6 +467,8 @@ export default function CatalogueSearchPage() {
     setSearchPage(0);
   }, []);
 
+  const closeFilters = useCallback(() => setShowFilters(false), []);
+
   const clearAllFilters = useCallback(() => {
     setFilters(initialFilters);
     setSpatialFilter(null);
@@ -542,12 +553,14 @@ export default function CatalogueSearchPage() {
     value: string,
     onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void,
     options: Array<{ value: string; label: string }>,
-    placeholder: string
+    placeholder: string,
+    disabled = false
   ) => (
     <select
       id={id}
       value={value}
       onChange={onChange}
+      disabled={disabled}
       className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20 min-h-[44px]"
     >
       <option value="">{placeholder}</option>
@@ -578,8 +591,41 @@ export default function CatalogueSearchPage() {
   const accessOptions = [{ value: "open", label: "Open" }, { value: "restricted", label: "Restricted" }];
   const pricingOptions = [{ value: "free", label: "Free" }, { value: "fixed", label: "Fixed price" }, { value: "subscription", label: "Subscription" }];
 
+  const renderFilterFields = (prefix: string) => (
+    <>
+      {filterField("Theme", `${prefix}-theme`, filterSelect(
+        `${prefix}-theme`,
+        filters.themeId,
+        (e) => { updateFilter("themeId", e.target.value); updateFilter("subThemeId", ""); },
+        themeOptions,
+        themesLoading ? "Loading themes..." : "All themes",
+        themesLoading
+      ))}
+      {filterField("Sub-theme", `${prefix}-subtheme`, filterSelect(
+        `${prefix}-subtheme`,
+        filters.subThemeId,
+        (e) => updateFilter("subThemeId", e.target.value),
+        subThemeOptions,
+        filters.themeId ? "All sub-themes" : "Choose a theme first",
+        !filters.themeId || themesLoading
+      ))}
+      {filterField("Access level", `${prefix}-access`, filterSelect(`${prefix}-access`, filters.access, (e) => updateFilter("access", e.target.value), accessOptions, "Open and restricted"))}
+      {filterField("Pricing", `${prefix}-pricing`, filterSelect(`${prefix}-pricing`, filters.pricing, (e) => updateFilter("pricing", e.target.value), pricingOptions, "All pricing"))}
+      {filterField("County / location", `${prefix}-county`, filterSelect(`${prefix}-county`, filters.county, (e) => updateFilter("county", e.target.value), countyOptions.map((county) => ({ value: county, label: county })), "All counties"))}
+      {filterField("Data format", `${prefix}-format`, filterSelect(`${prefix}-format`, filters.format, (e) => updateFilter("format", e.target.value), formatOptions, "All formats"))}
+      {filterField("Year", `${prefix}-year`, filterSelect(`${prefix}-year`, filters.year, (e) => updateFilter("year", e.target.value), yearOptions.map((year) => ({ value: String(year), label: String(year) })), "All years"))}
+      {filterField("Uploaded by", `${prefix}-organization`, filterInput(`${prefix}-organization`, filters.organization, (e) => updateFilter("organization", e.target.value), "Organization name or ID"))}
+      {filterField("Publisher", `${prefix}-publisher`, filterInput(`${prefix}-publisher`, filters.publisher, (e) => updateFilter("publisher", e.target.value), "Publisher name"))}
+      {filterField("Document type", `${prefix}-documentType`, filterSelect(`${prefix}-documentType`, filters.documentType, (e) => updateFilter("documentType", e.target.value), documentTypeOptions, "All document types"))}
+    </>
+  );
+
   const hasActiveFilters = useMemo(() =>
     Object.values(filters).some((v) => v !== "") || spatialFilter !== null,
+    [filters, spatialFilter]
+  );
+  const activeFilterCount = useMemo(
+    () => Object.values(filters).filter((value) => value !== "").length + Number(spatialFilter !== null),
     [filters, spatialFilter]
   );
 
@@ -594,62 +640,44 @@ export default function CatalogueSearchPage() {
                 Search by keyword, theme, location, and metadata. Spatial filter is optional.
               </p>
             </div>
-            {hasActiveFilters && (
-              <button
-                onClick={clearAllFilters}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-pin)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M6 18L18 6M6 6l12 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                Clear all
-              </button>
-            )}
           </section>
 
-          <section className="grid gap-4 lg:grid-cols-[280px_1fr]">
-            <aside className={`space-y-4 overflow-y-auto max-h-[calc(100dvh-8rem)] px-4 py-3 border border-[var(--color-pin)]/20 bg-[var(--color-surface)] rounded-xl sticky top-20 transition-all duration-300 ${showFilters ? "lg:block" : "lg:hidden"} relative`}>
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className="lg:hidden min-h-[44px] min-w-[44px] absolute -top-12 right-0 z-10 rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] p-2 text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
-                aria-expanded={showFilters}
-                aria-controls="filters-panel"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-2 2v-6.586a1 1 0 00-.293-.707L4.293 7.293A1 1 0 014 6.586V4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              </button>
+          <section className="space-y-4">
+            <div className="grid gap-3 sm:flex sm:items-end">
+              <div className="min-w-0 flex-1">
+                {filterField("Keyword", "search-keyword", filterInput("search-keyword", filters.keyword, (e) => updateFilter("keyword", e.target.value), "Title or description"))}
+              </div>
+              <div className="flex gap-2 sm:shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowFilters(true)}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] lg:hidden"
+                  aria-expanded={showFilters}
+                  aria-label={`Open catalogue filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-2 2v-6.586a1 1 0 00-.293-.707L4.293 7.293A1 1 0 014 6.586V4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                </button>
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  disabled={!hasActiveFilters}
+                  className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center gap-1 rounded-lg px-3 text-sm font-semibold text-[var(--color-pin)] hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                >
+                  Clear all
+                </button>
+              </div>
+            </div>
 
-              <div id="filters-panel" className="space-y-3">
-                {filterField("Keyword", "search-keyword", filterInput("search-keyword", filters.keyword, (e) => updateFilter("keyword", e.target.value), "Title, description..."))}
-
-                {filterField("Theme", "search-theme", (
-                  filterSelect(
-                    "search-theme",
-                    filters.themeId,
-                    (e) => { updateFilter("themeId", e.target.value); updateFilter("subThemeId", ""); },
-                    themeOptions,
-                    themesLoading ? "Loading themes..." : "All themes"
-                  )
-                ))}
-
-                {filters.themeId && filterField("Sub-theme", "search-subtheme", (
-                  filterSelect(
-                    "search-subtheme",
-                    filters.subThemeId,
-                    (e) => updateFilter("subThemeId", e.target.value),
-                    subThemeOptions,
-                    "All sub-themes"
-                  )
-                ))}
-
-                {filterField("Access level", "search-access", filterSelect("search-access", filters.access, (e) => updateFilter("access", e.target.value), accessOptions, "Open and Restricted"))}
-                {filterField("Pricing", "search-pricing", filterSelect("search-pricing", filters.pricing, (e) => updateFilter("pricing", e.target.value), pricingOptions, "All pricing"))}
-                {filterField("County / location", "search-county", filterSelect("search-county", filters.county, (e) => updateFilter("county", e.target.value), countyOptions.map((c) => ({ value: c, label: c })), "All counties"))}
-                {filterField("Data format", "search-format", filterSelect("search-format", filters.format, (e) => updateFilter("format", e.target.value), formatOptions, "All formats"))}
-                {filterField("Year", "search-year", filterSelect("search-year", filters.year, (e) => updateFilter("year", e.target.value), yearOptions.map((y) => ({ value: String(y), label: String(y) })), "All years"))}
-                {filterField("Uploader / organization", "search-organization", filterInput("search-organization", filters.organization, (e) => updateFilter("organization", e.target.value), "Organization name"))}
-                {filterField("Publisher", "search-publisher", filterInput("search-publisher", filters.publisher, (e) => updateFilter("publisher", e.target.value), "Publisher name"))}
-                {filterField("Document type", "search-documentType", filterSelect("search-documentType", filters.documentType, (e) => updateFilter("documentType", e.target.value), documentTypeOptions, "All document types"))}
-
-                <div className="pt-4 border-t border-[var(--color-pin)]/20">
-                  <h3 className="text-sm font-bold text-[var(--color-ink)] mb-3">Spatial filter (optional)</h3>
+            <div className="hidden rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-4 lg:block">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+                {renderFilterFields("desktop")}
+              </div>
+              <details className="mt-4 border-t border-[var(--color-pin)]/20 pt-3">
+                <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">
+                  Spatial filter (optional)
+                </summary>
+                <div className="pt-3">
                   <div className="flex gap-2">
                     <button
                       onClick={() => setDrawMode("rectangle")}
@@ -683,8 +711,72 @@ export default function CatalogueSearchPage() {
                     Map drawing area (map integration pending)
                   </div>
                 </div>
+              </details>
+            </div>
+
+            <Modal
+              isOpen={showFilters}
+              onClose={closeFilters}
+              title="Catalogue filters"
+              description="Results update as you change filters."
+              size="full"
+              showCloseButton={false}
+              className="!fixed !inset-y-0 !right-0 !left-auto !top-0 !h-[100dvh] !w-[min(360px,92vw)] !max-w-[92vw] !overflow-y-auto !rounded-none"
+            >
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-3">
+                  {renderFilterFields("mobile")}
+                </div>
+                <details className="border-t border-[var(--color-pin)]/20 pt-3">
+                  <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">
+                    Spatial filter (optional)
+                  </summary>
+                  <div className="pt-3">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setDrawMode("rectangle")}
+                        disabled={drawMode !== "none"}
+                        className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] min-h-[44px] ${drawMode === "rectangle" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
+                        aria-pressed={drawMode === "rectangle"}
+                      >
+                        Draw rectangle
+                      </button>
+                      <button
+                        onClick={() => setDrawMode("polygon")}
+                        disabled={drawMode !== "none"}
+                        className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] min-h-[44px] ${drawMode === "polygon" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
+                        aria-pressed={drawMode === "polygon"}
+                      >
+                        Draw polygon
+                      </button>
+                    </div>
+                    {drawMode !== "none" && (
+                      <button
+                        onClick={clearSpatialFilter}
+                        className="mt-2 min-h-[44px] w-full rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-surface)] text-[var(--color-pin)] text-xs font-semibold transition-colors duration-200 hover:bg-[var(--color-mint)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+                      >
+                        Clear spatial filter
+                      </button>
+                    )}
+                    {spatialFilter && (
+                      <p className="mt-2 text-xs text-[var(--color-pin)]">Spatial filter active — {drawMode} drawn</p>
+                    )}
+                    <div className="mt-3 h-64 rounded-lg border border-[var(--color-pin)]/20 flex items-center justify-center text-[var(--color-pin)] text-sm" aria-label="Map drawing area placeholder">
+                      Map drawing area (map integration pending)
+                    </div>
+                  </div>
+                </details>
+                <div className="sticky bottom-0 -mx-5 border-t border-[var(--color-pin)]/20 bg-[var(--color-surface)] px-5 py-3">
+                  <button
+                    type="button"
+                    onClick={closeFilters}
+                    className="min-h-[44px] w-full rounded-lg bg-[var(--color-ink)] px-4 text-sm font-semibold text-[var(--color-cream)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+                  >
+                    Done
+                  </button>
+                </div>
               </div>
-            </aside>
+            </Modal>
 
             <section className="space-y-3 min-w-0">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -736,11 +828,9 @@ export default function CatalogueSearchPage() {
                         </p>
                         <button
                           onClick={() => {
-                            updateFilter("themeId", zeroResultsSuggestion.theme);
+                            updateFilter("themeId", zeroResultsSuggestion.themeId);
                             if (zeroResultsSuggestion.subTheme) {
-                              const theme = themes.find((t) => t.name === zeroResultsSuggestion.theme);
-                              const sub = theme?.subThemes.find((s) => s.name === zeroResultsSuggestion.subTheme);
-                              if (sub) updateFilter("subThemeId", sub.id);
+                              updateFilter("subThemeId", zeroResultsSuggestion.subThemeId);
                             }
                           }}
                           className="mt-3 min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-mint)]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"

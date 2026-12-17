@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/app/lib/supabase";
 import { datasetFormats, type DatasetFormat, licences } from "../datasets/catalogue";
@@ -17,6 +18,7 @@ type Dataset = {
   description: string;
   owner_id: string;
   owner_organization: string;
+  owner_organization_id: string | null;
   access_level: "open" | "restricted";
   access_conditions: Record<string, boolean>;
   file_name: string;
@@ -602,7 +604,25 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--color-pin)]/20 pt-3 text-xs sm:grid-cols-4 lg:grid-cols-10">
+      <div className="mt-4 grid gap-3 border-t border-[var(--color-pin)]/20 pt-3 text-xs">
+        <style jsx>{`
+          .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0.75rem;
+          }
+          @media (min-width: 640px) {
+            .meta-grid {
+              grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            }
+          }
+          @media (min-width: 1024px) {
+            .meta-grid {
+              grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            }
+          }
+        `}</style>
+        <div className="meta-grid">
         <div>
           <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Document type</span>
           <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.document_type}</span>
@@ -621,7 +641,16 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
         </div>
         <div>
           <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Uploader</span>
-          <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.owner_organization}</span>
+          {dataset.owner_organization_id ? (
+            <Link
+              href={`/org/${dataset.owner_organization_id}`}
+              className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0 underline underline-offset-2 hover:text-[var(--color-pin)] transition-colors"
+            >
+              {dataset.owner_organization}
+            </Link>
+          ) : (
+            <span className="mt-1 font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.owner_organization}</span>
+          )}
         </div>
         <div>
           <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Version</span>
@@ -639,6 +668,7 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
           <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">File</span>
           <span className="mt-1 truncate font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.file_name}</span>
         </div>
+      </div>
       </div>
 
       {/* Quality panel */}

@@ -69,6 +69,7 @@ export type AdminDatabase = {
       organizations: {
         Row: {
           id: string;
+          canonical_name: string;
           verification_status: string;
         };
         Insert: Partial<AdminDatabase["public"]["Tables"]["organizations"]["Row"]>;
@@ -77,13 +78,39 @@ export type AdminDatabase = {
       };
       platform_datasets: {
         Row: {
+          access_conditions: unknown;
+          access_level: string;
+          coverage: string | null;
           id: string;
+          custom_licence_terms: string | null;
           created_at: string;
+          county: string;
+          description: string;
+          document_type: string;
+          extent: unknown;
+          file_name: string;
+          fixed_price_kes: number | null;
+          format: string;
+          geom: unknown;
+          licence: string | null;
+          lineage: unknown;
           owner_id: string;
+          owner_organization: string;
+          owner_organization_id: string | null;
+          preview_assets: unknown;
           storage_path: string;
+          publisher: string | null;
+          pricing_model: string;
+          quality: unknown;
+          subscription_tier: string | null;
+          title: string;
           theme_id: string | null;
           sub_theme_id: string | null;
+          theme: string | null;
+          sub_theme: string | null;
           preview_status: string;
+          version: string | null;
+          year: number;
         };
         Insert: Partial<AdminDatabase["public"]["Tables"]["platform_datasets"]["Row"]>;
         Update: Partial<AdminDatabase["public"]["Tables"]["platform_datasets"]["Row"]>;
@@ -133,6 +160,7 @@ export type AdminDatabase = {
           portal: string;
           role: string;
           access_status: string;
+          account_category: string;
           is_active: boolean;
           is_platform_admin: boolean;
           granted_by: string | null;
