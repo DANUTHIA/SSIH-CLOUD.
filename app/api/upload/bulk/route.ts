@@ -21,7 +21,22 @@ export async function POST(req: NextRequest) {
     if (userError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
+    
+    const { data: userAuth } = await supabase
+      .from("user_authorizations")
+      .select("account_category, organization_id")
+      .eq("user_id", user.id)
+      .single();
+    
+    if (!userAuth) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    
+    // Students cannot bulk upload
+    if (userAuth.account_category === "student") {
+      return NextResponse.json({ error: "Students are not permitted to bulk upload datasets" }, { status: 403 });
+    }
+    
     const uploadRateLimit = checkInMemoryRateLimit(`upload:user:${user.id}`, { limit: 20, windowMs: 60 * 60 * 1000 });
     if (!uploadRateLimit.allowed) return rateLimitResponse(uploadRateLimit.retryAfter!);
     
@@ -37,12 +52,43 @@ export async function POST(req: NextRequest) {
     const results = [];
     const skipped = [];
     
+    // Allowed metadata fields for platform_datasets insert
+    const allowedKeys = new Set([
+      "title", "documentType", "year", "county", "format", "description",
+      "accessLevel", "accessConditions", "version", "publisher",
+      "themeId", "subThemeId", "licence", "customLicence", "quality"
+    ]);
+
+    type BulkMetadata = {
+      title?: string;
+      documentType?: string;
+      year?: unknown;
+      county?: string;
+      format?: string;
+      description?: string;
+      accessLevel?: string;
+      accessConditions?: unknown;
+      version?: string;
+      publisher?: string;
+      themeId?: unknown;
+      subThemeId?: unknown;
+      licence?: string;
+      customLicence?: string;
+      quality?: unknown;
+    };
+
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const override = fileOverrides[i] || {};
       
-      // Merge shared metadata with per-file override
-      const metadata = { ...sharedMetadata, ...override };
+      // Merge shared metadata with per-file override, then filter to allowed keys
+      const merged: Record<string, unknown> = { ...sharedMetadata, ...override };
+      const metadata: BulkMetadata = {};
+      for (const key of allowedKeys) {
+        if (key in merged) {
+          (metadata as Record<string, unknown>)[key] = merged[key];
+        }
+      }
       
       // Validate file
       if (!file || file.size === 0) {
@@ -65,6 +111,12 @@ export async function POST(req: NextRequest) {
       });
       if (!validation.ok) {
         results.push({ file: file.name, success: false, error: validation.reason });
+        continue;
+      }
+      
+      const accessLevel = metadata.accessLevel;
+      if (accessLevel !== undefined && !["open", "restricted"].includes(accessLevel)) {
+        results.push({ file: file.name, success: false, error: "Invalid access level" });
         continue;
       }
 
@@ -109,7 +161,7 @@ export async function POST(req: NextRequest) {
         format: metadata.format,
         description: metadata.description?.trim() || "",
         owner_id: user.id,
-        owner_organization: metadata.organization?.trim() || "",
+        owner_organization: userAuth.organization_id || "",
         access_level: metadata.accessLevel || "restricted",
         access_conditions: metadata.accessConditions || {},
         version: metadata.version?.trim() || "1.0",

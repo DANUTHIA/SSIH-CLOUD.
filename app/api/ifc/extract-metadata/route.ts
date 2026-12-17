@@ -77,6 +77,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Dataset is not an IFC file" }, { status: 400 });
     }
     
+    // Authorize: owner or platform admin
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    
+    const { data: userAuth } = await supabase
+      .from("user_authorizations")
+      .select("is_platform_admin")
+      .eq("user_id", user.id)
+      .single();
+    
+    const isAdmin = userAuth?.is_platform_admin === true;
+    
+    if (dataset.owner_id !== user.id && !isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    
     // Download the IFC file
     const { data: fileData, error: downloadError } = await supabase.storage
       .from("spatial-uploads")
