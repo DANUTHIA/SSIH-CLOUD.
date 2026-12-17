@@ -24,9 +24,9 @@ type Dataset = {
   cover_image_path: string | null;
   version: string | null;
   publisher: string | null;
-  preview_assets: any;
+  preview_assets: unknown;
   preview_status: string;
-  extent: any;
+  extent: unknown;
   licence: string | null;
   custom_licence_terms: string | null;
   quality: {
@@ -51,6 +51,9 @@ type Dataset = {
   pricing_model: string;
   fixed_price_kes: number | null;
   subscription_tier: string | null;
+  coverage: string | null;
+  theme_id: string | null;
+  sub_theme_id: string | null;
 };
 
 type AccessRequest = {
