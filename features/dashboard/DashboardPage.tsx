@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
-import { datasetFormats, documentTypes, type DatasetFormat } from "../datasets/catalogue";
+import { documentTypes, type DatasetFormat } from "../datasets/catalogue";
+import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import DatasetCard from "./DatasetCard";
 import { loadAccessFlags } from "../../app/lib/access-flags";
 import { Card } from "@/components/ui";
@@ -372,18 +373,13 @@ export default function Dashboard() {
                 placeholder="e.g. Kisumu"
               />
             </label>
-            <label htmlFor="filter-format" className="text-xs font-semibold text-[var(--color-ink)]/70">
-              Data format
-              <select
-                id="filter-format"
-                value={filters.format}
-                onChange={(event) => updateFilter("format", event.target.value)}
-                className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-cream)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/20"
-              >
-                <option value="">All formats</option>
-                {datasetFormats.map((format) => <option key={format.value}>{format.value}</option>)}
-              </select>
-            </label>
+            <DatasetFormatPicker
+              id="filter-format"
+              label="Data format"
+              value={filters.format}
+              onChange={(format) => updateFilter("format", format)}
+              placeholder="All formats"
+            />
             <label htmlFor="filter-organization" className="text-xs font-semibold text-[var(--color-ink)]/70">
               Uploader / organization
               <input

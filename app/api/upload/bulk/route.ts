@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { checkInMemoryRateLimit, rateLimitResponse } from "../../../../app/lib/rate-limit";
-import { validateUploadedFile, MAX_DATASET_BYTES } from "../../../../app/lib/upload-validation";
+import { resolveBulkDatasetFormat, validateUploadedFile, MAX_DATASET_BYTES } from "../../../../app/lib/upload-validation";
 import { datasetFormats, type DatasetFormat } from "@/features/datasets/catalogue";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -115,14 +115,15 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         continue;
       }
 
-      const overrideFormat = fileOverrides[i] && typeof fileOverrides[i] === "object" && "format" in fileOverrides[i]
-        ? (fileOverrides[i] as { format?: unknown }).format
+      const overrideFormatValue = override && typeof override === "object" && "format" in override
+        ? (override as { format?: unknown }).format
         : undefined;
-      const format = overrideFormat ?? metadata.format;
+      const format = resolveBulkDatasetFormat(sharedMetadata.format, overrideFormatValue);
       if (format !== undefined && !isDatasetFormat(format)) {
         results.push({ file: file.name, success: false, error: "Invalid format" });
         continue;
       }
+      metadata.format = format;
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
       const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
       const validation = validateUploadedFile(file, {
@@ -131,6 +132,7 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         maxBytes: MAX_DATASET_BYTES,
         userId: user.id,
         storagePath: path,
+        uploadPath: "bulk",
       });
       if (!validation.ok) {
         results.push({ file: file.name, success: false, error: validation.reason });
@@ -181,7 +183,7 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         document_type: metadata.documentType,
         year: Number(metadata.year),
         county: metadata.county?.trim() || "",
-        format: metadata.format,
+        format,
         description: metadata.description?.trim() || "",
         owner_id: user.id,
         owner_organization: ownerOrganization,
@@ -210,32 +212,6 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
       }
       
       results.push({ file: file.name, success: true, datasetId: dataset.id });
-      
-      // Trigger preview generation
-      try {
-        const response = await fetch(`${supabaseUrl}/functions/v1/generate-preview`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY || supabaseAnonKey}`
-          },
-          body: JSON.stringify({ datasetId: dataset.id, format: metadata.format, filePath: path })
-        });
-        if (!response.ok) {
-          const bodyText = await response.text();
-          console.warn("Preview generation trigger failed:", response.status, bodyText);
-          await supabase.from("platform_datasets").update({
-            preview_status: "failed",
-            preview_error: `Preview trigger failed (${response.status}): ${bodyText}`,
-          }).eq("id", dataset.id);
-        }
-      } catch (e) {
-        console.warn("Preview generation trigger failed:", e);
-        await supabase.from("platform_datasets").update({
-          preview_status: "failed",
-          preview_error: e instanceof Error ? e.message : String(e),
-        }).eq("id", dataset.id);
-      }
     }
     
     return NextResponse.json({ success: true, results, skipped });

@@ -3,7 +3,9 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../app/lib/supabase";
-import { datasetFormats, documentTypes, licences, validateDatasetFile } from "../datasets/catalogue";
+import { datasetFormats, documentTypes } from "../datasets/catalogue";
+import { validateUploadedFile } from "../../app/lib/upload-validation";
+import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import { buildDatasetThemes, loadDatasetCategories } from "../datasets/categories";
 import { renderPdfFirstPageToPng } from "../datasets/pdfThumbnail";
 import { Card, CardHeader, CardActions, Button, Input, Select, Textarea, Badge, Tag } from "../../components/ui";
@@ -45,7 +47,7 @@ export default function UploadWorkspace() {
   const [fixedPriceKes, setFixedPriceKes] = useState("");
   const [fixedPriceError, setFixedPriceError] = useState("");
   const [scheduledPublishAt, setScheduledPublishAt] = useState("");
-  const [metadata, setMetadata] = useState({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", themeQuery: "", subThemeId: "", subThemeQuery: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
+  const [metadata, setMetadata] = useState({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", format: "", description: "", version: "1.0", publisher: "", themeId: "", themeQuery: "", subThemeId: "", subThemeQuery: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState("");
@@ -342,13 +344,22 @@ export default function UploadWorkspace() {
       setUploadStatus("Choose a file that matches the selected format.");
       return;
     }
-    const fileError = await validateDatasetFile(file, format);
-    if (fileError) {
-      setUploadStatus(`File format mismatch: ${fileError}`);
-      return;
-    }
     if (!organization.trim()) {
       setUploadStatus("Enter the uploader or organization name.");
+      return;
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+    const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
+    const validation = validateUploadedFile(file, {
+      kind: "dataset",
+      format,
+      userId,
+      storagePath: path,
+      uploadPath: "single",
+    });
+    if (!validation.ok) {
+      setUploadStatus(validation.reason);
       return;
     }
 
@@ -383,8 +394,6 @@ export default function UploadWorkspace() {
     }
 
     setUploadStatus("Uploading and saving dataset metadata...");
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
     const { error: fileErrorFromStorage } = await supabase.storage
       .from("spatial-uploads")
       .upload(path, file, { contentType: file.type || undefined, upsert: false });
@@ -532,20 +541,25 @@ export default function UploadWorkspace() {
         const { error: updateError } = await supabase
           .from("platform_datasets")
           .update({
-            preview_assets: { pdf_thumbnail: thumbnailPath },
+            preview_assets: { pdf_thumbnail: thumbnailPath, preview_kind: "pdf-thumbnail" },
             preview_status: "ready",
           })
           .eq("id", newDataset.id);
         if (updateError) throw updateError;
         pdfThumbnailReady = true;
       } catch (err) {
-        console.error("Client-side PDF thumbnail failed, falling back to edge function:", err);
+        console.error("Client-side PDF thumbnail failed:", err);
       }
 
     }
 
     const coverNote = coverSaved ? " Cover image saved." : coverFile ? " Cover image not saved." : "";
-    setUploadStatus(`Uploaded ${file.name} as ${format}. The dataset is ${accessLevel}.${coverNote}${pdfThumbnailReady ? " First-page thumbnail ready." : " Preview generation started."}`);
+    const previewNote = format === "PDF"
+      ? pdfThumbnailReady
+        ? " First-page preview ready."
+        : " PDF preview could not be generated; it can be regenerated from the dataset card."
+      : " This format is download-only; no preview was generated.";
+    setUploadStatus(`Uploaded ${file.name} as ${format}. The dataset is ${accessLevel}.${coverNote}${previewNote}`);
     setFile(null);
     setCoverFile(null);
     setCoverError("");
@@ -560,20 +574,8 @@ export default function UploadWorkspace() {
     setSubscriptionTier("");
     setFixedPriceKes("");
     setFixedPriceError("");
-    setMetadata({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", description: "", version: "1.0", publisher: "", themeId: "", themeQuery: "", subThemeId: "", subThemeQuery: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
+    setMetadata({ title: "", documentType: "", year: String(new Date().getFullYear()), county: "", format: "", description: "", version: "1.0", publisher: "", themeId: "", themeQuery: "", subThemeId: "", subThemeQuery: "", licence: "", customLicence: "", positionalAccuracy: "", completeness: "", collectionMethod: "", sourceLineage: "", collectionDate: "" });
     form.reset();
-    if (!pdfThumbnailReady) {
-      try {
-        const response = await fetch("/api/preview/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ datasetId: newDataset.id, format, filePath: path })
-        });
-        if (!response.ok) console.warn("Preview generation trigger failed");
-      } catch (e) {
-        console.warn("Preview generation trigger failed:", e);
-      }
-    }
     if (format === "IFC") {
       try {
         const response = await fetch("/api/ifc/extract-metadata", {
@@ -622,13 +624,16 @@ export default function UploadWorkspace() {
       }
 
       const successful = result.results?.filter((r) => r.success).length || 0;
-      const failed = result.results?.filter((r) => !r.success).length || 0;
+      const failedItems = result.results?.filter((r) => !r.success) || [];
+      const failed = failedItems.length;
       const skipped = result.skipped || [];
       const skippedNames = skipped.map((s) => s.file).join(", ");
+      const failureDetails = failedItems.map((item) => `${item.file}: ${item.error}`).join("; ");
 
       setUploadStatus(
         `Bulk upload complete: ${successful} successful, ${skipped.length} skipped as duplicates, ${failed} failed.` +
-        (skippedNames ? ` Skipped: ${skippedNames}.` : "")
+        (skippedNames ? ` Skipped: ${skippedNames}.` : "") +
+        (failureDetails ? ` Failed: ${failureDetails}` : "")
       );
       setBulkFiles([]);
       setFileOverrides([]);
@@ -821,13 +826,15 @@ export default function UploadWorkspace() {
 
         {activeTab === "single" && (
           <form onSubmit={handleUpload} className="grid gap-4 md:grid-cols-2">
-            <Select
+            <DatasetFormatPicker
               label="1. Select the data format"
               id="upload-format"
               required
               value={format}
-              onChange={(event) => { setFormat(event.target.value); setFile(null); }}
-              options={[{ value: "", label: "Choose a format before selecting a file" }, ...datasetFormats.map((item) => ({ value: item.value, label: `${item.value} (${item.extensions.join(", ")})` }))]}
+              onChange={(value) => { setFormat(value); setFile(null); }}
+              placeholder="Choose a format before selecting a file"
+              showExtensions
+              hint="Search by format or extension. Maximum size: 50 MB per dataset file."
             />
             <Input
               id="upload-file"
@@ -837,6 +844,7 @@ export default function UploadWorkspace() {
               disabled={!format}
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               label="2. Select a matching file"
+              hint="Maximum size: 50 MB per file."
               className="w-full cursor-pointer"
             />
             {format === "Shapefile" && <Tag variant="outlined">Upload the Shapefile components together in one ZIP archive.</Tag>}
@@ -1170,14 +1178,20 @@ export default function UploadWorkspace() {
                   />
                   <Input placeholder="Uploader / organization" value={organization} onChange={(e) => setOrganization(e.target.value)} />
                   <Select value={accessLevel} onChange={(e) => setAccessLevel(e.target.value)} options={[{ value: "restricted", label: "Restricted · approval required" }, { value: "open", label: "Open · public download" }]} />
-                  <Select value={metadata.format} onChange={(e) => setMetadata({...metadata, format: e.target.value})} options={[{ value: "", label: "Default format (can override per file)" }, ...datasetFormats.map((item) => ({ value: item.value, label: item.value }))]} />
+                  <DatasetFormatPicker
+                    id="bulk-shared-format"
+                    label="Shared format"
+                    value={metadata.format}
+                    onChange={(value) => setMetadata((current) => ({ ...current, format: value }))}
+                    placeholder="Default format (can override per file)"
+                  />
                   <Textarea placeholder="Shared description" value={metadata.description} onChange={(e) => setMetadata({...metadata, description: e.target.value})} />
                 </div>
               </Card>
 
               <Card>
                 <CardHeader title="Files to upload" badge={<Badge variant="info" size="sm">Files</Badge>} />
-                <Input type="file" multiple onChange={(e) => setBulkFiles(Array.from(e.target.files || []))} label="" className="w-full cursor-pointer" />
+                <Input type="file" multiple onChange={(e) => setBulkFiles(Array.from(e.target.files || []))} label="" hint="Maximum size: 50 MB per file, not per batch." className="w-full cursor-pointer" />
                 {bulkFiles.length > 0 && (
                   <div className="mt-2 space-y-1 max-h-60 overflow-y-auto">
                     {bulkFiles.map((f, i) => (
@@ -1185,7 +1199,18 @@ export default function UploadWorkspace() {
                         <div className="flex flex-col sm:flex-row gap-2 text-xs">
                           <span className="font-semibold">{f.name}</span>
                           <span className="text-[#0D3C25]/50">({(f.size / 1024 / 1024).toFixed(2)} MB)</span>
-                          <Select value={fileOverrides[i]?.format || ""} onChange={(e) => setFileOverrides(prev => { const next = [...prev]; next[i] = { ...next[i], format: e.target.value }; return next; })} options={[{ value: "", label: "Use shared format" }, ...datasetFormats.map((item) => ({ value: item.value, label: item.value }))]} className="w-full sm:w-40" />
+                          <DatasetFormatPicker
+                            id={`bulk-format-${i}`}
+                            label="Format override"
+                            value={fileOverrides[i]?.format || ""}
+                            onChange={(value) => setFileOverrides((prev) => {
+                              const next = [...prev];
+                              next[i] = { ...next[i], format: value };
+                              return next;
+                            })}
+                            placeholder="Use shared format"
+                            className="w-full sm:w-52"
+                          />
                           <Input placeholder="Title override" value={fileOverrides[i]?.title || ""} onChange={(e) => setFileOverrides(prev => { const next = [...prev]; next[i] = { ...next[i], title: e.target.value }; return next; })} className="w-full sm:w-40" />
                         </div>
                       </Card>

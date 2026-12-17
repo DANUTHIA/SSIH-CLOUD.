@@ -8,7 +8,8 @@ import { clearDemoSession, getDemoSession, supabase } from "@/app/lib/supabase";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { datasetFormats, documentTypes, type DatasetFormat } from "@/features/datasets/catalogue";
+import { documentTypes, type DatasetFormat } from "@/features/datasets/catalogue";
+import DatasetFormatPicker from "@/features/datasets/DatasetFormatPicker";
 import DatasetCard from "@/features/dashboard/DatasetCard";
 import { loadAccessFlags } from "@/app/lib/access-flags";
 
@@ -586,7 +587,6 @@ export default function CatalogueSearchPage() {
 
   const countyOptions = useMemo(() => Array.from(new Set(datasets.map((d) => d.county))).sort(), [datasets]);
   const yearOptions = useMemo(() => Array.from(new Set(datasets.map((d) => d.year))).sort((a, b) => b - a), [datasets]);
-  const formatOptions = useMemo(() => datasetFormats.map((f) => ({ value: f.value, label: f.value })), []);
   const documentTypeOptions = useMemo(() => documentTypes.map((t) => ({ value: t, label: t })), []);
   const accessOptions = [{ value: "open", label: "Open" }, { value: "restricted", label: "Restricted" }];
   const pricingOptions = [{ value: "free", label: "Free" }, { value: "fixed", label: "Fixed price" }, { value: "subscription", label: "Subscription" }];
@@ -612,7 +612,13 @@ export default function CatalogueSearchPage() {
       {filterField("Access level", `${prefix}-access`, filterSelect(`${prefix}-access`, filters.access, (e) => updateFilter("access", e.target.value), accessOptions, "Open and restricted"))}
       {filterField("Pricing", `${prefix}-pricing`, filterSelect(`${prefix}-pricing`, filters.pricing, (e) => updateFilter("pricing", e.target.value), pricingOptions, "All pricing"))}
       {filterField("County / location", `${prefix}-county`, filterSelect(`${prefix}-county`, filters.county, (e) => updateFilter("county", e.target.value), countyOptions.map((county) => ({ value: county, label: county })), "All counties"))}
-      {filterField("Data format", `${prefix}-format`, filterSelect(`${prefix}-format`, filters.format, (e) => updateFilter("format", e.target.value), formatOptions, "All formats"))}
+      <DatasetFormatPicker
+        id={`${prefix}-format`}
+        label="Data format"
+        value={filters.format}
+        onChange={(format) => updateFilter("format", format)}
+        placeholder="All formats"
+      />
       {filterField("Year", `${prefix}-year`, filterSelect(`${prefix}-year`, filters.year, (e) => updateFilter("year", e.target.value), yearOptions.map((year) => ({ value: String(year), label: String(year) })), "All years"))}
       {filterField("Uploaded by", `${prefix}-organization`, filterInput(`${prefix}-organization`, filters.organization, (e) => updateFilter("organization", e.target.value), "Organization name or ID"))}
       {filterField("Publisher", `${prefix}-publisher`, filterInput(`${prefix}-publisher`, filters.publisher, (e) => updateFilter("publisher", e.target.value), "Publisher name"))}

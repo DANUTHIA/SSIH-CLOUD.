@@ -5,7 +5,8 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { supabase } from "@/app/lib/supabase";
-import { datasetFormats, type DatasetFormat, licences } from "../datasets/catalogue";
+import { getDatasetFormatPreviewTier, type DatasetFormat } from "../datasets/catalogue";
+import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import DatasetPreview from "./DatasetPreview";
 
 type Dataset = {
@@ -544,10 +545,8 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
           previewAssets={dataset.preview_assets}
           previewStatus={dataset.preview_status}
           format={dataset.format}
-          accessLevel={dataset.access_level}
           filePath={dataset.storage_path}
           ownerId={dataset.owner_id}
-          extent={dataset.extent}
           className="mb-4"
         />
       )}
@@ -638,6 +637,9 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
         <div>
           <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Data format</span>
           <span className="mt-1 font-semibold font-mono tabular-nums text-[var(--color-ink)] block sm:mt-0">{dataset.format}</span>
+          <span className="mt-1 inline-flex rounded-full border border-[var(--color-pin)]/20 px-2 py-0.5 text-[10px] text-[var(--color-ink)]/70">
+            {getDatasetFormatPreviewTier(dataset.format) === "previewable" ? "Previewable" : "Download-only"}
+          </span>
         </div>
         <div>
           <span className="text-[10px] font-semibold uppercase text-[var(--color-pin)]">Uploader</span>
@@ -759,19 +761,17 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
             />
           </label>
 
-          <label htmlFor={`format-${dataset.id}`} className="text-xs font-semibold text-[var(--color-ink)]">
-            Format compatibility
-            <select
+          <div>
+            <DatasetFormatPicker
               id={`format-${dataset.id}`}
+              label="Format compatibility"
               required
               value={requestForm.format}
-              onChange={(event) => onSetRequestForm({ ...requestForm, format: event.target.value })}
-              className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 px-3 text-xs text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-            >
-              {datasetFormats.map((format) => <option key={format.value}>{format.value}</option>)}
-            </select>
+              onChange={(format) => onSetRequestForm({ ...requestForm, format })}
+              placeholder="Choose a format"
+            />
             <span className="mt-1 block font-normal text-xs text-[var(--color-ink)]">{requestForm.format === dataset.format ? "Compatible: exact format match." : `Not an exact match; dataset is ${dataset.format}.`}</span>
-          </label>
+          </div>
 
           <label htmlFor={`purpose-${dataset.id}`} className="text-xs font-semibold text-[var(--color-ink)] sm:col-span-2">
             Intended use

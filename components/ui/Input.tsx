@@ -15,7 +15,8 @@ interface BaseFieldProps {
 interface InputProps extends BaseFieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "disabled" | "required"> {}
 interface TextareaProps extends BaseFieldProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id" | "disabled" | "required"> {}
 interface SelectProps extends BaseFieldProps, Omit<SelectHTMLAttributes<HTMLSelectElement>, "id" | "disabled" | "required"> {
-  options: Array<{ value: string; label: string }>;
+  options?: Array<{ value: string; label: string }>;
+  optionGroups?: Array<{ label: string; options: Array<{ value: string; label: string }> }>;
   placeholder?: string;
 }
 interface CheckboxProps extends BaseFieldProps {
@@ -108,7 +109,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(TextareaC
 Textarea.displayName = "Textarea";
 
 function SelectComponent(props: SelectProps, ref: React.Ref<HTMLSelectElement>) {
-  const { label, hint, error, options, placeholder, id, className = "", required, disabled, "aria-describedby": ariaDescribedBy, ...rest } = props;
+  const { label, hint, error, options = [], optionGroups = [], placeholder, id, className = "", required, disabled, "aria-describedby": ariaDescribedBy, ...rest } = props;
   const generatedId = useId();
   const selectId = id || generatedId;
   const hintId = hint ? `${selectId}-hint` : undefined;
@@ -139,6 +140,15 @@ function SelectComponent(props: SelectProps, ref: React.Ref<HTMLSelectElement>) 
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>
+        ))}
+        {optionGroups.map((group) => (
+          <optgroup key={group.label} label={group.label}>
+            {group.options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </optgroup>
         ))}
       </select>
       {hint && <span id={hintId} className={hintStyles}>{hint}</span>}
