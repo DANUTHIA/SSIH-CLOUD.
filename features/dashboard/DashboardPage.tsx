@@ -8,6 +8,7 @@ import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supaba
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { datasetFormats, documentTypes, type DatasetFormat } from "../datasets/catalogue";
 import DatasetCard from "./DatasetCard";
+import { loadAccessFlags } from "../../app/lib/access-flags";
 import { Card } from "@/components/ui";
 
 type Dataset = {
@@ -85,6 +86,7 @@ export default function Dashboard() {
   const [requestingDataset, setRequestingDataset] = useState<Dataset | null>(null);
   const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
   const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
+  const [accessFlags, setAccessFlags] = useState<Map<string, { hasActiveGrant: boolean; hasActiveSubscription: boolean }>>(new Map());
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -152,6 +154,12 @@ export default function Dashboard() {
 
       setDatasets((datasetResult.data ?? []) as Dataset[]);
       setRequests((requestResult.data ?? []) as AccessRequest[]);
+
+      const datasetRows = (datasetResult.data ?? []) as Dataset[];
+      const organizationValue = typeof user.user_metadata?.organization_name === "string" ? user.user_metadata?.organization_name : "";
+      void loadAccessFlags(datasetRows, user.id, organizationValue).then((flags) => {
+        if (active) setAccessFlags(flags);
+      });
       requestRefreshTimer = window.setInterval(() => {
         void client.from("dataset_access_requests")
           .select("id, dataset_id, status, requested_format")
@@ -414,6 +422,7 @@ export default function Dashboard() {
             </div>
             {filteredDatasets.map((dataset) => {
               const request = requestForDataset(dataset.id);
+              const flags = accessFlags.get(dataset.id);
               return (
                 <DatasetCard
                   key={dataset.id}
@@ -429,6 +438,8 @@ export default function Dashboard() {
                   onSetRequestingDataset={setRequestingDataset}
                   onSetRequestForm={setRequestForm}
                   onSetOrganization={setOrganization}
+                  hasActiveGrant={flags?.hasActiveGrant ?? false}
+                  hasActiveSubscription={flags?.hasActiveSubscription ?? false}
                 />
               );
             })}

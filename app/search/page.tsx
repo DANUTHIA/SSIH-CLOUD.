@@ -9,6 +9,7 @@ import WorkspaceShell from "../../components/WorkspaceShell";
 import { Button } from "../../components/ui/Button";
 import { datasetFormats, documentTypes, type DatasetFormat } from "../../features/datasets/catalogue";
 import DatasetCard from "../../features/dashboard/DatasetCard";
+import { loadAccessFlags } from "../../app/lib/access-flags";
 
 type Dataset = {
   id: string;
@@ -97,6 +98,7 @@ export default function SpatialSearchPage() {
   const [isSearching, setIsSearching] = useState(false);
   const [searchTotal, setSearchTotal] = useState(0);
   const [searchPage, setSearchPage] = useState(0);
+  const [accessFlags, setAccessFlags] = useState<Map<string, { hasActiveGrant: boolean; hasActiveSubscription: boolean }>>(new Map());
   const router = useRouter();
 
   const performSpatialSearch = useCallback(async () => {
@@ -215,6 +217,12 @@ export default function SpatialSearchPage() {
 
       setDatasets((datasetResult.data ?? []) as Dataset[]);
       setRequests((requestResult.data ?? []) as AccessRequest[]);
+
+      const datasetRows = (datasetResult.data ?? []) as Dataset[];
+      const organizationValue = typeof user.user_metadata?.organization_name === "string" ? user.user_metadata?.organization_name : "";
+      void loadAccessFlags(datasetRows, user.id, organizationValue).then((flags) => {
+        if (active) setAccessFlags(flags);
+      });
       requestRefreshTimer = window.setInterval(() => {
         void client.from("dataset_access_requests")
           .select("id, dataset_id, status, requested_format")
@@ -447,6 +455,7 @@ export default function SpatialSearchPage() {
               {isSearching && <div className="h-2 bg-[var(--color-mint)]/20 animate-pulse" aria-hidden="true" />}
               {datasets.map((dataset) => {
                 const request = requestForDataset(dataset.id);
+                const flags = accessFlags.get(dataset.id);
                 return (
                   <DatasetCard
                     key={dataset.id}
@@ -462,6 +471,8 @@ export default function SpatialSearchPage() {
                     onSetRequestingDataset={setRequestingDataset}
                     onSetRequestForm={setRequestForm}
                     onSetOrganization={setOrganization}
+                    hasActiveGrant={flags?.hasActiveGrant ?? false}
+                    hasActiveSubscription={flags?.hasActiveSubscription ?? false}
                   />
                 );
               })}

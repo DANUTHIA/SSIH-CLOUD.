@@ -73,18 +73,13 @@ type DatasetCardProps = {
   onSetRequestingDataset: (dataset: Dataset | null) => void;
   onSetRequestForm: (form: { purpose: string; format: string; licenceAccepted: boolean }) => void;
   onSetOrganization: (org: string) => void;
+  hasActiveGrant?: boolean | null;
+  hasActiveSubscription?: boolean | null;
 };
 
 const buttonPrimary = "inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--color-ink)]";
 const buttonSecondary = "inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-cream)] px-4 text-xs font-semibold text-[var(--color-pin)] transition-colors duration-200 hover:bg-[var(--color-mint)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50";
 const buttonGhost = "inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-xs font-semibold text-[var(--color-ink)] transition-colors duration-200 hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50";
-
-const tierRank = (tier: string | null): number => {
-  if (tier === "small") return 1;
-  if (tier === "medium") return 2;
-  if (tier === "large") return 3;
-  return 0;
-};
 
 export default function DatasetCard({
   dataset,
@@ -99,6 +94,8 @@ export default function DatasetCard({
   onSetRequestingDataset,
   onSetRequestForm,
   onSetOrganization,
+  hasActiveGrant: hasActiveGrantProp,
+  hasActiveSubscription: hasActiveSubscriptionProp,
 }: DatasetCardProps) {
   const compatible = request?.requested_format === dataset.format;
   const isStudentOrResearcher = userAccountCategory === "student" || userAccountCategory === "researcher";
@@ -106,12 +103,22 @@ export default function DatasetCard({
   const isOwner = dataset.owner_id === userId;
 
   type PayStage = "idle" | "entering" | "sending" | "awaitingPin" | "success" | "failed";
-  const [payStage, setPayStage] = useState<PayStage>("idle");
+const [payStage, setPayStage] = useState<PayStage>("idle");
   const [payPhone, setPayPhone] = useState("");
   const [payError, setPayError] = useState("");
   const payPollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [hasActiveGrant, setHasActiveGrant] = useState<boolean | null>(null);
-  const [hasActiveSubscription, setHasActiveSubscription] = useState<boolean | null>(null);
+  const [hasActiveGrant, setHasActiveGrant] = useState<boolean | null>(hasActiveGrantProp ?? null);
+  const [hasActiveSubscription, setHasActiveSubscription] = useState<boolean | null>(hasActiveSubscriptionProp ?? null);
+
+  useEffect(() => {
+    if (hasActiveGrantProp === true) {
+      setHasActiveGrant(true);
+    }
+  }, [hasActiveGrantProp]);
+
+  useEffect(() => {
+    setHasActiveSubscription(hasActiveSubscriptionProp ?? null);
+  }, [hasActiveSubscriptionProp]);
 
   const KENYAN_PHONE_REGEX = /^254[71]\d{8}$/;
   const normalizeKenyanPhone = (phone: string): string => {
@@ -125,49 +132,6 @@ export default function DatasetCard({
   const canAccess = dataset.access_level === "open" || request?.status === "approved" || isOwner || hasActiveGrant === true || hasActiveSubscription === true;
   const payEligible = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "fixed" && Boolean(dataset.fixed_price_kes) && hasActiveGrant !== true && hasActiveSubscription !== true && (!request || request.status === "denied");
   const subscriptionRequired = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "subscription" && hasActiveSubscription !== true && hasActiveGrant !== true;
-
-  useEffect(() => {
-    const active = true;
-    const checkActiveGrant = async () => {
-      if (dataset.access_level !== "restricted" || isOwner || !supabase || !userId) {
-        setHasActiveGrant(false);
-        return;
-      }
-      const { data } = await supabase
-        .from("dataset_access_grants")
-        .select("id, revoked_at, expires_at")
-        .eq("dataset_id", dataset.id)
-        .eq("grantee_id", userId)
-        .maybeSingle();
-      if (!active) return;
-      const grant = data as { revoked_at: string | null; expires_at: string | null } | undefined;
-      setHasActiveGrant(Boolean(grant && !grant.revoked_at && (!grant.expires_at || new Date(grant.expires_at) > new Date())));
-    };
-    void checkActiveGrant();
-  }, [dataset.id, userId, isOwner, dataset.access_level]);
-
-  useEffect(() => {
-    const active = true;
-    const checkActiveSubscription = async () => {
-      if (dataset.pricing_model !== "subscription" || dataset.access_level !== "restricted" || isOwner || !supabase || !userId || !organization) {
-        setHasActiveSubscription(false);
-        return;
-      }
-      const { data } = await supabase
-        .from("organization_subscriptions")
-        .select("id, status, current_period_end, tier")
-        .eq("subscriber_org_id", organization)
-        .eq("provider_org_id", dataset.owner_organization)
-        .eq("status", "active")
-        .gte("current_period_end", new Date().toISOString())
-        .maybeSingle();
-      if (!active) return;
-      const subscription = data as { id: string; tier: string | null } | undefined;
-      const tierMet = Boolean(subscription && subscription.tier && dataset.subscription_tier && tierRank(subscription.tier) >= tierRank(dataset.subscription_tier));
-      setHasActiveSubscription(Boolean(subscription && tierMet));
-    };
-    void checkActiveSubscription();
-  }, [dataset.id, dataset.owner_organization, dataset.pricing_model, dataset.access_level, dataset.subscription_tier, userId, isOwner, organization]);
 
   useEffect(() => {
     return () => {
