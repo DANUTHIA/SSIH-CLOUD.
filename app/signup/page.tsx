@@ -7,7 +7,7 @@ import { supabase } from "../lib/supabase";
 import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 import { C2Mark } from "@/components/ui";
 
-type SignUpPath = "student" | "researcher" | "professional" | "administrator" | "organization";
+type SignUpPath = "student" | "researcher" | "professional" | "administrator" | "organization" | "ngo";
 
 type StudentFormState = {
   fullName: string;
@@ -124,46 +124,6 @@ function validatePasswordStrength(password: string): string | null {
     return "Password must contain at least one number.";
   }
   return null;
-}
-
-function AssemblingKenyaMap({ className = "w-full h-[280px]" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 400 280"
-      fill="none"
-      className={className}
-      preserveAspectRatio="xMidYMid slice"
-      role="img"
-      aria-label="Kenya map fragments assembling into complete map with nodes lighting up"
-    >
-      <rect width="400" height="280" fill="var(--color-cream)" />
-      <path d="M80 180c25-15 60-10 95-30 30-18 45-45 85-55 45-12 70 15 115-8 40-20 55-55 130-50" stroke="var(--color-pin)" strokeOpacity="0.3" strokeWidth="1.5" strokeDasharray="6 8" />
-      <path d="M70 200c20-12 50-25 80-45 25-15 35-40 70-50 40-12 60 5 100-3 35-8 45-35 115-30" stroke="var(--color-pin)" strokeOpacity="0.2" strokeWidth="1" />
-      <path d="M180 120 195 135 188 155 198 170 192 185 202 195 200 210 212 220" stroke="var(--color-mint)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M180 120 195 135 188 155 198 170 192 185 202 195 200 210 212 220" stroke="var(--color-mint)" strokeWidth="0.8" strokeLinecap="round" strokeLinejoin="round" opacity="0.6" />
-      <circle cx="175" cy="115" r="5" fill="var(--color-mint)" stroke="var(--color-cream)" strokeWidth="1.5" />
-      <circle cx="205" cy="205" r="5" fill="var(--color-mint)" stroke="var(--color-cream)" strokeWidth="1.5" />
-      <circle cx="218" cy="270" r="5" fill="var(--color-mint)" stroke="var(--color-cream)" strokeWidth="1.5" />
-      <circle cx="280" cy="140" r="3" fill="var(--color-cream)" stroke="var(--color-mint)" strokeWidth="1" />
-      <circle cx="140" cy="160" r="3" fill="var(--color-cream)" stroke="var(--color-mint)" strokeWidth="1" />
-      <circle cx="280" cy="140" r="8" stroke="var(--color-mint)" strokeOpacity="0.4" />
-      <circle cx="140" cy="160" r="8" stroke="var(--color-mint)" strokeOpacity="0.4" />
-      <circle cx="90" cy="210" r="4" fill="var(--color-mint)" />
-      <circle cx="130" cy="80" r="4" fill="var(--color-mint)" />
-      <circle cx="240" cy="60" r="4" fill="var(--color-mint)" />
-      <circle cx="330" cy="200" r="4" fill="var(--color-mint)" />
-      <circle cx="360" cy="100" r="4" fill="var(--color-mint)" />
-      <circle cx="260" cy="230" r="4" fill="var(--color-mint)" />
-      <circle cx="60" cy="140" r="4" fill="var(--color-mint)" />
-      <circle cx="380" cy="170" r="4" fill="var(--color-mint)" />
-      <rect x="60" y="40" width="280" height="200" rx="4" fill="none" stroke="var(--color-pin)" strokeWidth="1.5" strokeDasharray="8 4" />
-      <path d="M120 100 140 110 155 95" stroke="var(--color-mint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
-      <path d="M220 100 240 110 255 95" stroke="var(--color-mint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
-      <path d="M120 180 140 190 155 175" stroke="var(--color-mint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
-      <path d="M220 180 240 190 255 175" stroke="var(--color-mint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
-    </svg>
-  );
 }
 
 export default function SignUpPage() {
@@ -484,6 +444,7 @@ export default function SignUpPage() {
   };
 
   const inputId = (field: string) => `signup-${selectedPath}-${field}`;
+  const isNgoTab = selectedPath === "ngo";
 
   return (
     <main className="relative min-h-dvh overflow-hidden bg-[var(--color-cream)] text-[var(--color-ink)]">
@@ -528,23 +489,29 @@ export default function SignUpPage() {
           </div>
 
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
-<div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
-  <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Students</p>
-</div>
-<div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
-  <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Researchers</p>
-</div>
-<div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
-  <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Professionals & organisations</p>
-</div>
-<div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3 sm:col-span-3">
-  <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Administrators · Organization/NGO representatives (invitation required)</p>
-</div>
+            <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
+              <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Student</p>
+            </div>
+            <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
+              <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Researcher</p>
+            </div>
+            <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
+              <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Individual Professional</p>
+            </div>
+            <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
+              <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Organization</p>
+            </div>
+            <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
+              <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">NGO</p>
+            </div>
+            <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3 sm:col-span-3">
+              <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Administrator</p>
+            </div>
           </div>
         </section>
 
         <section className="w-full rounded-2xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-5 shadow-[0_12px_35px_rgba(13,60,37,0.1)] sm:p-7">
-          <div className="grid gap-2 rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-1 sm:grid-cols-5" role="tablist" aria-label="Account type selection">
+          <div className="flex flex-wrap gap-2 rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-1" role="tablist" aria-label="Account type selection">
             <button
               type="button"
               role="tab"
@@ -588,7 +555,43 @@ export default function SignUpPage() {
                   : "text-[var(--color-ink)]/70 hover:bg-[var(--color-ink)]/5"
               }`}
             >
-              Professional & Organisation
+              Individual Professional
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedPath === "organization"}
+              aria-controls="organization-panel"
+              id="organization-tab"
+              onClick={() => {
+                setSelectedPath("organization");
+                setOrganizationForm((current) => ({ ...current, organizationType: "" }));
+              }}
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-pin)] ${
+                selectedPath === "organization"
+                  ? "bg-[var(--color-pin)] text-[var(--color-cream)] shadow-sm"
+                  : "text-[var(--color-ink)]/70 hover:bg-[var(--color-pin)]/5"
+              }`}
+            >
+              Organization
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedPath === "ngo"}
+              aria-controls="organization-panel"
+              id="ngo-tab"
+              onClick={() => {
+                setSelectedPath("ngo");
+                setOrganizationForm((current) => ({ ...current, organizationType: "NGO / development partner" }));
+              }}
+              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-pin)] ${
+                selectedPath === "ngo"
+                  ? "bg-[var(--color-pin)] text-[var(--color-cream)] shadow-sm"
+                  : "text-[var(--color-ink)]/70 hover:bg-[var(--color-pin)]/5"
+              }`}
+            >
+              NGO
             </button>
             <button
               type="button"
@@ -604,21 +607,6 @@ export default function SignUpPage() {
               }`}
             >
               Administrator
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedPath === "organization"}
-              aria-controls="organization-panel"
-              id="organization-tab"
-              onClick={() => setSelectedPath("organization")}
-              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-pin)] ${
-                selectedPath === "organization"
-                  ? "bg-[var(--color-pin)] text-[var(--color-cream)] shadow-sm"
-                  : "text-[var(--color-ink)]/70 hover:bg-[var(--color-pin)]/5"
-              }`}
-            >
-              Organization / NGO
             </button>
           </div>
 
@@ -1201,7 +1189,7 @@ export default function SignUpPage() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleOrganizationSubmit} id="organization-panel" role="tabpanel" aria-labelledby="organization-tab" className="mt-6">
+            <form onSubmit={handleOrganizationSubmit} id="organization-panel" role="tabpanel" aria-labelledby={isNgoTab ? "ngo-tab" : "organization-tab"} className="mt-6">
               <div className="mb-4">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">Organization / NGO registration</p>
                 <h2 className="mt-1 text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Create your organization representative account</h2>
@@ -1223,7 +1211,7 @@ export default function SignUpPage() {
                 </label>
 
                 <label htmlFor={inputId("organizationName")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
-                  Organisation name
+                  {isNgoTab ? "NGO name" : "Organisation name"}
                   <input
                     id={inputId("organizationName")}
                     type="text"
@@ -1233,10 +1221,10 @@ export default function SignUpPage() {
                     placeholder="Kenya Red Cross Society"
                     aria-describedby={`${inputId("organizationName")}-hint`}
                   />
-                  <span id={`${inputId("organizationName")}-hint`} className="sr-only">Enter your organisation name</span>
+                  <span id={`${inputId("organizationName")}-hint`} className="sr-only">{isNgoTab ? "Enter your NGO name" : "Enter your organisation name"}</span>
                 </label>
 
-                <label htmlFor={inputId("organizationType")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                <label htmlFor={inputId("organizationType")} className={`block text-xs font-semibold text-[var(--color-ink)]/70 ${isNgoTab ? "hidden" : ""}`}>
                   Organisation type
                   <select
                     id={inputId("organizationType")}
@@ -1258,7 +1246,7 @@ export default function SignUpPage() {
                 </label>
 
                 <label htmlFor={inputId("organizationRegistrationNumber")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Registration / incorporation number
+                  {isNgoTab ? "NGO registration number" : "Registration / incorporation number"}
                   <input
                     id={inputId("organizationRegistrationNumber")}
                     type="text"
@@ -1268,7 +1256,7 @@ export default function SignUpPage() {
                     placeholder="OP.218/051/2024"
                     aria-describedby={`${inputId("organizationRegistrationNumber")}-hint`}
                   />
-                  <span id={`${inputId("organizationRegistrationNumber")}-hint`} className="sr-only">Enter your organisation registration number</span>
+                  <span id={`${inputId("organizationRegistrationNumber")}-hint`} className="sr-only">{isNgoTab ? "Enter your NGO registration number" : "Enter your organisation registration number"}</span>
                 </label>
 
                 <label htmlFor={inputId("orgEmail")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
@@ -1375,7 +1363,6 @@ export default function SignUpPage() {
               </button>
             </form>
           )}
-          <AssemblingKenyaMap className="absolute bottom-0 right-0 w-full max-w-md h-[280px] opacity-60 pointer-events-none md:bottom-10 md:right-10" />
         </section>
       </div>
     </main>
