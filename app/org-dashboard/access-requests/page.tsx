@@ -33,10 +33,14 @@ export default function AccessRequestsPage() {
     let active = true;
     const loadRequests = async () => {
       try {
-        const { data: datasets } = await supabase!
+        const { data: datasets, error: datasetsError } = await supabase!
           .from("platform_datasets")
           .select("id")
-          .eq("owner_organization", orgId);
+          .eq("owner_organization_id", orgId);
+        if (datasetsError) {
+          if (active) { setLoadError(datasetsError.message); setLoaded(true); }
+          return;
+        }
 
         if (!datasets?.length) {
           if (active) { setRequests([]); setLoaded(true); }

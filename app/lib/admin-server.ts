@@ -67,7 +67,12 @@ export async function requireAdmin(
     return { response: NextResponse.json({ error: "Unable to verify administrative access." }, { status: 503 }) };
   }
 
-  const role = authorizationRow?.role as AdminRole | undefined;
+  const storedRole = authorizationRow?.role;
+  const role: AdminRole | undefined = storedRole === "administrator" || storedRole === "admin"
+    ? "admin"
+    : storedRole === "reviewer"
+      ? "reviewer"
+      : undefined;
   const allowed =
     authorizationRow?.is_platform_admin === true
     && authorizationRow.access_status === "approved"

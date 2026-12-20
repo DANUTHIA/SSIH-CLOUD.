@@ -37,7 +37,7 @@ export default function DatasetsPage() {
         const { data: ds, error: dsError } = await supabase!
           .from("platform_datasets")
           .select("*")
-          .eq("owner_organization", orgId)
+          .eq("owner_organization_id", orgId)
           .order("created_at", { ascending: false });
 
         if (dsError) {

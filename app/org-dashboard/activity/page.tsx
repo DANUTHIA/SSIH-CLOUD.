@@ -30,10 +30,11 @@ export default function ActivityPage() {
     let active = true;
     const loadActivity = async () => {
       try {
-        const { data: datasets } = await supabase!
+        const { data: datasets, error: datasetsError } = await supabase!
           .from("platform_datasets")
           .select("id")
-          .eq("owner_organization", orgId);
+          .eq("owner_organization_id", orgId);
+        if (datasetsError) throw datasetsError;
 
         const datasetIds = (datasets ?? []).map((d) => d.id);
 

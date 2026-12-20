@@ -86,7 +86,7 @@ export async function PUT(
       .eq("user_id", user.id)
       .single();
     
-    const isAdmin = userAuth?.role === "admin" || userAuth?.role === "super_admin";
+    const isAdmin = userAuth?.role === "admin" || userAuth?.role === "administrator" || userAuth?.role === "super_admin";
     
     if (post.user_id !== user.id && !isAdmin) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
@@ -177,7 +177,7 @@ export async function DELETE(
       .eq("user_id", user.id)
       .single();
     
-    const isAdmin = userAuth?.role === "admin" || userAuth?.role === "super_admin";
+    const isAdmin = userAuth?.role === "admin" || userAuth?.role === "administrator" || userAuth?.role === "super_admin";
     
     if (post.user_id !== user.id && !isAdmin) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });

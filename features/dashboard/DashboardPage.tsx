@@ -10,7 +10,7 @@ import { documentTypes, type DatasetFormat } from "../datasets/catalogue";
 import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import DatasetCard from "./DatasetCard";
 import { loadAccessFlags } from "../../app/lib/access-flags";
-import { Card } from "@/components/ui";
+import { Card, SkeletonCard } from "@/components/ui";
 
 type Dataset = {
   id: string;
@@ -75,6 +75,7 @@ export default function Dashboard() {
   const [userId, setUserId] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [organization, setOrganization] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [activeSection, setActiveSection] = useState<"all" | "open">("all");
@@ -104,81 +105,88 @@ export default function Dashboard() {
     const client = supabase;
 
     const loadCatalogue = async () => {
-      const demoSession = getDemoSession();
-      if (demoSession) {
-        if (active) {
-          setUserEmail(demoSession.email);
-          setOrganization(demoSession.name);
-          setLoadError("Sign in with an approved account to browse the live catalogue and request restricted data.");
+      try {
+        const demoSession = getDemoSession();
+        if (demoSession) {
+          if (active) {
+            setUserEmail(demoSession.email);
+            setOrganization(demoSession.name);
+            setLoadError("Sign in with an approved account to browse the live catalogue and request restricted data.");
+          }
+          return;
         }
-        return;
+
+        if (!client) {
+          if (active) setLoadError("The catalogue is unavailable because Supabase is not configured.");
+          return;
+        }
+
+        const { data: { user }, error: userError } = await client.auth.getUser();
+        if (!active) return;
+        if (userError) {
+          setLoadError(`Could not verify your account: ${userError.message}`);
+          return;
+        }
+        if (!user) {
+          router.replace("/login");
+          return;
+        }
+
+        setUserId(user.id);
+        setUserEmail(user.email ?? "Authenticated user");
+
+        const { data: userAuth, error: authError } = await client
+          .from("user_authorizations")
+          .select("account_category, organization_id, institution_name")
+          .eq("user_id", user.id)
+          .single();
+        if (authError) {
+          setLoadError(`Could not load your account authorization: ${authError.message}`);
+          return;
+        }
+        setUserAccountCategory(userAuth.account_category as typeof userAccountCategory);
+        setOrganization(userAuth.institution_name ?? "");
+
+        const [datasetResult, requestResult] = await Promise.all([
+          client.from("platform_datasets").select("*").order("created_at", { ascending: false }),
+          client.from("dataset_access_requests").select("id, dataset_id, status, requested_format").eq("requester_id", user.id).order("created_at", { ascending: false }),
+        ]);
+        if (!active) return;
+        if (datasetResult.error) {
+          setLoadError(`Could not load the dataset catalogue: ${datasetResult.error.message}. Apply the dataset interoperability migration if it has not been installed.`);
+          return;
+        }
+        if (requestResult.error) {
+          setLoadError(`Could not load your access request statuses: ${requestResult.error.message}`);
+          return;
+        }
+
+        setDatasets((datasetResult.data ?? []) as Dataset[]);
+        setRequests((requestResult.data ?? []) as AccessRequest[]);
+
+        const datasetRows = (datasetResult.data ?? []) as Dataset[];
+        void loadAccessFlags(datasetRows, user.id, userAuth.organization_id ?? "").then((flags) => {
+          if (active) setAccessFlags(flags);
+        });
+        requestRefreshTimer = window.setInterval(() => {
+          void client.from("dataset_access_requests")
+            .select("id, dataset_id, status, requested_format")
+            .eq("requester_id", user.id)
+            .order("created_at", { ascending: false })
+            .then(({ data, error }) => {
+              if (!active) return;
+              if (error) {
+                setLoadError(`Could not refresh your access request statuses: ${error.message}`);
+                return;
+              }
+              setRequests((data ?? []) as AccessRequest[]);
+            });
+        }, 8000);
+      } catch (error) {
+        if (active) setLoadError(error instanceof Error ? error.message : "Could not load the dataset catalogue.");
+      } finally {
+        if (active) setIsLoading(false);
       }
-
-      if (!client) {
-        if (active) setLoadError("The catalogue is unavailable because Supabase is not configured.");
-        return;
-      }
-
-      const { data: { user }, error: userError } = await client.auth.getUser();
-      if (!active) return;
-      if (userError) {
-        setLoadError(`Could not verify your account: ${userError.message}`);
-        return;
-      }
-      if (!user) {
-        router.replace("/login");
-        return;
-      }
-
-      setUserId(user.id);
-      setUserEmail(user.email ?? "Authenticated user");
-      const metadataOrganization = user.user_metadata?.organization_name;
-      setOrganization(typeof metadataOrganization === "string" ? metadataOrganization : "");
-
-      // Fetch user's account category
-      const { data: userAuth } = await client
-        .from("user_authorizations")
-        .select("account_category")
-        .eq("user_id", user.id)
-        .single();
-      setUserAccountCategory(userAuth?.account_category ?? "professional");
-
-      const [datasetResult, requestResult] = await Promise.all([
-        client.from("platform_datasets").select("*").order("created_at", { ascending: false }),
-        client.from("dataset_access_requests").select("id, dataset_id, status, requested_format").eq("requester_id", user.id).order("created_at", { ascending: false }),
-      ]);
-      if (!active) return;
-      if (datasetResult.error) {
-        setLoadError(`Could not load the dataset catalogue: ${datasetResult.error.message}. Apply the dataset interoperability migration if it has not been installed.`);
-        return;
-      }
-      if (requestResult.error) {
-        setLoadError(`Could not load your access request statuses: ${requestResult.error.message}`);
-        return;
-      }
-
-      setDatasets((datasetResult.data ?? []) as Dataset[]);
-      setRequests((requestResult.data ?? []) as AccessRequest[]);
-
-      const datasetRows = (datasetResult.data ?? []) as Dataset[];
-      const organizationValue = typeof user.user_metadata?.organization_name === "string" ? user.user_metadata?.organization_name : "";
-      void loadAccessFlags(datasetRows, user.id, organizationValue).then((flags) => {
-        if (active) setAccessFlags(flags);
-      });
-      requestRefreshTimer = window.setInterval(() => {
-        void client.from("dataset_access_requests")
-          .select("id, dataset_id, status, requested_format")
-          .eq("requester_id", user.id)
-          .order("created_at", { ascending: false })
-          .then(({ data, error }) => {
-            if (!active) return;
-            if (error) {
-              setLoadError(`Could not refresh your access request statuses: ${error.message}`);
-              return;
-            }
-            setRequests((data ?? []) as AccessRequest[]);
-          });
-      }, 8000);
     };
 
     void loadCatalogue();
@@ -282,7 +290,7 @@ export default function Dashboard() {
               <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Dataset catalogue</h1>
               <p className="mt-1 max-w-2xl text-sm text-[var(--color-ink)]/70 text-pretty">Browse open public data or request owner approval for restricted datasets. Metadata and format are shown for every record.</p>
             </div>
-            {userAccountCategory !== "student" && (
+            {userAccountCategory !== null && userAccountCategory !== "student" && userAccountCategory !== "researcher" && (
               <Link href="/dashboard/upload" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--color-ink)]">
                 Upload data · Manage requests
               </Link>
@@ -418,9 +426,14 @@ export default function Dashboard() {
           <section className="space-y-3" aria-label={activeSection === "open" ? "Open datasets" : "All datasets"}>
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-[var(--color-ink)]">{activeSection === "open" ? "Open Data" : "All datasets"}</h2>
-              <span className="text-xs text-[var(--color-ink)]/50 tabular-nums">{filteredDatasets.length} records</span>
+              <span className="text-xs text-[var(--color-ink)]/50 tabular-nums">{isLoading ? "Loading…" : `${filteredDatasets.length} records`}</span>
             </div>
-            {filteredDatasets.map((dataset) => {
+            {isLoading ? (
+              <div className="space-y-3" aria-label="Loading dataset catalogue">
+                <SkeletonCard lines={3} />
+                <SkeletonCard lines={3} />
+              </div>
+            ) : filteredDatasets.map((dataset) => {
               const request = requestForDataset(dataset.id);
               const flags = accessFlags.get(dataset.id);
               return (
@@ -443,7 +456,7 @@ export default function Dashboard() {
                 />
               );
             })}
-            {filteredDatasets.length === 0 && (
+            {!isLoading && filteredDatasets.length === 0 && (
               <div className="border border-dashed border-[var(--color-pin)]/30 bg-[var(--color-cream)] rounded-xl px-4 py-10 text-center">
                 <p className="text-sm text-[var(--color-ink)]/70">
                   {loadError ? "Catalogue data is unavailable until the database migration is applied." : "No datasets match the selected filters."}

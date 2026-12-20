@@ -9,6 +9,7 @@ import WorkspaceShell from "@/components/WorkspaceShell";
 const researchNavItems = [
   { href: "/research", label: "Overview", icon: HomeIcon },
   { href: "/search", label: "Browse Datasets", icon: DatasetIcon },
+  { href: "/research/saved-searches", label: "Saved Searches", icon: SavedSearchIcon },
   { href: "/research/data-wanted", label: "Data Wanted", icon: WantedIcon },
   { href: "/research/analytics", label: "Research Analytics", icon: AnalyticsIcon },
   { href: "/research/collaborations", label: "Collaborations", icon: CollabIcon },
@@ -22,6 +23,9 @@ function DatasetIcon() {
 }
 function WantedIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><circle cx="11" cy="11" r="8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="21" y1="21" x2="16.65" y2="16.65" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+}
+function SavedSearchIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M6 3h12a2 2 0 0 1 2 2v16l-8-4-8 4V5a2 2 0 0 1 2-2z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }
 function AnalyticsIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><line x1="18" y1="20" x2="18" y2="10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="12" y1="20" x2="12" y2="4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="6" y1="20" x2="6" y2="14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;

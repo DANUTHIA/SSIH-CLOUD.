@@ -47,9 +47,9 @@ export async function POST(req: NextRequest) {
       }
     }
     
-    // Students cannot bulk upload
-    if (userAuth.account_category === "student") {
-      return NextResponse.json({ error: "Students are not permitted to bulk upload datasets" }, { status: 403 });
+    // Students and researchers have read-only publishing access.
+    if (userAuth.account_category === "student" || userAuth.account_category === "researcher") {
+      return NextResponse.json({ error: "Student and researcher accounts are not permitted to bulk upload datasets" }, { status: 403 });
     }
     
     const uploadRateLimit = checkInMemoryRateLimit(`upload:user:${user.id}`, { limit: 20, windowMs: 60 * 60 * 1000 });

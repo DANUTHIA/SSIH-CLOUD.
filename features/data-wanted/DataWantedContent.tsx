@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { buildDatasetThemes, loadDatasetCategories, type DatasetCategory } from "../datasets/categories";
@@ -22,14 +22,14 @@ import {
   Textarea,
 } from "../../components/ui";
 
-type Post = {
+export type DataWantedPost = {
   id: string;
   user_id: string;
   theme_id: string | null;
   sub_theme_id: string | null;
   description: string;
   county: string | null;
-  spatial_extent: any;
+  spatial_extent: unknown;
   time_period_start: string | null;
   time_period_end: string | null;
   preferred_formats: string[];
@@ -48,6 +48,8 @@ type Post = {
   answered_dataset: { id: string; title: string; format: string; year: number } | null;
 };
 
+type Post = DataWantedPost;
+
 type Response = {
   id: string;
   post_id: string;
@@ -61,7 +63,7 @@ type Response = {
 };
 
 export interface DataWantedContentProps {
-  posts: any[];
+  posts: DataWantedPost[];
   postId: string | null;
   onPostCreated: () => void;
   loadPostsList: () => Promise<void>;
@@ -87,8 +89,7 @@ const responseTypeBadgeVariant = (type: string) => {
   }
 };
 
-export default function DataWantedContent({ posts, postId, onPostCreated, loadPostsList, embedded = false }: DataWantedContentProps) {
-  const searchParams = useSearchParams();
+export default function DataWantedContent({ posts, postId, loadPostsList, embedded = false }: DataWantedContentProps) {
   const router = useRouter();
 
   const [isLoading, setIsLoading] = useState(true);
@@ -123,6 +124,15 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   });
   const [userEmail, setUserEmail] = useState("");
   const [showResponseModal, setShowResponseModal] = useState(false);
+
+  const refreshPosts = useCallback(async () => {
+    try {
+      await loadPostsList();
+      setError("");
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load data requests.");
+    }
+  }, [loadPostsList]);
 
   useEffect(() => {
     let active = true;
@@ -163,14 +173,14 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
         return;
       }
 
-      const { data: { user } } = await client.auth.getUser();
-      if (!active) return;
-      if (user) {
-        setUserEmail(user.email ?? "Authenticated user");
-      }
-
       try {
-        await loadPostsList();
+        const { data: { user }, error: userError } = await client.auth.getUser();
+        if (userError) throw userError;
+        if (!active) return;
+        if (user) setUserEmail(user.email ?? "Authenticated user");
+        await refreshPosts();
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Could not load data requests.");
       } finally {
         if (active) setIsLoading(false);
       }
@@ -178,7 +188,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
 
     void loadPosts();
     return () => { active = false; };
-  }, [filters, loadPostsList]);
+  }, [filters, refreshPosts]);
 
   const loadPostDetails = async (postId: string) => {
     if (!supabase) return;
@@ -210,9 +220,11 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
   };
 
   useEffect(() => {
-    if (postId) {
-      loadPostDetails(postId);
-    }
+    if (!postId) return;
+    const loadDetails = async () => {
+      await loadPostDetails(postId);
+    };
+    void loadDetails();
   }, [postId]);
 
   const handleCreatePost = async (event: React.FormEvent) => {
@@ -243,7 +255,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
     setShowNewPost(false);
     setNewPost({ themeId: "", subThemeId: "", description: "", county: "", purpose: "", timePeriodStart: "", timePeriodEnd: "", preferredFormats: [] });
     setStatusMessage("Post created successfully!");
-    void loadPostsList();
+    void refreshPosts();
   };
 
   const handleResponse = async (event: React.FormEvent) => {
@@ -281,7 +293,10 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
     await loadPostDetails(activePost.id);
   };
 
-  const handleUpdatePost = async (postId: string, updates: any) => {
+  const handleUpdatePost = async (
+    postId: string,
+    updates: Partial<Pick<Post, "expires_at" | "renewed_at" | "renewal_count" | "status">>,
+  ) => {
     if (!supabase) return;
 
     const { error } = await supabase
@@ -294,7 +309,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
       return;
     }
 
-    await loadPostsList();
+    await refreshPosts();
     if (activePost?.id === postId) {
       await loadPostDetails(postId);
     }
@@ -487,7 +502,7 @@ export default function DataWantedContent({ posts, postId, onPostCreated, loadPo
             </Tr>
           </Thead>
           <Tbody>
-            {posts.map((post: any) => (
+            {posts.map((post) => (
               <Tr key={post.id} onClick={() => loadPostDetails(post.id)} tabIndex={0} role="button" onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); loadPostDetails(post.id); } }} className="cursor-pointer hover:bg-[var(--color-surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring-color)] focus-visible:ring-inset">
                 <Td className="font-medium text-[var(--color-ink)] truncate max-w-[40ch]">{post.description}</Td>
                 <Td className="text-sm text-[var(--color-ink)]/70 truncate max-w-[20ch]">{post.theme?.name || "—"}</Td>

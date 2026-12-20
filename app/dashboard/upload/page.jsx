@@ -20,25 +20,25 @@ export default function UploadPage() {
     let active = true;
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!active) return;
-      if (!user) { setLoaded(true); setAccountCategory("professional"); return; }
+      if (!user) { setLoaded(true); setAccountCategory("student"); return; }
       const { data: auth } = await supabase
         .from("user_authorizations")
         .select("account_category")
         .eq("user_id", user.id)
         .single();
-      if (active) setAccountCategory(auth?.account_category ?? "professional");
+      if (active) setAccountCategory(auth?.account_category ?? "student");
       if (active) setLoaded(true);
     });
     return () => { active = false; };
   }, [setAccountCategory, setLoaded]);
 
   useEffect(() => {
-    if (loaded && accountCategory === "student") {
-      router.replace("/dashboard?notice=Upload+is+not+available+to+student+accounts");
+    if (loaded && (accountCategory === "student" || accountCategory === "researcher")) {
+      router.replace("/dashboard?notice=Publishing+is+not+available+to+student+or+researcher+accounts");
     }
   }, [loaded, accountCategory, router]);
 
-  if (!loaded || accountCategory === "student") {
+  if (!loaded || accountCategory === "student" || accountCategory === "researcher") {
     return null;
   }
 

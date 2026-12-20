@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "../app/lib/supabase";
 import Greeting from "./Greeting";
 
+const subscribeToMount = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 const navigation = [
   { label: "Dashboard & Mesh", href: "/dashboard", section: "governance" },
-  { label: "Upload & Access approvals", href: "/dashboard/upload", section: "governance", ifRole: "!student" },
+  { label: "Upload & Access approvals", href: "/dashboard/upload", section: "governance", ifRole: "!student,!researcher" },
   { label: "Raster Digitizer", href: "/dashboard/map-viewer?id=4", section: "tools" },
 ];
 
@@ -26,7 +30,7 @@ function useUserRole() {
         .select("account_category")
         .eq("user_id", user.id)
         .single();
-      if (active) setAccountCategory(auth?.account_category ?? "professional");
+      if (active) setAccountCategory(auth?.account_category ?? "student");
     });
     return () => { active = false; };
   }, [setAccountCategory]);
@@ -34,14 +38,13 @@ function useUserRole() {
   return { accountCategory };
 }
 
-/** Filter nav items based on the user's account category (student role has no upload nav). */
+/** Filter nav items based on the user's account category. */
 function filterNavigation(items, accountCategory) {
   return items.filter((item) => {
-    if (item.ifRole) {
-      if (accountCategory === "student" && item.ifRole === "!student") return false;
-      if (accountCategory !== "student" && item.ifRole === "!student") return true;
-    }
-    return true;
+    if (!item.ifRole) return true;
+    if (accountCategory === null) return false;
+    const excludedRoles = item.ifRole.split(",").map((role) => role.trim().replace(/^!/, ""));
+    return !excludedRoles.includes(accountCategory);
   });
 }
 
@@ -49,8 +52,10 @@ function filterNavigation(items, accountCategory) {
 export default function WorkspaceShell({ children, userEmail = "", onSignOut = null, compact = false }) {
   const pathname = usePathname();
   const router = useRouter();
+  const hasMounted = useSyncExternalStore(subscribeToMount, getClientSnapshot, getServerSnapshot);
   const [currentUserEmail, setCurrentUserEmail] = useState(userEmail);
   const { accountCategory } = useUserRole();
+  const activePathname = hasMounted ? pathname : null;
 
   useEffect(() => {
     let active = true;
@@ -137,7 +142,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
             <p className={`mb-2 px-3 text-[10px] font-bold uppercase tracking-wide text-[#0D3C25]/50 ${compact ? "hidden lg:block" : ""}`}>Spatial mesh governance</p>
             <nav aria-label="Primary navigation" className="flex flex-col gap-1">
               {filterNavigation(navigation.filter((item) => item.section === "governance"), accountCategory).map((item) => {
-                const active = pathname === item.href;
+                const active = activePathname === item.href;
                 return (
                   <Link
                     key={item.href}
@@ -160,7 +165,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
             <p className={`mb-2 mt-7 px-3 text-[10px] font-bold uppercase tracking-wide text-[#0D3C25]/50 ${compact ? "hidden lg:block" : ""}`}>Spatial tools</p>
             <nav aria-label="Spatial tools" className="flex flex-col gap-1">
               {navigation.filter((item) => item.section === "tools").map((item) => {
-                const active = pathname === "/dashboard/map-viewer";
+                const active = activePathname === "/dashboard/map-viewer";
                 return (
                   <Link
                     key={item.href}
@@ -184,7 +189,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
           <div className={`border-t border-[#1E7A55]/20 bg-[#F7F4EC] p-4 ${compact ? "hidden lg:block" : ""}`}>
             <p className="text-[10px] font-semibold uppercase tracking-wide text-[#0D3C25]/50">Current section</p>
             <p className="mt-1 truncate text-xs font-semibold text-[#0D3C25]/70">
-              {pathname.startsWith("/dashboard/upload") ? "Data exchange" : pathname.startsWith("/dashboard/map-viewer") ? "Raster digitizer" : "Dataset catalogue"}
+              {activePathname?.startsWith("/dashboard/upload") ? "Data exchange" : activePathname?.startsWith("/dashboard/map-viewer") ? "Raster digitizer" : "Dataset catalogue"}
             </p>
           </div>
         </aside>
@@ -192,7 +197,7 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
         <div className="min-w-0 flex-1">
           <nav aria-label="Primary navigation" className="flex gap-1 overflow-x-auto border-b border-[#1E7A55]/20 bg-[#F7F4EC] px-3 py-2 md:hidden">
             {filterNavigation(navigation, accountCategory).map((item) => {
-              const active = item.section === "tools" ? pathname === "/dashboard/map-viewer" : pathname === item.href;
+              const active = item.section === "tools" ? activePathname === "/dashboard/map-viewer" : activePathname === item.href;
               return (
                 <Link
                   key={item.href}

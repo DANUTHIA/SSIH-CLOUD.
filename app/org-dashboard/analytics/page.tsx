@@ -19,21 +19,30 @@ export default function AnalyticsPage() {
     let active = true;
     const loadStats = async () => {
       try {
-        const [{ count: totalDatasets }, { count: pendingRequests }, { data: grants }] = await Promise.all([
-          supabase!.from("platform_datasets").select("*", { count: "exact" }).eq("owner_organization", orgId),
-          supabase!.from("dataset_access_requests").select("*", { count: "exact" }).eq("status", "pending"),
-          supabase!.from("dataset_access_grants").select("download_count").eq("status", "approved"),
-        ]);
+        const { data: datasets, count: totalDatasets, error: datasetsError } = await supabase!
+          .from("platform_datasets")
+          .select("id", { count: "exact" })
+          .eq("owner_organization_id", orgId);
+        if (datasetsError) throw datasetsError;
 
-        const totalDownloads = grants?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
+        const datasetIds = datasets?.map((dataset) => dataset.id) ?? [];
+        const [requestsResult, grantsResult] = datasetIds.length
+          ? await Promise.all([
+            supabase!.from("dataset_access_requests").select("status").in("dataset_id", datasetIds),
+            supabase!.from("dataset_access_grants").select("download_count").eq("status", "approved").in("dataset_id", datasetIds),
+          ])
+          : [{ data: [], error: null }, { data: [], error: null }];
+        if (requestsResult.error) throw requestsResult.error;
+        if (grantsResult.error) throw grantsResult.error;
 
-        const { data: requests } = await supabase!.from("dataset_access_requests").select("status").eq("status", "approved");
-        const approvedRequests = requests?.length || 0;
+        const totalDownloads = grantsResult.data?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
+        const pendingRequests = requestsResult.data?.filter((request) => request.status === "pending").length || 0;
+        const approvedRequests = requestsResult.data?.filter((request) => request.status === "approved").length || 0;
 
         if (!active) return;
         setStats({
           totalDatasets: totalDatasets || 0,
-          pendingRequests: pendingRequests || 0,
+          pendingRequests,
           approvedRequests,
           totalDownloads,
         });

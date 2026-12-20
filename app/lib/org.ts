@@ -4,9 +4,6 @@ import { supabase } from "@/app/lib/supabase";
 export type OrgResolution = {
   organization: {
     id: string;
-    canonical_name: string;
-    organization_type: string;
-    verification_status: string;
   } | null;
   orgRole: string | null;
   role: string | null;

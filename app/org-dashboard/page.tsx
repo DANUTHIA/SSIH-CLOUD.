@@ -46,30 +46,46 @@ export default function OrgDashboardPage() {
         const { data: { user } } = await supabase!.auth.getUser();
         if (!user || !active) return;
 
-        const { data: datasets, count: totalDatasets } = await supabase!
+        const { data: datasets, count: totalDatasets, error: datasetsError } = await supabase!
           .from("platform_datasets")
-          .select("*", { count: "exact" })
-          .eq("owner_organization", orgId);
+          .select("id", { count: "exact" })
+          .eq("owner_organization_id", orgId);
+        if (datasetsError) throw datasetsError;
 
         const datasetIds = datasets?.map((d) => d.id) || [];
 
-        const [{ data: requests, count: pendingRequests }, { data: downloads }] = await Promise.all([
-          supabase!.from("dataset_access_requests").select("*", { count: "exact" }).eq("status", "pending").in("dataset_id", datasetIds),
-          supabase!.from("dataset_access_grants").select("download_count").in("dataset_id", datasetIds),
-        ]);
+        const [requestsResult, downloadsResult] = datasetIds.length
+          ? await Promise.all([
+            supabase!.from("dataset_access_requests").select("id, status").in("dataset_id", datasetIds),
+            supabase!.from("dataset_access_grants").select("download_count").in("dataset_id", datasetIds),
+          ])
+          : [{ data: [], error: null }, { data: [], error: null }];
+        if (requestsResult.error) throw requestsResult.error;
+        if (downloadsResult.error) throw downloadsResult.error;
 
-        const totalDownloads = downloads?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
-        const approvedRequests = requests?.filter((r) => r.status === "approved").length || 0;
+        const totalDownloads = downloadsResult.data?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
+        const pendingRequests = requestsResult.data?.filter((request) => request.status === "pending").length || 0;
+        const approvedRequests = requestsResult.data?.filter((request) => request.status === "approved").length || 0;
 
         if (!active) return;
-        setStats({ totalDatasets: totalDatasets || 0, pendingRequests: pendingRequests || 0, approvedRequests, totalDownloads });
+        setStats({ totalDatasets: totalDatasets || 0, pendingRequests, approvedRequests, totalDownloads });
 
-        const { data: recentActivity } = await supabase!
-          .from("hub_audit_log")
-          .select("*")
-          .in("resource_type", ["platform_datasets", "dataset_access_requests"])
-          .order("occurred_at", { ascending: false })
-          .limit(10);
+        const requestIds = requestsResult.data?.map((request) => request.id) ?? [];
+        const activityResults = datasetIds.length || requestIds.length
+          ? await Promise.all([
+            datasetIds.length
+              ? supabase!.from("hub_audit_log").select("*").eq("resource_type", "platform_datasets").in("resource_id", datasetIds)
+              : Promise.resolve({ data: [], error: null }),
+            requestIds.length
+              ? supabase!.from("hub_audit_log").select("*").eq("resource_type", "dataset_access_requests").in("resource_id", requestIds)
+              : Promise.resolve({ data: [], error: null }),
+          ])
+          : [{ data: [], error: null }, { data: [], error: null }];
+        const activityError = activityResults.find((result) => result.error)?.error;
+        if (activityError) throw activityError;
+        const recentActivity = activityResults.flatMap((result) => result.data ?? [])
+          .sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime())
+          .slice(0, 10);
 
         if (!active) return;
         setActivity((recentActivity || []).map((a) => ({

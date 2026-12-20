@@ -19,7 +19,7 @@ import {
   Badge,
 } from "../../components/ui";
 
-const roles = ["student", "professional", "reviewer", "admin", "manager", "member", "organization"];
+const roles = ["student", "researcher", "professional", "organization", "administrator"];
 
 function registration(user: AdminUser) {
   return Array.isArray(user.registration_applications)
@@ -190,14 +190,17 @@ export default function AdminUsers() {
                       {isBanned && <span className="ml-2 text-xs text-[var(--color-danger)]">(Banned)</span>}
                     </td>
                     <td className="px-3 py-3">
+                      {!roles.includes(user.role) && <p className="mb-1 text-xs text-[var(--color-ink)]/60">Legacy role: {user.role || "unknown"}</p>}
                       <Select
                         label=""
                         id={`role-${user.user_id}`}
-                        value={user.role}
+                        value={roles.includes(user.role) ? user.role : ""}
+                        placeholder={roles.includes(user.role) ? undefined : "Choose portal role"}
                         disabled={updateMutation.isPending || user.access_status !== "approved" || isBanned || isCurrentUser}
                         onChange={(event) => {
-                          if (window.confirm(`Change this account's role to ${event.target.value}?`)) {
-                            updateMutation.mutate({ userId: user.user_id, changes: { role: event.target.value } });
+                          const role = event.target.value;
+                          if (role && window.confirm(`Change this account's role to ${role}?`)) {
+                            updateMutation.mutate({ userId: user.user_id, changes: { role } });
                           }
                         }}
                         options={roles.map((role) => ({ value: role, label: role }))}

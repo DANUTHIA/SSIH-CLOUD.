@@ -406,15 +406,13 @@ export default function CatalogueSearchPage() {
 
       setUserId(user.id);
       setUserEmail(user.email ?? "Authenticated user");
-      const metadataOrganization = user.user_metadata?.organization_name;
-      setOrganization(typeof metadataOrganization === "string" ? metadataOrganization : "");
-
       const { data: userAuth } = await client
         .from("user_authorizations")
-        .select("account_category")
+        .select("account_category, organization_id, institution_name")
         .eq("user_id", user.id)
         .single();
-      setUserAccountCategory(userAuth?.account_category ?? "professional");
+      setUserAccountCategory(userAuth?.account_category ?? "student");
+      setOrganization(userAuth?.institution_name ?? "");
 
       const [datasetResult, requestResult] = await Promise.all([
         client.from("platform_datasets").select("*").order("created_at", { ascending: false }),
@@ -435,8 +433,7 @@ export default function CatalogueSearchPage() {
       setSearchTotal(datasetResult.data?.length ?? 0);
 
       const datasetRows = (datasetResult.data ?? []) as Dataset[];
-      const organizationValue = typeof user.user_metadata?.organization_name === "string" ? user.user_metadata?.organization_name : "";
-      void loadAccessFlags(datasetRows, user.id, organizationValue).then((flags) => {
+      void loadAccessFlags(datasetRows, user.id, userAuth?.organization_id ?? "").then((flags) => {
         if (active) setAccessFlags(flags);
       });
       requestRefreshTimer = window.setInterval(() => {
