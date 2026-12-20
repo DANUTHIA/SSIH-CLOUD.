@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "../../../../../app/lib/admin-server";
 import type { AdminDatabase } from "../../../../../app/lib/admin-database";
 
-const allowedRoles = new Set(["student", "professional", "reviewer", "admin", "manager", "member", "organization"]);
+const allowedRoles = new Set(["student", "researcher", "professional", "organization", "administrator"]);
 
 export async function PATCH(
   request: NextRequest,

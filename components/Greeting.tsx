@@ -8,6 +8,7 @@ const ACCOUNT_LABELS: Record<string, string> = {
   researcher: "Researcher account",
   professional: "Professional account",
   organization: "Organization account",
+  ngo: "NGO account",
   administrator: "Administrator account",
   admin: "Administrator account",
   reviewer: "Reviewer account",
