@@ -2,8 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
-import WorkspaceShell from "../../components/WorkspaceShell";
+import { getDemoSession, supabase } from "../../app/lib/supabase";
 import { buildDatasetThemes, loadDatasetCategories, type DatasetCategory } from "../datasets/categories";
 import NewPostForm from "./NewPostForm";
 import {
@@ -335,7 +334,7 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
   };
 
   if (isLoading) {
-    return <WorkspaceShell userEmail={userEmail}><div className="p-8 text-[var(--color-ink)]/50">Loading Data Wanted board…</div></WorkspaceShell>;
+    return <div className="p-8 text-[var(--color-ink)]/50">Loading Data Wanted board…</div>;
   }
 
   const fmtDate = (value: string | null) => (value ? new Date(value).toLocaleDateString() : "—");
@@ -587,21 +586,14 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
     </section>
   );
 
-  if (embedded) return (
+  void embedded; // shell is provided by the route/layout, not by this content component
+
+  return (
     <>
       {header}
       {error && <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
       {statusMessage && <p role="status" className="rounded-md border border-[var(--color-pin)]/40 bg-[var(--color-pin)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
       {activePostView}
     </>
-  );
-
-  return (
-    <WorkspaceShell userEmail={userEmail} onSignOut={() => { clearDemoSession(); supabase?.auth.signOut(); router.replace("/login"); }}>
-      {header}
-      {error && <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
-      {statusMessage && <p role="status" className="rounded-md border border-[var(--color-pin)]/40 bg-[var(--color-pin)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
-      {activePostView}
-    </WorkspaceShell>
   );
 }

@@ -90,6 +90,12 @@ function NavIcon({ name }: { name: string }) {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
+  // The admin login page manages its own session and must not show the
+  // authenticated admin navigation chrome.
+  if (pathname === "/admin/login") {
+    return <AdminRouteGuard>{children}</AdminRouteGuard>;
+  }
+
   return (
     <AdminRouteGuard>
       <div className="min-h-dvh bg-[var(--color-cream)] flex flex-col">

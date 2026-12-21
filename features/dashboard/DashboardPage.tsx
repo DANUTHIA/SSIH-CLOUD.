@@ -10,6 +10,7 @@ import { documentTypes, type DatasetFormat } from "../datasets/catalogue";
 import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import DatasetCard from "./DatasetCard";
 import { loadAccessFlags } from "../../app/lib/access-flags";
+import { useDatasetBookmarks } from "./useDatasetBookmarks";
 import { Card, SkeletonCard } from "@/components/ui";
 
 type Dataset = {
@@ -93,6 +94,10 @@ export default function Dashboard() {
   const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
   const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
   const [accessFlags, setAccessFlags] = useState<Map<string, { hasActiveGrant: boolean; hasActiveSubscription: boolean }>>(new Map());
+  const { bookmarkedIds, bookmarkError, bookmarkLoading, setBookmarkStatus } = useDatasetBookmarks(
+    datasets.map((dataset) => dataset.id),
+    userId,
+  );
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -335,6 +340,7 @@ export default function Dashboard() {
           {(statusMessage || noticeParam) && (
             <p role="status" className="rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage ? statusMessage : decodeURIComponent(noticeParam ?? "")}</p>
           )}
+          {bookmarkError && <p role="alert" className="rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{bookmarkError}</p>}
 
           <section aria-label="Catalogue filters" className="grid gap-3 border border-[var(--color-pin)]/20 bg-[var(--color-cream)] p-4 sm:grid-cols-2 lg:grid-cols-4">
             <label htmlFor="filter-keyword" className="text-xs font-semibold text-[var(--color-ink)]/70">
@@ -453,6 +459,9 @@ export default function Dashboard() {
                   onSetOrganization={setOrganization}
                   hasActiveGrant={flags?.hasActiveGrant ?? false}
                   hasActiveSubscription={flags?.hasActiveSubscription ?? false}
+                  isBookmarked={bookmarkedIds.has(dataset.id)}
+                  bookmarkLoading={bookmarkLoading}
+                  onBookmarkChange={setBookmarkStatus}
                 />
               );
             })}

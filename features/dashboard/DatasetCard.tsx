@@ -8,6 +8,7 @@ import { supabase } from "@/app/lib/supabase";
 import { getDatasetFormatPreviewTier, type DatasetFormat } from "../datasets/catalogue";
 import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import DatasetPreview from "./DatasetPreview";
+import { buildDatasetBibTeX, buildDatasetCitation } from "./datasetCitation";
 
 type Dataset = {
   id: string;
@@ -81,6 +82,9 @@ type DatasetCardProps = {
   onSetOrganization: (org: string) => void;
   hasActiveGrant?: boolean | null;
   hasActiveSubscription?: boolean | null;
+  isBookmarked?: boolean;
+  bookmarkLoading?: boolean;
+  onBookmarkChange?: (datasetId: string, bookmarked: boolean) => void;
 };
 
 const buttonPrimary = "inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--color-ink)]";
@@ -102,6 +106,9 @@ export default function DatasetCard({
   onSetOrganization,
   hasActiveGrant: hasActiveGrantProp,
   hasActiveSubscription: hasActiveSubscriptionProp,
+  isBookmarked = false,
+  bookmarkLoading = false,
+  onBookmarkChange,
 }: DatasetCardProps) {
   const compatible = request?.requested_format === dataset.format;
   const isStudentOrResearcher = userAccountCategory === "student" || userAccountCategory === "researcher";
@@ -115,6 +122,57 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
   const payPollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasActiveGrant, setHasActiveGrant] = useState<boolean | null>(hasActiveGrantProp ?? null);
   const [hasActiveSubscription, setHasActiveSubscription] = useState<boolean | null>(hasActiveSubscriptionProp ?? null);
+  const [optimisticBookmark, setOptimisticBookmark] = useState<boolean | null>(null);
+  const bookmarked = optimisticBookmark ?? isBookmarked;
+  const [bookmarkSaving, setBookmarkSaving] = useState(false);
+  const [bookmarkMessage, setBookmarkMessage] = useState("");
+  const [citationMessage, setCitationMessage] = useState("");
+
+  const handleBookmarkToggle = async () => {
+    if (!supabase || !userId) {
+      setBookmarkMessage("Sign in to save datasets.");
+      return;
+    }
+
+    const nextBookmarked = !bookmarked;
+    setOptimisticBookmark(nextBookmarked);
+    setBookmarkSaving(true);
+    setBookmarkMessage("");
+
+    try {
+      const result = nextBookmarked
+        ? await supabase.from("dataset_bookmarks").insert({ user_id: userId, dataset_id: dataset.id })
+        : await supabase
+          .from("dataset_bookmarks")
+          .delete()
+          .eq("user_id", userId)
+          .eq("dataset_id", dataset.id);
+      if (result.error) throw new Error(result.error.message);
+
+      onBookmarkChange?.(dataset.id, nextBookmarked);
+      if (onBookmarkChange) setOptimisticBookmark(null);
+      setBookmarkMessage(nextBookmarked ? "Dataset saved." : "Bookmark removed.");
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unknown error.";
+      console.error("Could not update dataset bookmark:", cause);
+      setOptimisticBookmark(null);
+      setBookmarkMessage(`Could not ${nextBookmarked ? "save" : "remove"} this dataset: ${message}`);
+    } finally {
+      setBookmarkSaving(false);
+    }
+  };
+
+  const copyCitation = async (value: string, label: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error("Clipboard access is unavailable in this browser.");
+      await navigator.clipboard.writeText(value);
+      setCitationMessage(`${label} copied.`);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unknown error.";
+      console.error("Could not copy dataset citation:", cause);
+      setCitationMessage(`Could not copy ${label.toLowerCase()}: ${message}`);
+    }
+  };
 
   useEffect(() => {
     if (hasActiveGrantProp === true) {
@@ -601,6 +659,46 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
         <div className="flex shrink-0 items-start gap-2">
           {accessAction}
         </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--color-pin)]/20 pt-3">
+        <button
+          type="button"
+          onClick={() => void handleBookmarkToggle()}
+          disabled={bookmarkSaving || bookmarkLoading}
+          aria-pressed={bookmarked}
+          aria-label={`${bookmarked ? "Remove bookmark for" : "Save"} ${dataset.title}`}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} className="h-4 w-4">
+            <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+          </svg>
+          {bookmarkSaving ? "Saving…" : bookmarked ? "Saved" : "Save dataset"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyCitation(buildDatasetCitation(dataset), "Citation")}
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+        >
+          Copy citation
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyCitation(buildDatasetBibTeX(dataset), "BibTeX")}
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-xs font-semibold text-[var(--color-ink)] transition-colors hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+        >
+          Copy BibTeX
+        </button>
+        {bookmarkMessage && (
+          <p role={bookmarkMessage.startsWith("Could not") ? "alert" : "status"} className="w-full text-xs text-[var(--color-ink)]">
+            {bookmarkMessage}
+          </p>
+        )}
+        {citationMessage && (
+          <p role={citationMessage.startsWith("Could not") ? "alert" : "status"} className="w-full text-xs text-[var(--color-ink)]">
+            {citationMessage}
+          </p>
+        )}
       </div>
 
       <div className="mt-4 grid gap-3 border-t border-[var(--color-pin)]/20 pt-3 text-xs">

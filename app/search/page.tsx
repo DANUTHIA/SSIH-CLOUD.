@@ -12,6 +12,7 @@ import { documentTypes, type DatasetFormat } from "@/features/datasets/catalogue
 import DatasetFormatPicker from "@/features/datasets/DatasetFormatPicker";
 import DatasetCard from "@/features/dashboard/DatasetCard";
 import { loadAccessFlags } from "@/app/lib/access-flags";
+import { useDatasetBookmarks } from "@/features/dashboard/useDatasetBookmarks";
 
 type Dataset = {
   id: string;
@@ -130,6 +131,10 @@ export default function CatalogueSearchPage() {
   const [searchTotal, setSearchTotal] = useState(0);
   const [searchPage, setSearchPage] = useState(0);
   const [accessFlags, setAccessFlags] = useState<Map<string, { hasActiveGrant: boolean; hasActiveSubscription: boolean }>>(new Map());
+  const { bookmarkedIds, bookmarkError, bookmarkLoading, setBookmarkStatus } = useDatasetBookmarks(
+    datasets.map((dataset) => dataset.id),
+    userId,
+  );
   const [themes, setThemes] = useState<Theme[]>([]);
   const [themesLoading, setThemesLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
@@ -791,6 +796,7 @@ export default function CatalogueSearchPage() {
               </div>
 
               {loadError && <p role="alert" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{loadError}</p>}
+              {bookmarkError && <p role="alert" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{bookmarkError}</p>}
               {statusMessage && <p role="status" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
 
               {datasets.map((dataset) => {
@@ -813,6 +819,9 @@ export default function CatalogueSearchPage() {
                     onSetOrganization={setOrganization}
                     hasActiveGrant={flags?.hasActiveGrant ?? false}
                     hasActiveSubscription={flags?.hasActiveSubscription ?? false}
+                    isBookmarked={bookmarkedIds.has(dataset.id)}
+                    bookmarkLoading={bookmarkLoading}
+                    onBookmarkChange={setBookmarkStatus}
                   />
                 );
               })}

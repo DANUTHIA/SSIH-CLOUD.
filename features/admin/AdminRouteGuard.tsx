@@ -127,21 +127,5 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#F7F4EC] text-[#0D3C25]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E7A55]/20 bg-white px-5 py-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#1E7A55]">Sovereign Spatial</p>
-          <h1 className="mt-1 text-lg font-bold">Administration</h1>
-        </div>
-        <div className="flex flex-col items-end gap-1 text-right text-xs text-[#0D3C25]/65">
-          <p>{session?.email ?? "-"}</p>
-          <p className="mt-1 font-semibold uppercase tracking-wide">{session?.role ?? "-"}</p>
-        </div>
-      </header>
-      <div className="mx-auto grid max-w-7xl gap-5 p-4 md:p-6">
-        <main className="min-w-0">{children}</main>
-      </div>
-    </div>
-  );
+  return <>{children}</>;
 }

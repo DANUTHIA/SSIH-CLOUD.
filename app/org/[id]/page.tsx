@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import VerifiedBadge from "@/features/ui/VerifiedBadge";
 import DatasetCard from "@/features/dashboard/DatasetCard";
+import { useDatasetBookmarks } from "@/features/dashboard/useDatasetBookmarks";
 
 type Organization = {
   id: string;
@@ -98,6 +99,10 @@ export default function OrgProfilePage() {
   const [error, setError] = useState("");
   const [userId, setUserId] = useState("");
   const [userOrgId, setUserOrgId] = useState<string | null>(null);
+  const { bookmarkedIds, bookmarkError, bookmarkLoading, setBookmarkStatus } = useDatasetBookmarks(
+    datasets.map((dataset) => dataset.id),
+    userId,
+  );
 
   useEffect(() => {
     let active = true;
@@ -277,6 +282,11 @@ export default function OrgProfilePage() {
                 Datasets ({datasets.length})
               </h2>
             </div>
+            {bookmarkError && (
+              <p role="alert" className="mt-3 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">
+                {bookmarkError}
+              </p>
+            )}
 
             {datasets.length === 0 ? (
               <div className="mt-4 border border-dashed border-[var(--color-pin)]/30 bg-[var(--color-surface)] rounded-xl px-4 py-10 text-center">
@@ -306,6 +316,9 @@ export default function OrgProfilePage() {
                       onSetOrganization={() => {}}
                       hasActiveGrant={false}
                       hasActiveSubscription={false}
+                      isBookmarked={bookmarkedIds.has(dataset.id)}
+                      bookmarkLoading={bookmarkLoading}
+                      onBookmarkChange={setBookmarkStatus}
                     />
                   );
                 })}
