@@ -125,8 +125,7 @@ export default function CatalogueSearchPage() {
   const [requestingDataset, setRequestingDataset] = useState<Dataset | null>(null);
   const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
   const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
-  const [spatialFilter, setSpatialFilter] = useState<GeoJSON.Polygon | GeoJSON.MultiPolygon | null>(null);
-  const [drawMode, setDrawMode] = useState<"none" | "rectangle" | "polygon">("none");
+
   const [isSearching, setIsSearching] = useState(false);
   const [searchTotal, setSearchTotal] = useState(0);
   const [searchPage, setSearchPage] = useState(0);
@@ -145,7 +144,7 @@ export default function CatalogueSearchPage() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isInitialMount = useRef(true);
 
-  const filtersToParams = useCallback((f: SearchFilters, spatial: GeoJSON.Polygon | GeoJSON.MultiPolygon | null, page: number) => {
+  const filtersToParams = useCallback((f: SearchFilters, page: number) => {
     const params = new URLSearchParams();
     if (f.keyword) params.set("q", f.keyword);
     if (f.themeId) params.set("theme", f.themeId);
@@ -158,12 +157,11 @@ export default function CatalogueSearchPage() {
     if (f.organization) params.set("org", f.organization);
     if (f.publisher) params.set("pub", f.publisher);
     if (f.documentType) params.set("type", f.documentType);
-    if (spatial) params.set("spatial", JSON.stringify(spatial));
     if (page > 0) params.set("page", String(page));
     return params.toString();
   }, []);
 
-  const parseParams = useCallback((params: URLSearchParams): { filters: SearchFilters; spatial: GeoJSON.Polygon | GeoJSON.MultiPolygon | null; page: number } => {
+  const parseParams = useCallback((params: URLSearchParams): { filters: SearchFilters; page: number } => {
     const f: SearchFilters = { ...initialFilters };
     f.keyword = params.get("q") || "";
     f.themeId = params.get("theme") || "";
@@ -176,25 +174,15 @@ export default function CatalogueSearchPage() {
     f.organization = params.get("org") || "";
     f.publisher = params.get("pub") || "";
     f.documentType = params.get("type") || "";
-    let spatial: GeoJSON.Polygon | GeoJSON.MultiPolygon | null = null;
-    const spatialParam = params.get("spatial");
-    if (spatialParam) {
-      try {
-        spatial = JSON.parse(spatialParam);
-      } catch {
-        spatial = null;
-      }
-    }
     const page = parseInt(params.get("page") || "0", 10);
-    return { filters: f, spatial, page: isNaN(page) ? 0 : page };
+    return { filters: f, page: isNaN(page) ? 0 : page };
   }, []);
 
   useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false;
-      const { filters: f, spatial, page } = parseParams(searchParams);
+      const { filters: f, page } = parseParams(searchParams);
       setFilters(f);
-      setSpatialFilter(spatial);
       setSearchPage(page);
     }
   }, [searchParams, parseParams]);
@@ -317,7 +305,6 @@ export default function CatalogueSearchPage() {
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
         body: JSON.stringify({
-          geometry: spatialFilter,
           filters: {
             themeId: filters.themeId || undefined,
             subThemeId: filters.subThemeId || undefined,
@@ -345,10 +332,10 @@ export default function CatalogueSearchPage() {
       setDatasets(data.results);
       setSearchTotal(data.total);
 
-      const params = filtersToParams(filters, spatialFilter, searchPage);
+      const params = filtersToParams(filters, searchPage);
       router.replace(params ? `/search?${params}` : "/search", { scroll: false });
 
-      if (data.total === 0 && (filters.keyword || filters.themeId || filters.subThemeId || filters.county || filters.format || filters.year || filters.organization || filters.publisher || filters.documentType || filters.access || filters.pricing || spatialFilter)) {
+      if (data.total === 0 && (filters.keyword || filters.themeId || filters.subThemeId || filters.county || filters.format || filters.year || filters.organization || filters.publisher || filters.documentType || filters.access || filters.pricing)) {
         setStatusMessage("No datasets found. Showing suggestions...");
         await fetchSuggestions();
       } else {
@@ -361,7 +348,7 @@ export default function CatalogueSearchPage() {
     } finally {
       setIsSearching(false);
     }
-  }, [supabase, userId, spatialFilter, filters, searchPage, router, filtersToParams, fetchSuggestions]);
+  }, [supabase, userId, filters, searchPage, router, filtersToParams, fetchSuggestions]);
 
   const debouncedSearch = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -375,7 +362,7 @@ export default function CatalogueSearchPage() {
     if (!isInitialMount.current) {
       debouncedSearch();
     }
-  }, [filters, spatialFilter, debouncedSearch]);
+  }, [filters, debouncedSearch]);
 
   useEffect(() => {
     let active = true;
@@ -474,8 +461,6 @@ export default function CatalogueSearchPage() {
 
   const clearAllFilters = useCallback(() => {
     setFilters(initialFilters);
-    setSpatialFilter(null);
-    setDrawMode("none");
     setSearchPage(0);
     setZeroResultsSuggestion(null);
     setNearestDatasets([]);
@@ -538,11 +523,7 @@ export default function CatalogueSearchPage() {
 
   const requestForDataset = (datasetId: string) => requests.find((request) => request.dataset_id === datasetId);
 
-  const clearSpatialFilter = () => {
-    setSpatialFilter(null);
-    setDrawMode("none");
-    setSearchPage(0);
-  };
+
 
   const filterField = (label: string, id: string, element: ReactNode) => (
     <label htmlFor={id} className="block text-xs font-semibold text-[var(--color-ink)]">
@@ -629,12 +610,12 @@ export default function CatalogueSearchPage() {
   );
 
   const hasActiveFilters = useMemo(() =>
-    Object.values(filters).some((v) => v !== "") || spatialFilter !== null,
-    [filters, spatialFilter]
+    Object.values(filters).some((v) => v !== ""),
+    [filters]
   );
   const activeFilterCount = useMemo(
-    () => Object.values(filters).filter((value) => value !== "").length + Number(spatialFilter !== null),
-    [filters, spatialFilter]
+    () => Object.values(filters).filter((value) => value !== "").length,
+    [filters]
   );
 
   return (
@@ -645,7 +626,7 @@ export default function CatalogueSearchPage() {
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Search data catalogue</h1>
               <p className="mt-1 max-w-2xl text-sm text-[var(--color-ink)] text-pretty">
-                Search by keyword, theme, location, and metadata. Spatial filter is optional.
+                Search by keyword, theme, location, and metadata.
               </p>
             </div>
           </section>
@@ -681,45 +662,6 @@ export default function CatalogueSearchPage() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
                 {renderFilterFields("desktop")}
               </div>
-              <details className="mt-4 border-t border-[var(--color-pin)]/20 pt-3">
-                <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">
-                  Spatial filter (optional)
-                </summary>
-                <div className="pt-3">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setDrawMode("rectangle")}
-                      disabled={drawMode !== "none"}
-                      className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] min-h-[44px] ${drawMode === "rectangle" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
-                      aria-pressed={drawMode === "rectangle"}
-                    >
-                      Draw rectangle
-                    </button>
-                    <button
-                      onClick={() => setDrawMode("polygon")}
-                      disabled={drawMode !== "none"}
-                      className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] min-h-[44px] ${drawMode === "polygon" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
-                      aria-pressed={drawMode === "polygon"}
-                    >
-                      Draw polygon
-                    </button>
-                  </div>
-                  {drawMode !== "none" && (
-                    <button
-                      onClick={clearSpatialFilter}
-                      className="mt-2 min-h-[44px] w-full rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-surface)] text-[var(--color-pin)] text-xs font-semibold transition-colors duration-200 hover:bg-[var(--color-mint)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
-                    >
-                      Clear spatial filter
-                    </button>
-                  )}
-                  {spatialFilter && (
-                    <p className="mt-2 text-xs text-[var(--color-pin)]">Spatial filter active — {drawMode} drawn</p>
-                  )}
-                  <div className="mt-3 h-64 rounded-lg border border-[var(--color-pin)]/20 flex items-center justify-center text-[var(--color-pin)] text-sm" aria-label="Map drawing area placeholder">
-                    Map drawing area (map integration pending)
-                  </div>
-                </div>
-              </details>
             </div>
 
             <Modal
@@ -735,45 +677,6 @@ export default function CatalogueSearchPage() {
                 <div className="grid grid-cols-1 gap-3">
                   {renderFilterFields("mobile")}
                 </div>
-                <details className="border-t border-[var(--color-pin)]/20 pt-3">
-                  <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">
-                    Spatial filter (optional)
-                  </summary>
-                  <div className="pt-3">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setDrawMode("rectangle")}
-                        disabled={drawMode !== "none"}
-                        className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] min-h-[44px] ${drawMode === "rectangle" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
-                        aria-pressed={drawMode === "rectangle"}
-                      >
-                        Draw rectangle
-                      </button>
-                      <button
-                        onClick={() => setDrawMode("polygon")}
-                        disabled={drawMode !== "none"}
-                        className={`flex-1 h-11 rounded-lg border text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] min-h-[44px] ${drawMode === "polygon" ? "bg-[var(--color-ink)] text-[var(--color-cream)] border-[var(--color-ink)]" : "text-[var(--color-ink)] border-[var(--color-pin)]/30 hover:bg-[var(--color-ink)]/10"}`}
-                        aria-pressed={drawMode === "polygon"}
-                      >
-                        Draw polygon
-                      </button>
-                    </div>
-                    {drawMode !== "none" && (
-                      <button
-                        onClick={clearSpatialFilter}
-                        className="mt-2 min-h-[44px] w-full rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-surface)] text-[var(--color-pin)] text-xs font-semibold transition-colors duration-200 hover:bg-[var(--color-mint)]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
-                      >
-                        Clear spatial filter
-                      </button>
-                    )}
-                    {spatialFilter && (
-                      <p className="mt-2 text-xs text-[var(--color-pin)]">Spatial filter active — {drawMode} drawn</p>
-                    )}
-                    <div className="mt-3 h-64 rounded-lg border border-[var(--color-pin)]/20 flex items-center justify-center text-[var(--color-pin)] text-sm" aria-label="Map drawing area placeholder">
-                      Map drawing area (map integration pending)
-                    </div>
-                  </div>
-                </details>
                 <div className="sticky bottom-0 -mx-5 border-t border-[var(--color-pin)]/20 bg-[var(--color-surface)] px-5 py-3">
                   <button
                     type="button"
@@ -880,10 +783,10 @@ export default function CatalogueSearchPage() {
                     </>
                   ) : (
                     <p className="text-sm text-[var(--color-ink)]">
-                      {spatialFilter ? "No datasets found in the selected area." : "Enter a keyword or select filters to search the catalogue."}
+                      Enter a keyword or select filters to search the catalogue.
                     </p>
                   )}
-                  {!hasActiveFilters && !spatialFilter && (
+                  {!hasActiveFilters && (
                     <button
                       type="button"
                       onClick={clearAllFilters}
