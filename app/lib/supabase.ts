@@ -62,6 +62,41 @@ export function resolveDemoLogin(email: string, password: string) {
   };
 }
 
+export type SignInMethod = 'email' | 'google';
+export type SignInPortal = 'student' | 'researcher' | 'professional' | 'organization';
+
+type LastSignIn = { portal: SignInPortal; method: SignInMethod };
+
+const LAST_SIGN_IN_KEY = 'ssih_last_signin';
+
+export function getLastSignIn(): LastSignIn | null {
+  if (typeof window === 'undefined') return null;
+
+  const stored = window.localStorage.getItem(LAST_SIGN_IN_KEY);
+  if (!stored) return null;
+
+  try {
+    const parsed = JSON.parse(stored) as Partial<LastSignIn>;
+    const portal = parsed.portal;
+    const method = parsed.method;
+    const validPortals: SignInPortal[] = ['student', 'researcher', 'professional', 'organization'];
+    const validMethods: SignInMethod[] = ['email', 'google'];
+
+    if (!portal || !method) return null;
+    if (!validPortals.includes(portal) || !validMethods.includes(method)) return null;
+
+    return { portal, method };
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastSignIn(portal: SignInPortal, method: SignInMethod) {
+  if (typeof window === 'undefined') return;
+
+  window.localStorage.setItem(LAST_SIGN_IN_KEY, JSON.stringify({ portal, method }));
+}
+
 export const supabase = isSupabaseConfigured
   ? createBrowserClient(supabaseUrl, supabaseAnonKey)
   : null;

@@ -3,7 +3,7 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getDemoSession, hasApprovedAccess, resolveDemoLogin, setDemoSession, supabase, DEMO_LOGIN_ENABLED } from "../lib/supabase";
+import { getDemoSession, getLastSignIn, hasApprovedAccess, resolveDemoLogin, saveLastSignIn, setDemoSession, supabase, DEMO_LOGIN_ENABLED } from "../lib/supabase";
 import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 import { C2Mark } from "@/components/ui";
 
@@ -85,8 +85,26 @@ function KenyaNodeMapMini({ className = "w-full h-[200px]" }) {
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const selectedPortal = (searchParams.get("portal") as Portal) ?? "student";
+  const [storedPortal, setStoredPortal] = useState<Portal | null>(null);
+  const [lastSignIn, setLastSignIn] = useState<{ portal: Portal; method: 'email' | 'google' } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadLastSignIn = () => {
+      const last = getLastSignIn();
+      if (!active) return;
+      setStoredPortal(last?.portal ?? null);
+      setLastSignIn(last);
+    };
+    void Promise.resolve().then(loadLastSignIn);
+    return () => { active = false; };
+  }, []);
+
+  const storedPortalParam = (searchParams.get("portal") as Portal);
+  const selectedPortal: Portal = storedPortalParam ?? storedPortal ?? "student";
   const portal = portalConfig[selectedPortal];
+  const lastPortal = lastSignIn?.portal ?? null;
+  const lastMethod = lastSignIn?.method ?? null;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(() => (
@@ -146,6 +164,7 @@ function LoginPageContent() {
       const demoLogin = resolveDemoLogin(email, password);
       if (demoLogin) {
         setDemoSession(demoLogin.email, demoLogin.name, demoLogin.portal);
+        saveLastSignIn(demoLogin.portal, 'email');
         setIsSubmitting(false);
         router.replace(portalConfig[demoLogin.portal as Portal].destination);
         return;
@@ -190,6 +209,7 @@ function LoginPageContent() {
       .maybeSingle();
     const actualPortal = (authData?.portal as Portal) ?? selectedPortal;
     const destination = portalConfig[actualPortal].destination;
+    saveLastSignIn(actualPortal, 'email');
 
     if (actualPortal !== selectedPortal) {
       setError(`This account is registered as ${PORTAL_LABEL[actualPortal]} — taking you there`);
@@ -247,6 +267,9 @@ function LoginPageContent() {
                   }`}
                 >
                   {PORTAL_LABEL[p]}
+                  {lastPortal === p && (
+                    <span className="ml-2 inline-block rounded border border-current px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide opacity-80">Last used</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -306,6 +329,9 @@ function LoginPageContent() {
             className="mt-6 h-11 w-full rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-wait disabled:opacity-60 disabled:hover:bg-[var(--color-ink)]"
           >
             {isSubmitting ? "Signing in..." : `Sign in to ${PORTAL_LABEL[selectedPortal]} portal`}
+            {lastMethod === 'email' && (
+              <span className="ml-2 inline-block rounded border border-current px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide opacity-80">Last used</span>
+            )}
           </button>
 
           <div className="mt-4 flex items-center gap-3 text-xs uppercase tracking-wide text-[var(--color-ink)]/40" aria-hidden="true">
@@ -313,7 +339,10 @@ function LoginPageContent() {
             <span>or</span>
             <span className="h-px flex-1 bg-[var(--color-pin)]/20" />
           </div>
-          <ContinueWithGoogleButton />
+          <ContinueWithGoogleButton
+            lastUsed={lastMethod === 'google'}
+            onStart={() => saveLastSignIn(selectedPortal, 'google')}
+          />
 
           <div className="mt-4 flex items-center justify-between border-t border-[var(--color-pin)]/20 pt-4 text-xs text-[var(--color-ink)]/60">
             <span>Need an account?</span>
