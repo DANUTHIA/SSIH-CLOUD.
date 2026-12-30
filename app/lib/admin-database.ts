@@ -200,6 +200,30 @@ export type AdminDatabase = {
           },
         ];
       };
+      payments: {
+        Row: {
+          id: string;
+          dataset_id: string;
+          payer_id: string;
+          payer_organization_id: string | null;
+          amount_kes: number;
+          currency: string;
+          pricing_model: string;
+          status: string;
+          mpesa_checkout_request_id: string | null;
+          mpesa_receipt_number: string | null;
+          mpesa_result_code: string | null;
+          mpesa_result_desc: string | null;
+          metadata: Record<string, unknown>;
+          created_at: string;
+          completed_at: string | null;
+          refunded_at: string | null;
+          refund_reason: string | null;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["payments"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["payments"]["Row"]>;
+        Relationships: [];
+      };
       notifications: {
         Row: {
           id: string;

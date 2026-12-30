@@ -156,6 +156,106 @@ export default function AdminOverview() {
         <p className="mt-2 text-sm text-[var(--color-ink)]/70 text-pretty">A live view of catalogue growth, access, approvals, and platform activity.</p>
       </section>
 
+      <section aria-labelledby="today-heading" className="space-y-4">
+        <div>
+          <h2 id="today-heading" className="text-lg font-bold text-[var(--color-ink)]">Today</h2>
+          <p className="mt-1 text-sm text-[var(--color-ink)]/65">What needs you now, what money came in, and what the system handled for you.</p>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-cream)] p-4 sm:p-5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink)]/55">Three things to do now</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Link href="/admin/approvals" className="group block min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-colors hover:border-[var(--color-mint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-mint)]">
+              <p className="text-xs font-semibold text-[var(--color-ink)]/55">Oldest pending registration</p>
+              {overview.oldestPendingRegistration ? (
+                <>
+                  <p className="mt-2 truncate text-base font-semibold text-[var(--color-ink)]" title={overview.oldestPendingRegistration.full_name}>{overview.oldestPendingRegistration.full_name}</p>
+                  <p className="mt-1 text-xs text-[var(--color-ink)]/55">{relativeTime(overview.oldestPendingRegistration.submitted_at, now)}</p>
+                </>
+              ) : (
+                <p className="mt-2 text-base font-medium text-[var(--color-ink)]/60">Nothing waiting</p>
+              )}
+              <p className="mt-3 text-xs font-semibold text-[var(--color-pin)] group-hover:underline">Review registrations</p>
+            </Link>
+
+            <Link href="/admin/analytics" className="group block min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-colors hover:border-[var(--color-mint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-mint)]">
+              <p className="text-xs font-semibold text-[var(--color-ink)]/55">Oldest pending access request</p>
+              {overview.oldestPendingAccessRequest ? (
+                <>
+                  <p className="mt-2 truncate text-base font-semibold text-[var(--color-ink)]" title={overview.oldestPendingAccessRequest.requester_organization}>{overview.oldestPendingAccessRequest.requester_organization}</p>
+                  <p className="mt-1 text-xs text-[var(--color-ink)]/55">{overview.oldestPendingAccessRequest.requested_format} · {relativeTime(overview.oldestPendingAccessRequest.created_at, now)}</p>
+                </>
+              ) : (
+                <p className="mt-2 text-base font-medium text-[var(--color-ink)]/60">Nothing waiting</p>
+              )}
+              <p className="mt-3 text-xs font-semibold text-[var(--color-pin)] group-hover:underline">View access requests</p>
+            </Link>
+
+            <Link href="/admin/analytics" className="group block min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-colors hover:border-[var(--color-mint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-mint)]">
+              <p className="text-xs font-semibold text-[var(--color-ink)]/55">Payment needing attention</p>
+              {overview.oldestPaymentNeedsAttention ? (
+                <>
+                  <p className="mt-2 text-base font-semibold text-[var(--color-ink)]">KES {overview.oldestPaymentNeedsAttention.amount_kes.toLocaleString()}</p>
+                  <p className="mt-1 text-xs capitalize text-[var(--color-ink)]/55">{overview.oldestPaymentNeedsAttention.status} · {relativeTime(overview.oldestPaymentNeedsAttention.created_at, now)}</p>
+                </>
+              ) : (
+                <p className="mt-2 text-base font-medium text-[var(--color-ink)]/60">Nothing waiting</p>
+              )}
+              <p className="mt-3 text-xs font-semibold text-[var(--color-pin)] group-hover:underline">Review payments</p>
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card className="min-w-0 bg-[var(--color-surface)]">
+            <CardHeader title="Money today" subtitle="Completed payments, today and this month" />
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <dt className="text-xs font-medium text-[var(--color-ink)]/55">Today</dt>
+                <dd className="mt-1 truncate text-xl font-bold tabular-nums text-[var(--color-ink)]">KES {overview.moneyToday.toLocaleString()}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs font-medium text-[var(--color-ink)]/55">This month</dt>
+                <dd className="mt-1 truncate text-xl font-bold tabular-nums text-[var(--color-ink)]">KES {overview.moneyThisMonth.toLocaleString()}</dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card className="min-w-0 bg-[var(--color-surface)]">
+            <CardHeader title="Waiting value" subtitle="Pending items across the platform" />
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <dt className="text-xs font-medium text-[var(--color-ink)]/55">Pending registrations</dt>
+                <dd className="mt-1 truncate text-xl font-bold tabular-nums text-[var(--color-ink)]">{overview.pendingApplications.toLocaleString()}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs font-medium text-[var(--color-ink)]/55">Pending requests</dt>
+                <dd className="mt-1 truncate text-xl font-bold tabular-nums text-[var(--color-ink)]">{overview.pendingAccessRequests.toLocaleString()}</dd>
+              </div>
+            </dl>
+          </Card>
+        </div>
+
+        <Card className="min-w-0 bg-[var(--color-surface)]">
+          <CardHeader title="Done for you" subtitle="Latest audit and automation events in plain words" />
+          {overview.activity.length === 0 ? (
+            <p className="py-6 text-center text-sm text-[var(--color-ink)]/55">Nothing has happened yet.</p>
+          ) : (
+            <ol className="divide-y divide-[var(--color-border)]">
+              {overview.activity.slice(0, 8).map((entry) => (
+                <li key={entry.id} className="flex min-w-0 items-start justify-between gap-3 py-2.5">
+                  <p className="min-w-0 break-words text-sm text-[var(--color-ink)]">{entry.description}</p>
+                  <time className="shrink-0 whitespace-nowrap text-xs text-[var(--color-ink)]/50" dateTime={entry.occurredAt}>{relativeTime(entry.occurredAt, now)}</time>
+                </li>
+              ))}
+            </ol>
+          )}
+          <CardActions className="justify-end">
+            <Link href="/admin/audit-log" className="text-sm font-semibold text-[var(--color-pin)] hover:underline">View audit log</Link>
+          </CardActions>
+        </Card>
+      </section>
+
       <section aria-label="Administrative key performance indicators" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => (
           <Link key={metric.label} href={metric.href} className="block">

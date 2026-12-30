@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
   currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - ((currentWeekStart.getUTCDay() + 6) % 7));
   const uploadsStart = new Date(currentWeekStart);
   uploadsStart.setUTCDate(uploadsStart.getUTCDate() - 7 * 7);
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
   const [
     approvals,
@@ -25,6 +26,10 @@ export async function GET(request: NextRequest) {
     categories,
     accessRequests,
     activity,
+    oldestPendingRegistration,
+    oldestPendingAccessRequest,
+    oldestPaymentNeedsAttention,
+    completedPayments,
   ] = await Promise.all([
     result.supabase
       .from("registration_applications")
@@ -76,7 +81,29 @@ export async function GET(request: NextRequest) {
       .from("hub_audit_log")
       .select("id, action, resource_type, resource_id, old_status, new_status, occurred_at, actor_id")
       .order("occurred_at", { ascending: false })
-      .limit(10),
+      .limit(8),
+    result.supabase
+      .from("registration_applications")
+      .select("full_name, submitted_at")
+      .eq("status", "pending")
+      .order("submitted_at", { ascending: true })
+      .limit(1),
+    result.supabase
+      .from("dataset_access_requests")
+      .select("requester_organization, requested_format, created_at")
+      .eq("status", "pending")
+      .order("created_at", { ascending: true })
+      .limit(1),
+    result.supabase
+      .from("payments")
+      .select("amount_kes, status, created_at")
+      .or("status.eq.pending,status.eq.failed")
+      .order("created_at", { ascending: true })
+      .limit(1),
+    result.supabase
+      .from("payments")
+      .select("amount_kes, completed_at, created_at")
+      .eq("status", "completed"),
   ]);
 
   const queryError = [
@@ -93,6 +120,10 @@ export async function GET(request: NextRequest) {
     categories.error,
     accessRequests.error,
     activity.error,
+    oldestPendingRegistration.error,
+    oldestPendingAccessRequest.error,
+    oldestPaymentNeedsAttention.error,
+    completedPayments.error,
   ].find(Boolean);
   if (queryError) {
     console.error("Admin overview query failed:", queryError.message);
@@ -173,23 +204,78 @@ export async function GET(request: NextRequest) {
     organizations: "organization",
     documents: "document",
   };
+  const humanize = (value: string) =>
+    value
+      .replace(/[_-]+/g, " ")
+      .trim()
+      .replace(/^./, (char) => char.toUpperCase());
+
+  const isRawJson = (value: string | null) => {
+    if (!value) return false;
+    const trimmed = value.trim();
+    return trimmed.startsWith("{") || trimmed.startsWith("[");
+  };
+
   const entries = (activity.data ?? []).map((entry) => {
     const action = entry.action.toLowerCase();
-    const actionText = actionLabels[action] ?? action.replace(/_/g, " ");
-    const resource = resourceLabels[entry.resource_type] ?? entry.resource_type.replace(/_/g, " ");
-    const statusChange = entry.new_status
-      ? entry.old_status
-        ? ` (${entry.old_status} → ${entry.new_status})`
-        : ` (${entry.new_status})`
-      : "";
+    const resource = resourceLabels[entry.resource_type] ?? humanize(entry.resource_type);
+
+    let description: string;
+    if (action === "org_role_update") {
+      description = "Organization role updated";
+      if (entry.new_status) {
+        try {
+          const parsed = JSON.parse(entry.new_status) as Record<string, unknown>;
+          const role = parsed.org_role;
+          if (typeof role === "string" && role.trim()) {
+            description = `Organization role set to ${role.trim()}`;
+          } else if (role === null) {
+            description = "Organization role cleared";
+          }
+        } catch {
+          description = "Organization role updated";
+        }
+      }
+    } else {
+      const actionText = actionLabels[action] ?? humanize(action);
+      const statusChange =
+        entry.new_status && !isRawJson(entry.new_status)
+          ? entry.old_status && !isRawJson(entry.old_status)
+            ? ` (${entry.old_status} → ${entry.new_status})`
+            : ` (${entry.new_status})`
+          : "";
+      description = `${actionText} ${resource}${statusChange}`;
+    }
 
     return {
       id: entry.id,
       occurredAt: entry.occurred_at,
       actor: entry.actor_id ? `User ${entry.actor_id.slice(0, 8)}` : "System",
-      description: `${actionText} ${resource}${statusChange}`,
+      description,
     };
   });
+
+  const pendingAccessRequestsCount = (accessRequests.data ?? []).filter(
+    (r) => r.status === "pending"
+  ).length;
+
+  const todayStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  );
+
+  const moneyToday = (completedPayments.data ?? []).reduce((sum, payment) => {
+    const settledAt = payment.completed_at ?? payment.created_at;
+    return settledAt && new Date(settledAt).getTime() >= todayStart.getTime()
+      ? sum + (payment.amount_kes ?? 0)
+      : sum;
+  }, 0);
+
+  const moneyThisMonth = (completedPayments.data ?? []).reduce((sum, payment) => {
+    const settledAt = payment.completed_at ?? payment.created_at;
+    return settledAt && new Date(settledAt).getTime() >= monthStart.getTime()
+      ? sum + (payment.amount_kes ?? 0)
+      : sum;
+  }, 0);
 
   return NextResponse.json({
     pendingApplications: approvals.count ?? 0,
@@ -205,5 +291,11 @@ export async function GET(request: NextRequest) {
     accessRequestsByStatus: [...requestCounts].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count),
     activity: entries,
     monitoring: { available: false, reason: "A backend health and queue metrics API is not configured." },
+    oldestPendingRegistration: oldestPendingRegistration.data?.[0] ?? null,
+    oldestPendingAccessRequest: oldestPendingAccessRequest.data?.[0] ?? null,
+    oldestPaymentNeedsAttention: oldestPaymentNeedsAttention.data?.[0] ?? null,
+    moneyToday,
+    moneyThisMonth,
+    pendingAccessRequests: pendingAccessRequestsCount,
   });
 }

@@ -23,6 +23,12 @@ export type AdminOverview = {
   accessRequestsByStatus: { status: string; count: number }[];
   activity: { id: number; occurredAt: string; actor: string; description: string }[];
   monitoring: { available: boolean; reason: string };
+  oldestPendingRegistration: { full_name: string; submitted_at: string } | null;
+  oldestPendingAccessRequest: { requester_organization: string; requested_format: string; created_at: string } | null;
+  oldestPaymentNeedsAttention: { amount_kes: number; status: string; created_at: string } | null;
+  moneyToday: number;
+  moneyThisMonth: number;
+  pendingAccessRequests: number;
 };
 
 export type AdminUser = {
