@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireVerifiedUser } from "../../../lib/auth-server";
 import { checkInMemoryRateLimit, clientIp, rateLimitResponse } from "../../../lib/rate-limit";
+import { expandKeyword } from "../../../lib/search-synonyms";
 
 type Geometry = {
   type: "Polygon" | "MultiPolygon";
@@ -120,12 +121,92 @@ export async function POST(request: NextRequest) {
     }
     if (typeof filters.publisher === "string" && filters.publisher) query = query.ilike("publisher", `%${filters.publisher}%`);
     if (typeof filters.documentType === "string" && filters.documentType) query = query.eq("document_type", filters.documentType);
+    let expandedTerms: string[] | undefined;
+    let rpcKeywordApplied = false;
+    const rpcIdOrder = new Map<string, number>();
+
     if (typeof filters.keyword === "string" && filters.keyword) {
-      const keyword = quoteFilterTerm(`%${filters.keyword}%`);
-      const tagKeyword = filters.keyword.trim().toLowerCase().replace(/[\\",{}()]/g, "");
-      query = tagKeyword
-        ? query.or(`title.ilike.${keyword},description.ilike.${keyword},tags.cs.{${tagKeyword}}`)
-        : query.or(`title.ilike.${keyword},description.ilike.${keyword}`);
+      const keyword = filters.keyword.trim();
+      const { terms, expandedTerms: synonyms } = expandKeyword(keyword);
+      if (synonyms.length > 0) expandedTerms = synonyms;
+
+      try {
+        const rpcClient = result.supabase as unknown as {
+          rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: { id: string }[] | null; error: unknown }>;
+        };
+        const { data: idRows, error: rpcError } = await rpcClient.rpc("search_dataset_ids_fuzzy", {
+          p_terms: terms,
+          p_limit: 1000,
+        });
+        if (rpcError) throw rpcError;
+
+        const ids = (idRows ?? []).map((row: { id: string }) => row.id).filter(Boolean);
+        rpcIdOrder.clear();
+        ids.forEach((id: string, i: number) => rpcIdOrder.set(id, i));
+
+        if (ids.length === 0) {
+          return NextResponse.json({
+            results: [],
+            total: 0,
+            limit,
+            offset,
+            ...(expandedTerms ? { expandedTerms } : {}),
+          });
+        }
+
+        query = result.supabase
+          .from("platform_datasets")
+          .select(
+            "id, title, document_type, year, county, format, description, tags, owner_id, owner_organization, owner_organization_id, access_level, access_conditions, file_name, storage_path, version, publisher, preview_assets, preview_status, extent, licence, custom_licence_terms, quality, lineage, pricing_model, fixed_price_kes, subscription_tier, theme_id, sub_theme_id, geom",
+            { count: "exact" },
+          );
+        if (spatialWkt) {
+          query = query.filter("geom", "st_intersects" as never, `SRID=4326;${spatialWkt}`);
+        }
+        if (typeof filters.themeId === "string" && filters.themeId) query = query.eq("theme_id", filters.themeId);
+        if (typeof filters.subThemeId === "string" && filters.subThemeId) query = query.eq("sub_theme_id", filters.subThemeId);
+        if (typeof filters.access === "string" && ["open", "restricted"].includes(filters.access)) query = query.eq("access_level", filters.access);
+        if (typeof filters.pricing === "string" && ["free", "fixed", "subscription"].includes(filters.pricing)) query = query.eq("pricing_model", filters.pricing);
+        if (typeof filters.county === "string" && filters.county) query = query.ilike("county", `%${filters.county}%`);
+        if (typeof filters.format === "string" && filters.format) query = query.eq("format", filters.format);
+        if (typeof filters.year === "number" && Number.isInteger(filters.year)) query = query.eq("year", filters.year);
+        if (typeof filters.organization === "string" && filters.organization) {
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(filters.organization);
+          query = isUuid
+            ? query.eq("owner_organization_id", filters.organization)
+            : query.ilike("owner_organization", `%${filters.organization}%`);
+        }
+        if (typeof filters.publisher === "string" && filters.publisher) query = query.ilike("publisher", `%${filters.publisher}%`);
+        if (typeof filters.documentType === "string" && filters.documentType) query = query.eq("document_type", filters.documentType);
+        query = query.in("id", ids);
+        rpcKeywordApplied = true;
+      } catch (e) {
+        console.error("Catalogue fuzzy keyword RPC error, falling back to ilike/tags:", e);
+        expandedTerms = undefined;
+        const escapedKeyword = quoteFilterTerm(`%${keyword}%`);
+        const tagKeyword = keyword.trim().toLowerCase().replace(/[\\",{}()]/g, "");
+        query = tagKeyword
+          ? query.or(`title.ilike.${escapedKeyword},description.ilike.${escapedKeyword},tags.cs.{${tagKeyword}}`)
+          : query.or(`title.ilike.${escapedKeyword},description.ilike.${escapedKeyword}`);
+      }
+    }
+
+    if (rpcKeywordApplied) {
+      const { data, error } = await query;
+      if (error) {
+        console.error("Catalogue search query error:", error.message);
+        return NextResponse.json({ error: "Catalogue search failed." }, { status: 503 });
+      }
+      const rows = ((data ?? []) as { id: string }[]).sort((a, b) => (rpcIdOrder.get(a.id) ?? Infinity) - (rpcIdOrder.get(b.id) ?? Infinity));
+      const total = rows.length;
+      const paged = rows.slice(offset, offset + limit);
+      return NextResponse.json({
+        results: paged,
+        total,
+        limit,
+        offset,
+        ...(expandedTerms ? { expandedTerms } : {}),
+      });
     }
 
     const { data, count, error } = await query;
@@ -139,6 +220,7 @@ export async function POST(request: NextRequest) {
       total: count ?? 0,
       limit,
       offset,
+      ...(expandedTerms ? { expandedTerms } : {}),
     });
   } catch (error) {
     console.error("Catalogue search error:", error);

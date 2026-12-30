@@ -84,6 +84,7 @@ type CatalogueSearchResult = {
   total: number;
   limit: number;
   offset: number;
+  expandedTerms?: string[];
 };
 
 type SearchFilters = {
@@ -131,6 +132,7 @@ export default function CatalogueSearchPage() {
   const [searchTotal, setSearchTotal] = useState(0);
   const [searchPage, setSearchPage] = useState(0);
   const [accessFlags, setAccessFlags] = useState<Map<string, { hasActiveGrant: boolean; hasActiveSubscription: boolean }>>(new Map());
+  const [expandedTerms, setExpandedTerms] = useState<string[]>([]);
   const { bookmarkedIds, bookmarkError, bookmarkLoading, setBookmarkStatus } = useDatasetBookmarks(
     datasets.map((dataset) => dataset.id),
     userId,
@@ -297,6 +299,7 @@ export default function CatalogueSearchPage() {
     setStatusMessage("Searching catalogue...");
     setZeroResultsSuggestion(null);
     setNearestDatasets([]);
+    setExpandedTerms([]);
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -333,6 +336,7 @@ export default function CatalogueSearchPage() {
       const data: CatalogueSearchResult = await response.json();
       setDatasets(data.results);
       setSearchTotal(data.total);
+      setExpandedTerms(data.expandedTerms ?? []);
 
       const params = filtersToParams(filters, searchPage);
       router.replace(params ? `/search?${params}` : "/search", { scroll: false });
@@ -347,6 +351,7 @@ export default function CatalogueSearchPage() {
       setStatusMessage(`Search error: ${e instanceof Error ? e.message : "Unknown error"}`);
       setDatasets([]);
       setSearchTotal(0);
+      setExpandedTerms([]);
     } finally {
       setIsSearching(false);
     }
@@ -466,6 +471,7 @@ export default function CatalogueSearchPage() {
     setSearchPage(0);
     setZeroResultsSuggestion(null);
     setNearestDatasets([]);
+    setExpandedTerms([]);
     router.replace("/search", { scroll: false });
   }, [router]);
 
@@ -637,6 +643,11 @@ export default function CatalogueSearchPage() {
             <div className="grid gap-3 sm:flex sm:items-end">
               <div className="min-w-0 flex-1">
                 {filterField("Keyword", "search-keyword", filterInput("search-keyword", filters.keyword, (e) => updateFilter("keyword", e.target.value), "Title or description"))}
+                {expandedTerms.length > 0 && (
+                  <p className="mt-1 text-xs text-[var(--color-pin)]">
+                    Also searching: {expandedTerms.join(", ")}
+                  </p>
+                )}
               </div>
               <div className="flex gap-2 sm:shrink-0">
                 <button
