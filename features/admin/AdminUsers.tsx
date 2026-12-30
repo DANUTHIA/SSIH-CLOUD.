@@ -158,7 +158,7 @@ export default function AdminUsers() {
       <Card className="overflow-hidden">
         <div className="overflow-x-auto" role="region" aria-label="User authorizations table" tabIndex={0}>
           <table className="w-full table-fixed text-left text-sm">
-            <colgroup><col className="w-[20%]" /><col className="w-[9%]" /><col className="w-[13%]" /><col className="w-[8%]" /><col className="w-[8%]" /><col className="w-[20%]" /><col className="w-[11%]" /><col className="w-[11%]" /></colgroup>
+            <colgroup><col className="w-[18%]" /><col className="w-[8%]" /><col className="w-[12%]" /><col className="w-[7%]" /><col className="w-[7%]" /><col className="w-[18%]" /><col className="w-[10%]" /><col className="w-[10%]" /><col className="w-[10%]" /></colgroup>
             <thead className="bg-[var(--color-ink)]/5 text-xs uppercase tracking-wide text-[var(--color-ink)]/50">
               <tr>
                 <th className="px-3 py-3">Account</th>
@@ -167,6 +167,7 @@ export default function AdminUsers() {
                 <th className="px-3 py-3">Upload</th>
                 <th className="px-3 py-3">Publish</th>
                 <th className="px-3 py-3">Organization</th>
+                <th className="px-3 py-3">Org role</th>
                 <th className="px-3 py-3">Account access</th>
                 <th className="px-3 py-3">Moderation</th>
               </tr>
@@ -252,9 +253,34 @@ export default function AdminUsers() {
                          />
                        )}
                      </td>
-                    <td className="px-3 py-3">
-                      <Button
-                        variant={user.is_active ? "danger" : "success"}
+                     <td className="px-3 py-3">
+                       {user.organization_id ? (
+                         <Select
+                           label=""
+                           id={`org-role-${user.user_id}`}
+                           value={user.org_role ?? ""}
+                           disabled={updateMutation.isPending || user.access_status !== "approved" || isBanned || isCurrentUser}
+                           onChange={(event) => {
+                             const nextRole = event.target.value === "" ? null : event.target.value;
+                             if (window.confirm(`Change this member's org role to ${nextRole ?? "none"}?`)) {
+                               updateMutation.mutate({ userId: user.user_id, changes: { org_role: nextRole } });
+                             }
+                           }}
+                           options={[
+                             { value: "", label: "Not set" },
+                             { value: "admin", label: "admin" },
+                             { value: "uploader", label: "uploader" },
+                             { value: "member", label: "member" },
+                           ]}
+                           className="w-full min-w-0"
+                         />
+                       ) : (
+                         <span className="text-xs text-[var(--color-ink)]/50">—</span>
+                       )}
+                     </td>
+                     <td className="px-3 py-3">
+                       <Button
+                         variant={user.is_active ? "danger" : "success"}
                         size="sm"
                         disabled={updateMutation.isPending || user.access_status !== "approved" || isCurrentUser}
                         onClick={() => {

@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "../../../../../app/lib/admin-server";
 import type { AdminDatabase } from "../../../../../app/lib/admin-database";
 
 const allowedRoles = new Set(["student", "researcher", "professional", "organization", "administrator"]);
+const allowedOrgRoles = new Set(["admin", "uploader", "member"]);
 
 export async function PATCH(
   request: NextRequest,
@@ -18,6 +20,14 @@ export async function PATCH(
   if (userId === result.principal.userId) {
     return NextResponse.json({ error: "Administrators cannot change their own access here." }, { status: 403 });
   }
+
+  // Service-role client for UPDATE operations on user_authorizations (RLS grants UPDATE to service_role only).
+  const serviceSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceSupabaseUrl || !serviceRoleKey) {
+    return NextResponse.json({ error: "Supabase service role is not configured." }, { status: 503 });
+  }
+  const serviceSupabase = createClient<AdminDatabase>(serviceSupabaseUrl, serviceRoleKey);
 
   let payload: unknown;
   try {
@@ -56,6 +66,15 @@ export async function PATCH(
     }
     updates.organization_id = body.organization_id;
   }
+  if (body.org_role !== undefined) {
+    if (body.org_role !== null && typeof body.org_role !== "string") {
+      return NextResponse.json({ error: "Invalid org role." }, { status: 400 });
+    }
+    if (body.org_role !== null && !allowedOrgRoles.has(body.org_role)) {
+      return NextResponse.json({ error: "Invalid org role value." }, { status: 400 });
+    }
+    updates.org_role = body.org_role;
+  }
   for (const field of ["is_active", "can_upload", "can_publish"] as const) {
     if (body[field] !== undefined) {
       if (typeof body[field] !== "boolean") {
@@ -74,7 +93,7 @@ export async function PATCH(
     );
   }
 
-  const { data, error } = await result.supabase
+  const { data, error } = await serviceSupabase
     .from("user_authorizations")
     .update(updates)
     .eq("user_id", userId)
@@ -87,6 +106,17 @@ export async function PATCH(
   }
   if (!data) {
     return NextResponse.json({ error: "User authorization not found or update is not permitted." }, { status: 404 });
+  }
+
+  if (updates.org_role !== undefined) {
+    await serviceSupabase.from("hub_audit_log").insert({
+      actor_id: result.principal.userId,
+      action: "org_role_update",
+      resource_type: "user_authorizations",
+      resource_id: userId,
+      old_status: null,
+      new_status: JSON.stringify({ org_role: updates.org_role }),
+    });
   }
 
   return NextResponse.json({ user: data });

@@ -34,6 +34,7 @@ export type AdminUser = {
   can_publish: boolean;
   is_platform_admin: boolean;
   organization_id: string | null;
+  org_role: string | null;
   organizations?: { canonical_name: string } | null;
   granted_at: string;
   registration_applications: { email: string; full_name: string; portal: string };

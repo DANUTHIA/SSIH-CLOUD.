@@ -171,6 +171,7 @@ export type AdminDatabase = {
           created_at: string;
           updated_at: string;
           organization_id: string | null;
+          org_role: string | null;
           license_number: string | null;
           license_verified_at: string | null;
           license_expires_at: string | null;

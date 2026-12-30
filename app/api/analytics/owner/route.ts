@@ -4,6 +4,22 @@ import { NextRequest, NextResponse } from "next/server";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+interface DatasetStats {
+  id: string;
+  title: string;
+  views: number | null;
+  requests: number;
+  approvals: number;
+  downloads: number;
+  revenue: number;
+}
+
+interface OrgUsage {
+  orgName: string;
+  requests: number;
+  downloads: number;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
@@ -29,10 +45,13 @@ export async function GET(req: NextRequest) {
     else if (period === "1y") periodStart = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
     else periodStart = new Date(0); // all time
     
-    // Build base query for owner's datasets
+    const periodStartIso = periodStart.toISOString();
+    
+    // Owner's datasets only; owner_id scope enforced client-side under the user's token,
+    // so existing RLS policies continue to hold without service-role widening.
     let datasetQuery = supabase
       .from("platform_datasets")
-      .select("id, title, document_type, year, county, format, access_level, created_at")
+      .select("id, title, document_type, county")
       .eq("owner_id", user.id);
     
     if (datasetId) {
@@ -43,9 +62,12 @@ export async function GET(req: NextRequest) {
     if (datasetsError) throw datasetsError;
     
     const datasetIds = (datasets ?? []).map(d => d.id);
+    const datasetById = new Map((datasets ?? []).map(d => [d.id, d]));
+    
     if (datasetIds.length === 0) {
       return NextResponse.json({ 
-        summary: { views: 0, previews: 0, requests: 0, approvals: 0, downloads: 0, revenue: 0, alerts: 0 },
+        summary: { views: null, previews: 0, requests: 0, approvals: 0, downloads: 0, revenue: 0, alerts: 0 },
+        viewsAvailable: false,
         byDataset: [],
         byCategory: {},
         byCounty: {},
@@ -54,136 +76,110 @@ export async function GET(req: NextRequest) {
       });
     }
     
-    // Get analytics from hub_audit_log
-    const auditQuery = supabase
-      .from("hub_audit_log")
-      .select("action, resource_type, resource_id, old_status, new_status, actor_id, occurred_at")
-      .in("resource_type", ["platform_datasets", "dataset_access_requests", "dataset_access_grants", "payments"])
-      .gte("occurred_at", periodStart.toISOString())
-      .lte("occurred_at", new Date().toISOString());
-
-    const { data: auditLogs, error: auditError } = await auditQuery;
-    if (auditError) throw auditError;
+    // Source-table queries, period filter preserved, all under the user's auth token (RLS applies).
+    const [requestsResult, grantsResult, paymentsResult] = await Promise.all([
+      supabase
+        .from("dataset_access_requests")
+        .select("id, dataset_id, status, requester_organization, created_at")
+        .in("dataset_id", datasetIds)
+        .gte("created_at", periodStartIso),
+      supabase
+        .from("dataset_access_grants")
+        .select("id, dataset_id, created_at")
+        .in("dataset_id", datasetIds)
+        .gte("created_at", periodStartIso),
+      supabase
+        .from("payments")
+        .select("id, dataset_id, status, amount_kes, created_at")
+        .eq("status", "completed")
+        .in("dataset_id", datasetIds)
+        .gte("created_at", periodStartIso),
+    ]);
     
-    // Enrich non-platform_datasets audit rows with their source records so we can
-    // recover dataset_id and fields no longer stored in the audit log
-    // (old_data/new_data were dropped; only old_status/new_status remain).
-    const enrichment = new Map<string, {
-      dataset_id?: string;
-      grant_type?: string;
-      amount_kes?: number;
-      requester_organization?: string;
-    }>();
-    const idsByType: Record<string, string[]> = {};
-    for (const log of (auditLogs ?? [])) {
-      if (log.resource_type !== "platform_datasets") {
-        (idsByType[log.resource_type] ??= []).push(log.resource_id);
-      }
-    }
-    for (const [type, ids] of Object.entries(idsByType)) {
-      if (ids.length === 0) continue;
-      const { data: rows } = await supabase.from(type).select("*").in("id", ids);
-      for (const row of (rows ?? [])) {
-        enrichment.set(row.id, row);
-      }
-    }
-
-    // Filter logs to owner's datasets
-    const relevantLogs = (auditLogs ?? []).filter(log => {
-      if (log.resource_type === "platform_datasets") {
-        return datasetIds.includes(log.resource_id);
-      }
-      const row = enrichment.get(log.resource_id);
-      const datasetId = row?.dataset_id;
-      return datasetId && datasetIds.includes(datasetId);
-    });
+    if (requestsResult.error) throw requestsResult.error;
+    if (grantsResult.error) throw grantsResult.error;
+    if (paymentsResult.error) throw paymentsResult.error;
     
-    // Calculate metrics
-    let views = 0, previews = 0, requests = 0, approvals = 0, downloads = 0, alerts = 0;
-    let revenue = 0;
-    const byDataset: Record<string, any> = {};
+    const requests = requestsResult.data ?? [];
+    const grants = grantsResult.data ?? [];
+    const payments = paymentsResult.data ?? [];
+    
+    const requestsCount = requests.length;
+    const approvalsCount = requests.filter(r => r.status === "approved").length;
+    // dataset_access_grants has no download_count column; fall back to grant count within period.
+    const downloadsCount = grants.length;
+    const revenueSum = payments.reduce((sum, p) => sum + Number(p.amount_kes || 0), 0);
+    
+    const byDataset: Record<string, DatasetStats> = {};
     const byCategory: Record<string, number> = {};
     const byCounty: Record<string, number> = {};
-    const orgUsage: Record<string, { orgName: string; requests: number; downloads: number }> = {};
+    const orgUsage: Record<string, OrgUsage> = {};
     
-    for (const log of relevantLogs) {
-      const dataset = datasets.find(d => d.id === log.resource_id);
-      
-      switch (log.resource_type) {
-        case "platform_datasets":
-          if (log.action === "view" || log.action === "SELECT") views++;
-          break;
-        case "dataset_access_requests":
-          if (log.action === "INSERT") requests++;
-          if (log.new_status === "approved") approvals++;
-          break;
-        case "dataset_access_grants":
-          if (log.action === "INSERT" && enrichment.get(log.resource_id)?.grant_type === "full") downloads++;
-          break;
-        case "payments":
-          if (log.action === "INSERT" && log.new_status === "completed") {
-            revenue += enrichment.get(log.resource_id)?.amount_kes || 0;
-          }
-          break;
-      }
-      
-      // Track by dataset
-      const datasetId = log.resource_id;
-      if (datasetId && datasetIds.includes(datasetId)) {
-        if (!byDataset[datasetId]) {
-          const ds = datasets.find(d => d.id === datasetId);
-          byDataset[datasetId] = { 
-            title: ds?.title || "Unknown", 
-            views: 0, requests: 0, approvals: 0, downloads: 0, revenue: 0 
-          };
-        }
-        
-        if (log.action === "view" || log.action === "SELECT") byDataset[datasetId].views++;
-        if (log.resource_type === "dataset_access_requests" && log.action === "INSERT") byDataset[datasetId].requests++;
-        if (log.resource_type === "dataset_access_requests" && log.new_status === "approved") byDataset[datasetId].approvals++;
-        if (log.resource_type === "dataset_access_grants" && log.action === "INSERT" && enrichment.get(log.resource_id)?.grant_type === "full") byDataset[datasetId].downloads++;
-        if (log.resource_type === "payments" && log.action === "INSERT" && log.new_status === "completed") {
-          byDataset[datasetId].revenue += enrichment.get(log.resource_id)?.amount_kes || 0;
-        }
-      }
-      
-      // Category/County tracking (for requests)
-      if (log.resource_type === "dataset_access_requests" && log.action === "INSERT" && dataset) {
-        const cat = dataset.document_type;
-        byCategory[cat] = (byCategory[cat] || 0) + 1;
-        
-        const county = dataset.county;
-        byCounty[county] = (byCounty[county] || 0) + 1;
-        
-        // Organisation usage
-        const orgName = enrichment.get(log.resource_id)?.requester_organization;
+    const newDatasetEntry = (id: string): DatasetStats => ({
+      id,
+      title: (datasetById.get(id)?.title) || "Unknown",
+      views: null,
+      requests: 0,
+      approvals: 0,
+      downloads: 0,
+      revenue: 0,
+    });
+    
+    for (const r of requests) {
+      const dataset = datasetById.get(r.dataset_id);
+      if (!dataset) continue;
+      const id = r.dataset_id;
+      if (!byDataset[id]) byDataset[id] = newDatasetEntry(id);
+      byDataset[id].requests++;
+      if (r.status === "approved") {
+        byDataset[id].approvals++;
+        const orgName = r.requester_organization;
         if (orgName) {
           if (!orgUsage[orgName]) orgUsage[orgName] = { orgName, requests: 0, downloads: 0 };
           orgUsage[orgName].requests++;
-          if (log.new_status === "approved") orgUsage[orgName].downloads++;
+          orgUsage[orgName].downloads++;
         }
       }
+      const cat = dataset.document_type;
+      if (cat) byCategory[cat] = (byCategory[cat] || 0) + 1;
+      const county = dataset.county;
+      if (county) byCounty[county] = (byCounty[county] || 0) + 1;
     }
     
-    // Prepare top datasets
-    const topDatasets = Object.entries(byDataset)
-      .map(([id, data]) => ({ id, ...data }))
-      .sort((a, b) => (b.requests + b.downloads) - (a.requests + a.downloads))
+    for (const g of grants) {
+      const dataset = datasetById.get(g.dataset_id);
+      if (!dataset) continue;
+      const id = g.dataset_id;
+      if (!byDataset[id]) byDataset[id] = newDatasetEntry(id);
+      byDataset[id].downloads++;
+    }
+    
+    for (const p of payments) {
+      const dataset = datasetById.get(p.dataset_id);
+      if (!dataset) continue;
+      const id = p.dataset_id;
+      if (!byDataset[id]) byDataset[id] = newDatasetEntry(id);
+      byDataset[id].revenue += Number(p.amount_kes || 0);
+    }
+    
+    const topDatasets = Object.values(byDataset)
+      .sort((a: DatasetStats, b: DatasetStats) => (b.requests + b.downloads) - (a.requests + a.downloads))
       .slice(0, 10);
     
     const summary = {
-      views,
-      previews, // Would need separate tracking
-      requests,
-      approvals,
-      downloads,
-      revenue,
-      alerts: 0, // Would need separate tracking
+      views: null,
+      previews: 0,
+      requests: requestsCount,
+      approvals: approvalsCount,
+      downloads: downloadsCount,
+      revenue: revenueSum,
+      alerts: 0,
     };
     
     return NextResponse.json({
       summary,
-      byDataset: Object.entries(byDataset).map(([id, data]) => ({ id, ...data })),
+      viewsAvailable: false,
+      byDataset: Object.values(byDataset),
       byCategory,
       byCounty,
       byOrganisation: Object.entries(orgUsage).map(([orgName, data]) => ({ orgName, requests: data.requests, downloads: data.downloads })),

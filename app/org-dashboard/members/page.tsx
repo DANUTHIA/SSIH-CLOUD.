@@ -8,13 +8,10 @@ import { Badge, EmptyState, PageHeader, SkeletonText, Table, Tbody, Td, Th, Thea
 type OrgMember = {
   user_id: string;
   org_role: string | null;
-  role: string | null;
-  access_status: string;
+  account_category: string;
   is_active: boolean;
-  institution_email: string | null;
-  institution_name: string | null;
-  last_login_at: string | null;
-  granted_at: string | null;
+  created_at: string;
+  display_name: string;
 };
 
 export default function MembersPage() {
@@ -31,22 +28,26 @@ export default function MembersPage() {
     let active = true;
     const loadMembers = async () => {
       try {
-        const { data: rows, error: rowsError } = await supabase!
-          .from("user_authorizations")
-          .select("user_id, org_role, role, access_status, is_active, institution_email, institution_name, last_login_at, granted_at")
-          .eq("organization_id", orgId)
-          .order("institution_name", { ascending: true, nullsFirst: false });
+        const { data: { session }, error: sessionError } = await supabase!.auth.getSession();
+        if (sessionError || !session?.access_token) {
+          throw new Error("Sign in to continue.");
+        }
 
-        if (rowsError) {
-          if (active) { setLoadError(rowsError.message); setLoaded(true); }
+        const response = await fetch("/api/org/members", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          if (active) { setLoadError(`Failed to load team members (${response.status}).`); setLoaded(true); }
           return;
         }
 
+        const payload = await response.json();
         if (!active) return;
-        setMembers((rows ?? []) as OrgMember[]);
+        setMembers(payload.members ?? []);
       } catch (err) {
-        if (!active) return;
-        setLoadError(err instanceof Error ? err.message : "Failed to load team members.");
+        if (active) { setLoadError(err instanceof Error ? err.message : "Failed to load team members."); setLoaded(true); }
       } finally {
         if (active) setLoaded(true);
       }
@@ -99,29 +100,31 @@ export default function MembersPage() {
           <Thead>
             <Tr>
               <Th>Member</Th>
-              <Th align="center">Email</Th>
               <Th align="center">Role</Th>
-              <Th align="center">Access</Th>
-              <Th align="center" nowrap>Last login</Th>
+              <Th align="center">Account</Th>
+              <Th align="center">Status</Th>
+              <Th align="center" nowrap>Joined</Th>
             </Tr>
           </Thead>
           <Tbody>
             {members.map((member) => (
               <Tr key={member.user_id} className="hover:bg-[var(--color-surface-hover)] transition-colors">
-                <Td className="font-medium text-[var(--color-ink)] truncate">{member.institution_name ?? "Unknown member"}</Td>
-                <Td align="center" className="font-mono text-[var(--color-ink)]/70 text-xs truncate max-w-[26ch]">{member.institution_email ?? member.user_id}</Td>
+                <Td className="font-medium text-[var(--color-ink)] truncate">{member.display_name}</Td>
                 <Td align="center">
                   <Badge variant={member.org_role ? "info" : "default"} size="sm">
-                    {member.org_role ?? member.role ?? "member"}
+                    {member.org_role ?? "—"}
                   </Badge>
                 </Td>
                 <Td align="center">
-                  <Badge variant={member.is_active && member.access_status === "approved" ? "success" : "danger"} size="sm">
-                    {member.is_active ? member.access_status : "inactive"}
+                  <Badge size="sm">{member.account_category}</Badge>
+                </Td>
+                <Td align="center">
+                  <Badge variant={member.is_active ? "success" : "danger"} size="sm">
+                    {member.is_active ? "active" : "inactive"}
                   </Badge>
                 </Td>
                 <Td align="center" className="font-mono tabular-nums text-[var(--color-ink)]/70 text-xs">
-                  {member.last_login_at ? new Date(member.last_login_at).toLocaleString() : "—"}
+                  {member.created_at ? new Date(member.created_at).toLocaleDateString() : "—"}
                 </Td>
               </Tr>
             ))}
