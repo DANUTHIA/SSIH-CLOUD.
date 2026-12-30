@@ -10,14 +10,14 @@ export default function Footer() {
         </div>
 
         <nav aria-label="Legal navigation" className="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
-          <Link href="/privacy-policy" className="inline-flex items-center min-h-[44px] px-1 transition-colors hover:text-[var(--color-pin)]">
-            Privacy Policy
-          </Link>
           <Link href="/terms-and-conditions" className="inline-flex items-center min-h-[44px] px-1 transition-colors hover:text-[var(--color-pin)]">
-            Terms & Conditions
+            Terms
           </Link>
-          <Link href="/login" className="inline-flex items-center min-h-[44px] px-1 transition-colors hover:text-[var(--color-pin)]">
-            Login
+          <Link href="/privacy-policy" className="inline-flex items-center min-h-[44px] px-1 transition-colors hover:text-[var(--color-pin)]">
+            Privacy
+          </Link>
+          <Link href="/terms-and-conditions#disclaimer" className="inline-flex items-center min-h-[44px] px-1 transition-colors hover:text-[var(--color-pin)]">
+            Disclaimer
           </Link>
         </nav>
       </div>

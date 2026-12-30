@@ -1,8 +1,8 @@
 # Terms and Conditions
 
-Last updated: 2026-11-05
+Last updated: 2026-12-30
 
-These Terms and Conditions ("Terms") govern your access to and use of the website, platform, applications, and related services operated by Sovereign Spatial ("we," "our," or "us"). By accessing or using the Services, you agree to these Terms.
+These Terms and Conditions ("Terms") govern your access to and use of the website, platform, applications, and related services operated by Danuthia Associates Construction Group, operating the Sovereign Spatial Intelligence Hub ("we," "our," or "us"). By accessing or using the Services, you agree to these Terms.
 
 ## 1. Acceptance of Terms
 
@@ -43,7 +43,7 @@ We may remove or restrict content that violates these Terms or applicable law.
 
 ## 7. Intellectual Property
 
-All materials provided through the Services, including software, text, graphics, logos, maps, data interfaces, and content, are protected by intellectual property laws and remain the property of Sovereign Spatial or its licensors unless otherwise stated.
+All materials provided through the Services, including software, text, graphics, logos, maps, data interfaces, and content, are protected by intellectual property laws and remain the property of Danuthia Associates Construction Group or its licensors unless otherwise stated.
 
 You may not reproduce, distribute, modify, or otherwise exploit our content without our prior written consent, except as expressly permitted by law.
 
@@ -67,7 +67,7 @@ Our total liability, if any, shall not exceed the amount paid by you, if any, fo
 
 ## 12. Indemnification
 
-You agree to defend, indemnify, and hold harmless Sovereign Spatial and its officers, employees, and agents from any claims, losses, liabilities, damages, and expenses arising from your use of the Services or violation of these Terms.
+You agree to defend, indemnify, and hold harmless Danuthia Associates Construction Group and its officers, employees, and agents from any claims, losses, liabilities, damages, and expenses arising from your use of the Services or violation of these Terms.
 
 ## 13. Termination
 
@@ -75,7 +75,7 @@ We may suspend or terminate your access to the Services at any time, without not
 
 ## 14. Governing Law
 
-These Terms shall be governed by and interpreted in accordance with the laws of the jurisdiction in which Sovereign Spatial operates, without regard to conflict of law principles.
+These Terms shall be governed by and interpreted in accordance with the laws of the jurisdiction in which Danuthia Associates Construction Group operates, without regard to conflict of law principles.
 
 ## 15. Changes to These Terms
 
@@ -85,11 +85,41 @@ We may revise these Terms from time to time. Continued use of the Services after
 
 If you have questions about these Terms, please contact us at:
 
-Sovereign Spatial
-Email: legal@yourdomain.com
-
-Please replace the email address above with your actual legal support email before publishing.
+Danuthia Associates Construction Group, operating the Sovereign Spatial Intelligence Hub
+Email: markomars4142@gmail.com
 
 ---
+
+## 17. Refund Policy
+
+Purchases paid through M-Pesa may be refunded within 7 days of the date of payment. A refund is available where a dataset is withdrawn by its provider within 7 days of your purchase, or where the purchased data materially does not match its published description. When a refund is issued, the associated access grant is revoked immediately and you must stop using and delete the downloaded data. Refund requests after 7 days will not be accepted.
+
+## 18. Lawful Basis for Data Processing
+
+We process personal data only where we have a lawful basis: to perform the contract you enter with us when you use the Services, to comply with legal obligations, to protect vital interests, on the basis of our legitimate interests in operating and securing the platform, or with your consent where required. Further detail is in our Privacy Policy.
+
+## 19. Data Retention
+
+We retain personal data only for as long as necessary to provide the Services, meet legal and accounting obligations, resolve disputes, and enforce these Terms. When data is no longer needed for those purposes, it is securely deleted or anonymised.
+
+## 20. Your Rights
+
+Subject to applicable law, you have the right to request access to your personal data, correction of inaccurate data, deletion of your data, and portability of data you provided to us in a structured, commonly used format. To exercise any of these rights, contact us using the details below.
+
+## 21. Cross-Border Data Transfer
+
+The platform is hosted on Supabase infrastructure in the European Union. We use Google sign-in for authentication and Google Fonts for typography. When you use the Services, your data may be processed in the European Union by Supabase and by Google for these purposes. We take reasonable steps to ensure appropriate safeguards are in place for such transfers under applicable data protection law.
+
+## 22. Breach Notification
+
+If we become aware of a personal data breach affecting your personal data, we will assess its scope. Where required by applicable law, we will notify you and the competent supervisory authority without undue delay. Where notification is not required by law, we will still inform affected users where the breach is likely to result in a high risk to their rights.
+
+## 23. Children
+
+The Services are not directed at children under 18, and we do not knowingly collect personal data from children under 18. If we learn that we have collected personal data from a child under 18, we will delete it. If you believe a child has provided us personal data, contact us so we can remove it.
+
+## 24. Disclaimer
+
+All datasets on the platform are supplied by their providers, not by us. We do not verify, endorse, or guarantee the accuracy, completeness, currency, or fitness for purpose of provider-supplied data. You must verify all data against authoritative sources before relying on it for engineering, construction, survey, legal, or regulatory decisions. The platform is not affiliated with any government body, agency, or institution unless expressly stated and verified on the platform. Providers own the rights to the data they upload and are solely responsible for its accuracy and lawfulness.
 
 These Terms are intended as a standard baseline for a general web application. Before publication, we recommend tailoring the language to your jurisdiction, business model, and legal requirements.

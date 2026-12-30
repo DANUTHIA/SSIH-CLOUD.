@@ -788,7 +788,7 @@ export default function UploadWorkspace() {
       const confirmed = window.confirm(
         'Withdrawing this dataset will remove it from search and listings. ' +
         'Existing access grants will continue to work, but no new requests can be made. ' +
-        'If withdrawn within 30 days of a purchase, buyers will be offered a refund. ' +
+        'If withdrawn within 7 days of a purchase, buyers will be offered a refund. ' +
         'Are you sure you want to proceed?'
       );
       if (!confirmed) return;
@@ -1101,7 +1101,7 @@ export default function UploadWorkspace() {
                     ]}
                   />
                 </div>
-                <p className="mt-2 text-xs text-[#0D3C25]/50">Subscription covers downloads of this uploader's paid datasets while active. Access ends when subscription lapses.</p>
+                <p className="mt-2 text-xs text-[#0D3C25]/50">Subscription covers downloads of paid datasets from this uploader while active. Access ends when subscription lapses.</p>
               </Card>
             )}
 
@@ -1151,7 +1151,7 @@ export default function UploadWorkspace() {
                     <span className="text-[10px] text-[#0D3C25]/50 block">· Free full access for verified researcher accounts</span>
                   </Button>
                 </div>
-                <p className="mt-2 text-xs text-[#0D3C25]/50">When enabled, verified students/researchers get automatic full access (including download) without payment. Unverified accounts in these categories remain preview-only. This is recorded in the audit log as "Automatic — free verified-category access".</p>
+                <p className="mt-2 text-xs text-[#0D3C25]/50">When enabled, verified students/researchers get automatic full access (including download) without payment. Unverified accounts in these categories remain preview-only. This is recorded in the audit log as: Automatic — free verified-category access.</p>
               </Card>
             )}
 

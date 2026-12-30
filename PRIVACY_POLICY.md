@@ -1,8 +1,8 @@
 # Privacy Policy
 
-Last updated: 2026-11-05
+Last updated: 2026-12-30
 
-This Privacy Policy explains how Sovereign Spatial ("we," "our," or "us") collects, uses, discloses, and protects personal information when you use our website, applications, dashboards, and related services (the "Services").
+This Privacy Policy explains how Danuthia Associates Construction Group, operating the Sovereign Spatial Intelligence Hub ("we," "our," or "us"), collects, uses, discloses, and protects personal information when you use our website, applications, dashboards, and related services (the "Services").
 
 By accessing or using the Services, you agree to the terms of this Privacy Policy.
 
@@ -106,42 +106,46 @@ To exercise these rights, please contact us using the details in the "Contact Us
 
 ## 8. Cookies and Tracking Technologies
 
-Our Services may use cookies, web beacons, and similar technologies to improve user experience, remember preferences, analyze usage, and maintain security.
+We use cookies and similar technologies solely for essential authentication and session management (for example, to keep you signed in across page loads). We do not use cookies for analytics, advertising, or marketing, and we do not display any cookie consent banner. You may block or delete cookies through your browser settings. Please note that disabling cookies may affect the functionality of some parts of the Services.
 
-You may be able to control cookies through your browser settings. Please note that disabling cookies may affect the functionality of some parts of the Services.
+## 9. Cross-Border Data Transfer
 
-## 9. International Transfers
-
-If personal information is transferred outside your country of residence, we will take reasonable steps to ensure that appropriate safeguards are in place in accordance with applicable data protection laws.
+The platform is hosted on Supabase infrastructure in the European Union. We use Google sign-in for authentication and Google Fonts for typography. Your data may be processed in the European Union by Supabase, and Google may process authentication and typography data associated with your use of the Services. We take reasonable steps to ensure appropriate safeguards are in place for these transfers under applicable data protection law.
 
 ## 10. Children’s Privacy
 
-Our Services are not intended for persons under the age of 13, and we do not knowingly collect personal information from children under 13 without appropriate parental consent where required by law.
+Our Services are not intended for persons under the age of 18, and we do not knowingly collect personal information from children under 18. If we learn that we have collected personal information from a child under 18, we will delete it.
 
-## 11. Third-Party Links
+## 11. Breach Notification
+
+If we become aware of a personal data breach affecting your personal information, we will assess its scope. Where required by applicable law, we will notify you and the competent supervisory authority without undue delay. Where notification is not required by law, we will still inform affected users where the breach is likely to result in a high risk to their rights.
+
+## 12. Third-Party Links
 
 Our Services may contain links to third-party websites or platforms. We are not responsible for the privacy practices or content of those third-party services. We encourage you to review their privacy policies before providing them with your information.
 
-## 12. Changes to This Privacy Policy
+## 13. Changes to This Privacy Policy
 
 We may update this Privacy Policy from time to time. Any changes will be posted on this page with a revised "Last updated" date. Continued use of the Services after such changes constitutes acceptance of the updated policy.
 
-## 13. Contact Us
+## 14. Disclaimer
+
+All datasets on the platform are supplied by their providers, not by us. We do not verify, endorse, or guarantee the accuracy, completeness, currency, or fitness for purpose of provider-supplied data. You must verify all data against authoritative sources before relying on it for engineering, construction, survey, legal, or regulatory decisions. The platform is not affiliated with any government body, agency, or institution unless expressly stated and verified on the platform. Providers own the rights to the data they upload and are solely responsible for its accuracy and lawfulness.
+
+## 15. Contact Us
 
 If you have questions, concerns, or requests regarding this Privacy Policy, please contact us at:
 
-Sovereign Spatial
-Email: privacy@yourdomain.com
-
-Please replace the email address above with your actual contact email before publishing.
+Danuthia Associates Construction Group, operating the Sovereign Spatial Intelligence Hub
+Email: markomars4142@gmail.com
 
 ---
 
 # Terms and Conditions
 
-Last updated: 2026-11-05
+Last updated: 2026-12-30
 
-These Terms and Conditions ("Terms") govern your access to and use of the Services provided by Sovereign Spatial ("we," "our," or "us"). By accessing or using the Services, you agree to be bound by these Terms.
+These Terms and Conditions ("Terms") govern your access to and use of the Services provided by Danuthia Associates Construction Group, operating the Sovereign Spatial Intelligence Hub ("we," "our," or "us"). By accessing or using the Services, you agree to be bound by these Terms.
 
 ## 1. Acceptance of Terms
 
@@ -183,7 +187,7 @@ We may investigate and take action against violations, including suspension or t
 
 ## 5. Intellectual Property
 
-Unless otherwise stated, all content, software, designs, branding, maps, datasets, documentation, and other materials on the Services are the property of Sovereign Spatial or our licensors and are protected by applicable intellectual property laws.
+Unless otherwise stated, all content, software, designs, branding, maps, datasets, documentation, and other materials on the Services are the property of Danuthia Associates Construction Group or its licensors and are protected by applicable intellectual property laws.
 
 You may use the Services only for lawful, authorized purposes. You may not reproduce, distribute, modify, or create derivative works from our content without prior written consent, except where expressly permitted by law.
 
@@ -220,7 +224,7 @@ Our total liability shall not exceed the amount paid by you, if any, for access 
 
 ## 11. Indemnification
 
-You agree to indemnify and hold harmless Sovereign Spatial and its officers, employees, and representatives from any claims, losses, damages, liabilities, and expenses arising from your use of the Services or your violation of these Terms.
+You agree to indemnify and hold harmless Danuthia Associates Construction Group and its officers, employees, and representatives from any claims, losses, damages, liabilities, and expenses arising from your use of the Services or your violation of these Terms.
 
 ## 12. Termination
 
@@ -230,7 +234,7 @@ Upon termination, your right to use the Services shall cease immediately.
 
 ## 13. Governing Law
 
-These Terms are governed by the laws of the jurisdiction in which Sovereign Spatial operates, without regard to conflict of law principles. Any legal disputes arising from these Terms shall be subject to the applicable courts of that jurisdiction.
+These Terms are governed by the laws of the jurisdiction in which Danuthia Associates Construction Group operates, without regard to conflict of law principles. Any legal disputes arising from these Terms shall be subject to the applicable courts of that jurisdiction.
 
 ## 14. Changes to These Terms
 
@@ -240,10 +244,8 @@ We may revise these Terms at any time. Changes will be effective upon posting to
 
 If you have questions about these Terms, please contact us at:
 
-Sovereign Spatial
-Email: legal@yourdomain.com
-
-Please replace the email address above with your actual legal or support email before publishing.
+Danuthia Associates Construction Group, operating the Sovereign Spatial Intelligence Hub
+Email: markomars4142@gmail.com
 
 ---
 
