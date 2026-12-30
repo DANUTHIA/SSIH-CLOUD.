@@ -62,6 +62,7 @@ type Dataset = {
   coverage: string | null;
   theme_id: string | null;
   sub_theme_id: string | null;
+  tags?: string[] | null;
   geom?: GeoJSON.Geometry;
 };
 
@@ -194,6 +195,7 @@ export default function CatalogueSearchPage() {
         .from("dataset_categories")
         .select("id, name, parent_id, sort_order, retired")
         .eq("retired", false)
+        .eq("status", "approved")
         .order("sort_order");
 
       if (error) throw error;

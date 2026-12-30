@@ -61,6 +61,7 @@ type Dataset = {
   coverage: string | null;
   theme_id: string | null;
   sub_theme_id: string | null;
+  tags?: string[] | null;
 };
 
 type AccessRequest = {
@@ -212,6 +213,7 @@ export default function Dashboard() {
       dataset.owner_organization,
       dataset.publisher,
       dataset.description,
+      ...(dataset.tags ?? []),
     ].join(" ").toLowerCase().includes(keyword);
     return matchesKeyword
       && (!filters.documentType || dataset.document_type === filters.documentType)

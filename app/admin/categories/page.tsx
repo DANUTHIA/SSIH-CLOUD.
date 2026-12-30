@@ -13,19 +13,34 @@ type Category = {
   sort_order: number;
   dataset_count: number;
   sub_theme_count: number;
+  status?: "approved" | "pending";
+  created_by?: string;
   children?: CategoryTree[];
 };
 
 type CategoryTree = Category & { children: CategoryTree[] };
 
-async function loadCategories(): Promise<Category[]> {
+type CategoryLoadResult = {
+  approved: Category[];
+  pending: Category[];
+};
+
+async function loadCategories(): Promise<CategoryLoadResult> {
   if (!supabase) throw new Error("Supabase not configured");
-  const { data, error } = await supabase
+  // Approved categories from view (includes counts, excludes retired)
+  const { data: approved, error: approvedError } = await supabase
     .from("dataset_categories_with_counts")
     .select("*")
     .order("sort_order");
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  if (approvedError) throw new Error(approvedError.message);
+  // Pending categories from table directly (not in view)
+  const { data: pending, error: pendingError } = await supabase
+    .from("dataset_categories")
+    .select("id, name, parent_id, retired, sort_order, status, created_by")
+    .eq("status", "pending")
+    .order("sort_order");
+  if (pendingError) throw new Error(pendingError.message);
+  return { approved: approved ?? [], pending: (pending ?? []).map((c) => ({ ...c, dataset_count: 0, sub_theme_count: 0 })) };
 }
 
 async function createCategory(name: string, parentId: string | null, sortOrder: number) {
@@ -51,6 +66,25 @@ async function deleteCategory(id: string) {
   if (error) throw new Error(error.message);
 }
 
+async function approveCategory(id: string) {
+  if (!supabase) throw new Error("Supabase not configured");
+  const { error } = await supabase.from("dataset_categories").update({ status: "approved" }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+async function mergeCategory(pendingId: string, targetId: string) {
+  if (!supabase) throw new Error("Supabase not configured");
+  // Reassign datasets from pending to target
+  const { error: reassignError } = await supabase
+    .from("platform_datasets")
+    .update({ theme_id: targetId })
+    .eq("theme_id", pendingId);
+  if (reassignError) throw new Error(reassignError.message);
+  // Delete the pending category
+  const { error: deleteError } = await supabase.from("dataset_categories").delete().eq("id", pendingId);
+  if (deleteError) throw new Error(deleteError.message);
+}
+
 function buildTree(categories: Category[], parentId: string | null = null): CategoryTree[] {
   return categories
     .filter((c) => c.parent_id === parentId)
@@ -62,13 +96,14 @@ function buildTree(categories: Category[], parentId: string | null = null): Cate
 
 export default function AdminCategories() {
   const queryClient = useQueryClient();
-  const { data: categories, isLoading, error } = useQuery({ queryKey: ["admin", "categories"], queryFn: loadCategories });
+  const { data: categoriesData, isLoading, error } = useQuery({ queryKey: ["admin", "categories"], queryFn: loadCategories });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryParent, setNewCategoryParent] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
 
   const createMutation = useMutation({
     mutationFn: ({ name, parentId, sortOrder }: { name: string; parentId: string | null; sortOrder: number }) => createCategory(name, parentId, sortOrder),
@@ -103,8 +138,33 @@ export default function AdminCategories() {
     onError: (err: Error) => setErrorMessage(err.message),
   });
 
-  const themeCategories = categories?.filter((c) => c.parent_id === null) ?? [];
-  const subThemeCategories = categories?.filter((c) => c.parent_id !== null) ?? [];
+  const approveMutation = useMutation({
+    mutationFn: approveCategory,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
+      setSuccessMessage("Category approved");
+      setTimeout(() => setSuccessMessage(""), 3000);
+    },
+    onError: (err: Error) => setErrorMessage(err.message),
+  });
+
+  const mergeMutation = useMutation({
+    mutationFn: ({ pendingId, targetId }: { pendingId: string; targetId: string }) => mergeCategory(pendingId, targetId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
+      setSuccessMessage("Category merged");
+      setTimeout(() => setSuccessMessage(""), 3000);
+    },
+    onError: (err: Error) => setErrorMessage(err.message),
+  });
+
+  const approvedCategories = categoriesData?.approved ?? [];
+  const pendingCategories = categoriesData?.pending ?? [];
+  // Tag pending with their counts (likely 0)
+  const pendingWithCounts = pendingCategories.map((c) => ({ ...c, dataset_count: 0, sub_theme_count: 0 }));
+  // Non-pending (approved or legacy without status) for theme tree
+  const themeCategories = approvedCategories.filter((c) => c.parent_id === null);
+  const subThemeCategories = approvedCategories.filter((c) => c.parent_id !== null);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +210,60 @@ export default function AdminCategories() {
       {errorMessage && <p role="alert" className="rounded-md border border-[var(--color-danger)]/60 bg-[var(--color-danger-bg)] p-3 text-sm text-[var(--color-danger)]">{errorMessage}</p>}
       {successMessage && <p role="status" className="rounded-md border border-[var(--color-success)]/40 bg-[var(--color-success-bg)] p-3 text-sm text-[var(--color-ink)]">{successMessage}</p>}
 
+      {pendingCategories.length > 0 && (
+        <section className="space-y-3" aria-labelledby="pending-heading">
+          <h3 id="pending-heading" className="text-sm font-bold text-[var(--color-ink)]">Pending proposals ({pendingCategories.length})</h3>
+          <Card className="bg-[var(--color-surface)]">
+            <div className="space-y-2 p-4">
+              {pendingCategories.map((cat) => (
+                <div key={cat.id} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-md border border-[var(--color-warning)]/30 bg-[var(--color-warning-bg)]">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span className="font-medium text-[var(--color-ink)] truncate">{cat.name}</span>
+                    <Badge variant="warning" size="sm">Pending</Badge>
+                    {cat.parent_id && (
+                      <span className="text-xs text-[var(--color-ink)]/60">
+                        Sub-theme of: {approvedCategories.find((p) => p.id === cat.parent_id)?.name ?? "Unknown"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="success"
+                      size="sm"
+                      onClick={() => approveMutation.mutate(cat.id)}
+                      disabled={approveMutation.isPending}
+                      className="min-h-[44px] h-10"
+                    >
+                      Approve
+                    </Button>
+                    <Select
+                      label="Merge into"
+                      id={`merge-select-${cat.id}`}
+                      value={mergeTargetId ?? ""}
+                      onChange={(e) => setMergeTargetId(e.target.value || null)}
+                      options={[
+                        { value: "", label: "Merge into…" },
+                        ...themeCategories.map((t) => ({ value: t.id, label: t.name })),
+                      ]}
+                      aria-label={`Merge ${cat.name} into existing theme`}
+                    />
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => mergeTargetId && mergeMutation.mutate({ pendingId: cat.id, targetId: mergeTargetId })}
+                      disabled={mergeMutation.isPending || !mergeTargetId}
+                      className="min-h-[44px] h-10"
+                    >
+                      Merge
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </section>
+      )}
+
       <Card className="bg-[var(--color-surface)]">
         <CardHeader title="Add new category" />
         <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-3">
@@ -189,7 +303,7 @@ export default function AdminCategories() {
               editingId={editingId}
               editName={editName}
               setEditName={setEditName}
-              allCategories={categories ?? []}
+              allCategories={approvedCategories}
             />
           </Card>
         ))}

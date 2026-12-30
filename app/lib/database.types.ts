@@ -116,25 +116,31 @@ export type Database = {
       }
       dataset_categories: {
         Row: {
+          created_by: string | null
           id: string
           name: string
           parent_id: string | null
           retired: boolean
           sort_order: number
+          status: string
         }
         Insert: {
+          created_by?: string | null
           id?: string
           name: string
           parent_id?: string | null
           retired?: boolean
           sort_order?: number
+          status?: string
         }
         Update: {
+          created_by?: string | null
           id?: string
           name?: string
           parent_id?: string | null
           retired?: boolean
           sort_order?: number
+          status?: string
         }
         Relationships: [
           {
@@ -523,6 +529,7 @@ export type Database = {
           subscription_tier: string | null
           sub_theme: string | null
           sub_theme_id: string | null
+          tags: string[] | null
           theme: string | null
           theme_id: string | null
           title: string
@@ -564,6 +571,7 @@ export type Database = {
           subscription_tier?: string | null
           sub_theme?: string | null
           sub_theme_id?: string | null
+          tags?: string[] | null
           theme?: string | null
           theme_id?: string | null
           title: string
@@ -605,6 +613,7 @@ export type Database = {
           subscription_tier?: string | null
           sub_theme?: string | null
           sub_theme_id?: string | null
+          tags?: string[] | null
           theme?: string | null
           theme_id?: string | null
           title?: string

@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     const allowedKeys = new Set([
       "title", "documentType", "year", "county", "format", "description",
       "accessLevel", "accessConditions", "version", "publisher",
-      "themeId", "subThemeId", "licence", "customLicence", "quality"
+      "themeId", "subThemeId", "licence", "customLicence", "quality", "tags"
     ]);
 
 type BulkMetadata = {
@@ -90,7 +90,24 @@ type BulkMetadata = {
   licence?: string;
   customLicence?: string;
   quality?: unknown;
+  tags?: string;
 };
+
+const MAX_TAGS = 10;
+
+function parseTags(value: unknown): string[] {
+  if (!value || typeof value !== "string") return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of value.split(",")) {
+    const tag = raw.trim().toLowerCase();
+    if (!tag || seen.has(tag)) continue;
+    seen.add(tag);
+    result.push(tag);
+    if (result.length >= MAX_TAGS) break;
+  }
+  return result;
+}
 
 function isDatasetFormat(value: unknown): value is DatasetFormat {
   return typeof value === "string" && datasetFormats.some(f => f.value === value);
@@ -185,6 +202,7 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         county: metadata.county?.trim() || "",
         format,
         description: metadata.description?.trim() || "",
+        tags: parseTags(metadata.tags),
         owner_id: user.id,
         owner_organization: ownerOrganization,
         owner_organization_id: ownerOrganizationId,

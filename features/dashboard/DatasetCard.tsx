@@ -58,6 +58,7 @@ type Dataset = {
   coverage: string | null;
   theme_id: string | null;
   sub_theme_id: string | null;
+  tags?: string[] | null;
 };
 
 type AccessRequest = {
@@ -655,6 +656,15 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
             </span>
           </div>
           <p className="mt-2 text-sm leading-5 text-[var(--color-ink)] text-pretty">{dataset.description}</p>
+          {dataset.tags && dataset.tags.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1" aria-label="Dataset tags">
+              {dataset.tags.map((tag) => (
+                <span key={tag} className="inline-flex items-center rounded-full border border-[var(--color-pin)]/20 bg-[var(--color-mint)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-pin)]">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex shrink-0 items-start gap-2">
           {accessAction}

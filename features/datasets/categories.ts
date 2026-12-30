@@ -6,20 +6,28 @@ export type DatasetCategory = {
   parent_id: string | null;
   sort_order: number;
   retired: boolean;
+  status: string;
 };
 
 export type DatasetTheme = DatasetCategory & {
   subThemes: DatasetCategory[];
 };
 
-export async function loadDatasetCategories(): Promise<DatasetCategory[]> {
+export async function loadDatasetCategories(status?: "approved" | "pending" | "all"): Promise<DatasetCategory[]> {
   if (!supabase) throw new Error("Supabase not configured");
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("dataset_categories")
-    .select("id, name, parent_id, sort_order, retired")
-    .eq("retired", false)
-    .order("sort_order", { ascending: true });
+    .select("id, name, parent_id, sort_order, retired, status")
+    .eq("retired", false);
+
+  if (status === "approved") {
+    query = query.eq("status", "approved");
+  } else if (status === "pending") {
+    query = query.eq("status", "pending");
+  }
+
+  const { data, error } = await query.order("sort_order", { ascending: true });
 
   if (error) throw new Error(error.message);
   return data ?? [];
