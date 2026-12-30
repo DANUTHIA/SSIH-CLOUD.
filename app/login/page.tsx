@@ -44,7 +44,7 @@ const PORTAL_LABEL: Record<Portal, string> = {
   student: "Student",
   professional: "Professional",
   researcher: "Researcher",
-  organization: "Organisation",
+  organization: "Organization / NGO",
 };
 
 function KenyaNodeMapMini({ className = "w-full h-[200px]" }) {
@@ -251,6 +251,9 @@ function LoginPageContent() {
               ))}
             </div>
           </div>
+          {selectedPortal === "organization" && (
+            <p className="mt-2 text-xs text-[var(--color-ink)]/60">NGOs sign in here</p>
+          )}
         </section>
 
         <form onSubmit={handleSubmit} className="w-full rounded-2xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 shadow-[0_10px_30px_rgba(13,60,37,0.08)] sm:p-8">
