@@ -37,7 +37,6 @@
     "react-dom": "19.2.8",
     "react-i18next": "^18.0.3",
     "react-leaflet": "^5.0.0",
-    "stripe": "^14.25.0",
     "three": "^0.149.0",
     "web-ifc-three": "^0.0.126"
   },

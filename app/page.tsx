@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, Suspense, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AuthHashBanner from "./auth-hash-banner";
@@ -260,7 +260,7 @@ function NetworkMap() {
   );
 }
 
-export default function Home() {
+function HomeContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -273,7 +273,7 @@ export default function Home() {
   }, [searchParams, router]);
 
   return (
-    <main className={sectionStyles.landingMain}>
+      <main className={sectionStyles.landingMain}>
       <AuthHashBanner />
       <header className={sectionStyles.siteHeader}>
         <nav aria-label="Main navigation" className={heroStyles.navigation}>
@@ -433,10 +433,22 @@ export default function Home() {
             <div className={sectionStyles.closingActions}>
               <Link className={sectionStyles.closingPrimary} href="/map">Open the map</Link>
               <Link className={sectionStyles.closingSecondary} href="/signup">Create an account</Link>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<main className="min-h-dvh bg-[var(--color-cream)] text-[var(--color-ink)] flex min-h-dvh items-center justify-center px-5">
+      <div className="rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 text-sm font-medium text-[var(--color-ink)]/70 animate-pulse">
+        Loading home…
+      </div>
+    </main>}>
+      <HomeContent />
+    </Suspense>
   );
 }

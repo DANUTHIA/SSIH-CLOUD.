@@ -367,7 +367,7 @@ export default function AccountSettingsPage() {
                                     value={editFixedPrice}
                                     onChange={(event) => {
                                       setEditFixedPrice(event.target.value);
-                                      setEditFixedPriceError(validateEditFixedPrice(event.target.value));
+                                      setEditFixedPriceError(validateEditFixedPrice(event.target.value) ?? "");
                                     }}
                                     error={editFixedPriceError}
                                   />

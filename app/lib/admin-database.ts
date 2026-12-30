@@ -200,6 +200,22 @@ export type AdminDatabase = {
           },
         ];
       };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: string;
+          title: string;
+          body: string;
+          data: Record<string, unknown> | null;
+          priority: "low" | "normal" | "high";
+          read: boolean;
+          created_at: string;
+        };
+        Insert: Partial<AdminDatabase["public"]["Tables"]["notifications"]["Row"]>;
+        Update: Partial<AdminDatabase["public"]["Tables"]["notifications"]["Row"]>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

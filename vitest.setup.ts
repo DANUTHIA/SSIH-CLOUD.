@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { vi } from "vitest";
+import { afterAll, beforeAll, vi } from "vitest";
 import React from "react";
 
 // Mock Next.js router
@@ -97,9 +97,11 @@ vi.mock("next/link", () => ({
 // Mock framer-motion if used
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children, ...props }: any) => React.createElement("div", props, children),
+    div: ({ children, ...props }: React.ComponentProps<"div">) =>
+      React.createElement("div", props, children),
   },
-  AnimatePresence: ({ children }: any) => React.createElement(React.Fragment, null, children),
+  AnimatePresence: ({ children }: { children: React.ReactNode }) =>
+    React.createElement(React.Fragment, null, children),
 }));
 
 // Mock otplib
@@ -111,34 +113,6 @@ vi.mock("otplib", () => ({
   })),
   generateSecret: vi.fn(() => "SECRET"),
   verify: vi.fn(() => ({ valid: true })),
-}));
-
-// Mock Stripe
-vi.mock("stripe", () => ({
-  default: vi.fn(() => ({
-    customers: {
-      create: vi.fn(),
-      retrieve: vi.fn(),
-    },
-    checkout: {
-      sessions: {
-        create: vi.fn(),
-      },
-    },
-    billingPortal: {
-      sessions: {
-        create: vi.fn(),
-      },
-    },
-    subscriptions: {
-      retrieve: vi.fn(),
-      update: vi.fn(),
-      cancel: vi.fn(),
-    },
-    webhooks: {
-      constructEvent: vi.fn(),
-    },
-  })),
 }));
 
 // Mock window.matchMedia

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "../../../../app/lib/admin-server";
+import type { AdminDatabase } from "../../../../app/lib/admin-database";
 
 export async function GET(request: NextRequest) {
   const result = await requireAdmin(request);
@@ -47,7 +48,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Could not load audit log." }, { status: 503 });
   }
 
-  const entries = (data || []).map((entry) => ({
+  type AuditLogRow = AdminDatabase["public"]["Tables"]["hub_audit_log"]["Row"] & {
+    actor: {
+      user_id: string;
+      registration_applications: { email: string; full_name: string }[];
+    } | null;
+  };
+
+  const entries = ((data || []) as AuditLogRow[]).map((entry) => ({
     ...entry,
     actor_email: entry.actor?.registration_applications?.[0]?.email ?? null,
     actor_name: entry.actor?.registration_applications?.[0]?.full_name ?? null,

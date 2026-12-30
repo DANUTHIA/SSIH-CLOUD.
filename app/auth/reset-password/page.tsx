@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/app/lib/supabase";
@@ -8,7 +8,7 @@ import { C2Mark } from "@/components/ui";
 
 type Step = "request" | "reset" | "success";
 
-export default function ResetPasswordPage() {
+function ResetPasswordClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [step, setStep] = useState<Step>("request");
@@ -117,7 +117,7 @@ export default function ResetPasswordPage() {
     if (!supabase || !email) return;
     setIsSubmitting(true);
     const { error: requestError } = await supabase.auth.resetPasswordForEmail(email, {
-      options: { emailRedirectTo: redirectTo },
+      redirectTo: redirectTo,
     });
     setIsSubmitting(false);
     if (requestError) {
@@ -402,5 +402,23 @@ export default function ResetPasswordPage() {
         </form>
       </div>
     </main>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={
+      <main className="min-h-dvh flex items-center justify-center bg-[var(--color-cream)] text-[var(--color-ink)] p-6" aria-busy="true">
+        <div className="w-full max-w-md space-y-3 rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6" aria-hidden="true">
+          <span className="sr-only" role="status">Loading…</span>
+          <div className="h-5 w-2/3 animate-pulse rounded bg-[var(--color-ink)]/10" />
+          <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--color-ink)]/10" />
+          <div className="h-11 w-full animate-pulse rounded bg-[var(--color-ink)]/5" />
+          <div className="h-11 w-full animate-pulse rounded bg-[var(--color-ink)]/5" />
+        </div>
+      </main>
+    }>
+      <ResetPasswordClient />
+    </Suspense>
   );
 }

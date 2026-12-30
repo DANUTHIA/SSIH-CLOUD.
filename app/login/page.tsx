@@ -334,10 +334,14 @@ function LoginPageContent() {
 export default function LoginPage() {
   return (
     <Suspense fallback={
-    <main className="min-h-dvh bg-[var(--color-cream)] text-[var(--color-ink)]">
+    <main className="min-h-dvh bg-[var(--color-cream)] text-[var(--color-ink)]" aria-busy="true">
       <div className="flex min-h-dvh items-center justify-center px-5">
-        <div className="rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] px-6 py-4 text-sm font-medium text-[var(--color-ink)]/70">
-          Loading portal...
+        <div className="w-full max-w-md rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] px-6 py-4" aria-hidden="true">
+          <span className="sr-only" role="status">Loading portal…</span>
+          <div className="h-5 w-2/3 animate-pulse rounded bg-[var(--color-ink)]/10" />
+          <div className="mt-4 h-3 w-1/2 animate-pulse rounded bg-[var(--color-ink)]/10" />
+          <div className="mt-4 h-11 w-full animate-pulse rounded bg-[var(--color-ink)]/5" />
+          <div className="mt-2 h-11 w-full animate-pulse rounded bg-[var(--color-ink)]/5" />
         </div>
       </div>
     </main>

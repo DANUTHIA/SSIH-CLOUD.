@@ -33,7 +33,7 @@ export default function AdminRouteGuard({ children }: { children: ReactNode }) {
 
   const [isPlatformAdmin, setIsPlatformAdmin] = useState<boolean | null>(null);
 
-  const redirecting = isLoginPage && Boolean(session?.userId) && session.role === "admin";
+  const redirecting = isLoginPage && Boolean(session?.userId) && session?.role === "admin";
 
   useEffect(() => {
     if (redirecting) {

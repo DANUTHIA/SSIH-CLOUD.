@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
         console.error("Catalogue search query error:", error.message);
         return NextResponse.json({ error: "Catalogue search failed." }, { status: 503 });
       }
-      const rows = ((data ?? []) as { id: string }[]).sort((a, b) => (rpcIdOrder.get(a.id) ?? Infinity) - (rpcIdOrder.get(b.id) ?? Infinity));
+      const rows = ((data ?? []) as unknown as { id: string }[]).sort((a, b) => (rpcIdOrder.get(a.id) ?? Infinity) - (rpcIdOrder.get(b.id) ?? Infinity));
       const total = rows.length;
       const paged = rows.slice(offset, offset + limit);
       return NextResponse.json({

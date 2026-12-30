@@ -52,7 +52,6 @@ export async function POST(
       is_active: false,
       revoked_at: new Date().toISOString(),
       revoked_reason: reason,
-      revoked_by: result.principal.userId,
     })
     .eq("user_id", userId);
 
@@ -99,7 +98,6 @@ export async function DELETE(
       is_active: true,
       revoked_at: null,
       revoked_reason: null,
-      revoked_by: null,
     })
     .eq("user_id", userId);
 

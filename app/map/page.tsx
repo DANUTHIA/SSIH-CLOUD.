@@ -231,7 +231,17 @@ function MapContent() {
 // Next.js requires useSearchParams to be wrapped in a Suspense boundary
 export default function MapPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-white">Loading Map Engine...</div>}>
+    <Suspense fallback={<WorkspaceShell compact aria-busy="true">
+      <main className="min-h-[calc(100vh-4rem)] bg-[#F7F4EC] px-4 py-5 sm:px-6 lg:px-8" aria-hidden="true">
+        <div className="mx-auto grid max-w-[1400px] gap-5">
+          <div className="min-h-[420px] border border-[#1E7A55]/20 bg-[#F7F4EC] p-5">
+            <div className="h-4 w-2/3 animate-pulse bg-[#1E7A55]/15" />
+            <div className="mt-3 h-3 w-1/3 animate-pulse bg-[#1E7A55]/10" />
+            <div className="mt-8 h-64 animate-pulse bg-[#0D3C25]/5" />
+          </div>
+        </div>
+      </main>
+    </WorkspaceShell>}>
       <MapContent />
     </Suspense>
   );

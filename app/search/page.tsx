@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef, Suspense } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -115,7 +115,7 @@ const initialFilters: SearchFilters = {
   documentType: "",
 };
 
-export default function CatalogueSearchPage() {
+function SearchPageContent() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [userId, setUserId] = useState("");
@@ -824,5 +824,20 @@ export default function CatalogueSearchPage() {
         </div>
       </main>
     </WorkspaceShell>
+  );
+}
+
+export default function CatalogueSearchPage() {
+  return (
+    <Suspense fallback={<section className="flex flex-col justify-between gap-4 border-b border-[var(--color-pin)]/20 pb-5 sm:flex-row sm:items-end">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">
+          <span className="animate-pulse" />
+        </h1>
+        <p className="mt-1 max-w-2xl animate-pulse" />
+      </div>
+    </section>}>
+      <SearchPageContent />
+    </Suspense>
   );
 }

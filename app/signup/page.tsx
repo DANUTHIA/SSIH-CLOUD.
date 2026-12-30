@@ -1374,10 +1374,15 @@ function SignUpPageContent() {
 export default function SignUpPage() {
   return (
     <Suspense fallback={
-      <main className="relative min-h-dvh overflow-hidden bg-[var(--color-cream)] text-[var(--color-ink)]">
+      <main className="relative min-h-dvh overflow-hidden bg-[var(--color-cream)] text-[var(--color-ink)]" aria-busy="true">
+        <span className="sr-only" role="status">Loading portal selection…</span>
         <div className="flex min-h-dvh items-center justify-center px-5">
-          <div className="rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 text-sm font-medium text-[var(--color-ink)]/70">
-            Loading portal selection...
+          <div className="w-full max-w-xl space-y-3 rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6" aria-hidden="true">
+            <div className="h-6 w-2/3 animate-pulse rounded bg-[var(--color-ink)]/10" />
+            <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--color-ink)]/10" />
+            <div className="h-11 w-full animate-pulse rounded bg-[var(--color-ink)]/5" />
+            <div className="h-11 w-full animate-pulse rounded bg-[var(--color-ink)]/5" />
+            <div className="h-11 w-full animate-pulse rounded bg-[var(--color-ink)]/5" />
           </div>
         </div>
       </main>
