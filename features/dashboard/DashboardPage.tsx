@@ -12,6 +12,7 @@ import DatasetCard from "./DatasetCard";
 import { loadAccessFlags } from "../../app/lib/access-flags";
 import { useDatasetBookmarks } from "./useDatasetBookmarks";
 import { Card, SkeletonCard } from "@/components/ui";
+import { EarningsSection } from "./EarningsSection";
 
 type Dataset = {
   id: string;
@@ -303,6 +304,8 @@ export default function Dashboard() {
               </Link>
             )}
           </section>
+
+          {userAccountCategory === "professional" && <EarningsSection />}
 
           <Card>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Dataset catalogue sections">
