@@ -57,15 +57,21 @@ export async function POST(request: NextRequest) {
   const institution = optionalText(body.institution, 200);
   const program = optionalText(body.program, 200);
   const studentId = optionalText(body.studentId, 120);
+  const studyYear = optionalText(body.studyYear, 60);
   const researcherEmail = optionalText(body.researcherEmail, 254);
   const fieldOfStudy = optionalText(body.fieldOfStudy, 200);
   const researcherId = optionalText(body.researcherId, 120);
+  const department = optionalText(body.department, 200);
+  const researchTopic = optionalText(body.researchTopic, 300);
   const organizationName = optionalText(body.organizationName, 200);
   const organizationType = optionalText(body.organizationType, 120);
   const organizationRegistrationNumber = optionalText(body.organizationRegistrationNumber, 120);
   const occupation = optionalText(body.occupation, 160);
   const role = optionalText(body.role, 160);
   const phone = optionalText(body.phone, 40);
+  const hqCounty = optionalText(body.hqCounty, 120);
+  const baseCounty = optionalText(body.baseCounty, 120);
+  const reasonForJoining = optionalText(body.reasonForJoining, 1000);
   const adminEmail = optionalText(body.adminEmail, 254);
   const adminAccessCode = optionalText(body.adminAccessCode, 120);
   const orgEmail = optionalText(body.orgEmail, 254);
@@ -75,12 +81,12 @@ export async function POST(request: NextRequest) {
 
   // Validate required fields per portal
   if (portal === "student") {
-    if (!fullName || !institution || !program || !studentId) {
-      return NextResponse.json({ error: "Student registration requires full name, institution, program, and student ID." }, { status: 400 });
+    if (!fullName || !institution || !program || !studentId || !phone || !occupation || !studyYear) {
+      return NextResponse.json({ error: "Student registration requires full name, institution, program, student ID, study year, phone, and occupation." }, { status: 400 });
     }
   } else if (portal === "researcher") {
-    if (!fullName || !institution || !fieldOfStudy || !researcherId || !researcherEmail) {
-      return NextResponse.json({ error: "Researcher registration requires full name, institution, field of study, researcher ID, and researcher email." }, { status: 400 });
+    if (!fullName || !institution || !fieldOfStudy || !researcherId || !researcherEmail || !phone || !occupation || !department || !researchTopic) {
+      return NextResponse.json({ error: "Researcher registration requires full name, institution, field of study, researcher ID, researcher email, department, research topic, phone, and occupation." }, { status: 400 });
     }
   } else if (portal === "professional") {
     if (!fullName || !organizationName || !organizationType || !occupation || !role || !phone) {
@@ -102,6 +108,17 @@ export async function POST(request: NextRequest) {
     if (!fullName || !organizationName || !organizationType || !organizationRegistrationNumber || !orgEmail || !role || !phone) {
       return NextResponse.json({ error: "Organization registration requires full name, organization name, type, registration number, email, role, and phone." }, { status: 400 });
     }
+  }
+
+  const invalidFields: string[] = [];
+  if (body.studyYear !== undefined && studyYear === undefined) invalidFields.push("studyYear");
+  if (body.department !== undefined && department === undefined) invalidFields.push("department");
+  if (body.researchTopic !== undefined && researchTopic === undefined) invalidFields.push("researchTopic");
+  if (body.hqCounty !== undefined && hqCounty === undefined) invalidFields.push("hqCounty");
+  if (body.baseCounty !== undefined && baseCounty === undefined) invalidFields.push("baseCounty");
+  if (body.reasonForJoining !== undefined && reasonForJoining === undefined) invalidFields.push("reasonForJoining");
+  if (invalidFields.length > 0) {
+    return NextResponse.json({ error: `One or more fields exceed the allowed length: ${invalidFields.join(", ")}.` }, { status: 400 });
   }
 
   if (!documentPath) {
@@ -129,17 +146,30 @@ export async function POST(request: NextRequest) {
     insertData.institution = institution;
     insertData.program = program;
     insertData.student_id = studentId;
+    insertData.study_year = studyYear;
+    insertData.phone = phone;
+    insertData.occupation = occupation;
+    insertData.base_county = baseCounty;
+    insertData.reason_for_joining = reasonForJoining;
   } else if (portal === "researcher") {
     insertData.institution = institution;
     insertData.field_of_study = fieldOfStudy;
     insertData.researcher_id = researcherId;
     insertData.researcher_email = researcherEmail;
+    insertData.department = department;
+    insertData.research_topic = researchTopic;
+    insertData.phone = phone;
+    insertData.occupation = occupation;
+    insertData.base_county = baseCounty;
+    insertData.reason_for_joining = reasonForJoining;
   } else if (portal === "professional") {
     insertData.organization_name = organizationName;
     insertData.organization_type = organizationType;
     insertData.occupation = occupation;
     insertData.role = role;
     insertData.phone = phone;
+    insertData.base_county = baseCounty;
+    insertData.reason_for_joining = reasonForJoining;
   } else if (portal === "administrator") {
     insertData.admin_email = adminEmail;
     insertData.admin_access_code = adminAccessCode;
@@ -150,6 +180,8 @@ export async function POST(request: NextRequest) {
     insertData.org_email = orgEmail;
     insertData.role = role;
     insertData.phone = phone;
+    insertData.hq_county = hqCounty;
+    insertData.reason_for_joining = reasonForJoining;
   }
 
   const { data, error } = await supabaseService

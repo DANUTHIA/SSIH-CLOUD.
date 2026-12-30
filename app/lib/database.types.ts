@@ -633,75 +633,108 @@ export type Database = {
       registration_applications: {
         Row: {
           admin_access_code: string | null
+          admin_email: string | null
           auth_user_id: string
+          base_county: string | null
           created_at: string
+          department: string | null
           email: string
+          field_of_study: string | null
           full_name: string
+          hq_county: string | null
           id: string
           institution: string | null
           occupation: string | null
+          org_email: string | null
           organization_name: string | null
           organization_registration_number: string | null
           organization_type: string | null
           phone: string | null
           portal: string
           program: string | null
+          reason_for_joining: string | null
+          research_topic: string | null
+          researcher_email: string | null
+          researcher_id: string | null
           review_notes: string | null
           reviewed_at: string | null
           reviewed_by: string | null
           role: string | null
           status: string
           student_id: string | null
+          study_year: string | null
           submitted_at: string
           updated_at: string
           verification_document_path: string | null
         }
         Insert: {
           admin_access_code?: string | null
+          admin_email?: string | null
           auth_user_id: string
+          base_county?: string | null
           created_at?: string
+          department?: string | null
           email: string
+          field_of_study?: string | null
           full_name: string
+          hq_county?: string | null
           id?: string
           institution?: string | null
           occupation?: string | null
+          org_email?: string | null
           organization_name?: string | null
           organization_registration_number?: string | null
           organization_type?: string | null
           phone?: string | null
           portal: string
           program?: string | null
+          reason_for_joining?: string | null
+          research_topic?: string | null
+          researcher_email?: string | null
+          researcher_id?: string | null
           review_notes?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           role?: string | null
           status?: string
           student_id?: string | null
+          study_year?: string | null
           submitted_at?: string
           updated_at?: string
           verification_document_path?: string | null
         }
         Update: {
           admin_access_code?: string | null
+          admin_email?: string | null
           auth_user_id?: string
+          base_county?: string | null
           created_at?: string
+          department?: string | null
           email?: string
+          field_of_study?: string | null
           full_name?: string
+          hq_county?: string | null
           id?: string
           institution?: string | null
           occupation?: string | null
+          org_email?: string | null
           organization_name?: string | null
           organization_registration_number?: string | null
           organization_type?: string | null
           phone?: string | null
           portal?: string
           program?: string | null
+          reason_for_joining?: string | null
+          research_topic?: string | null
+          researcher_email?: string | null
+          researcher_id?: string | null
           review_notes?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
           role?: string | null
           status?: string
           student_id?: string | null
+          study_year?: string | null
           submitted_at?: string
           updated_at?: string
           verification_document_path?: string | null

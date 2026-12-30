@@ -15,8 +15,12 @@ type StudentFormState = {
   studentEmail: string;
   program: string;
   studentId: string;
+  studyYear: string;
+  phone: string;
+  occupation: string;
+  baseCounty: string;
+  reasonForJoining: string;
   password: string;
-  confirmPassword: string;
 };
 
 type ResearcherFormState = {
@@ -25,8 +29,13 @@ type ResearcherFormState = {
   researcherEmail: string;
   fieldOfStudy: string;
   researcherId: string;
+  department: string;
+  researchTopic: string;
+  phone: string;
+  occupation: string;
+  baseCounty: string;
+  reasonForJoining: string;
   password: string;
-  confirmPassword: string;
 };
 
 type ProfessionalFormState = {
@@ -37,8 +46,9 @@ type ProfessionalFormState = {
   professionalEmail: string;
   phone: string;
   role: string;
+  baseCounty: string;
+  reasonForJoining: string;
   password: string;
-  confirmPassword: string;
 };
 
 type AdministratorFormState = {
@@ -57,8 +67,9 @@ type OrganizationFormState = {
   orgEmail: string;
   phone: string;
   role: string;
+  hqCounty: string;
+  reasonForJoining: string;
   password: string;
-  confirmPassword: string;
 };
 
 const studentDefaults: StudentFormState = {
@@ -67,8 +78,12 @@ const studentDefaults: StudentFormState = {
   studentEmail: "",
   program: "",
   studentId: "",
+  studyYear: "",
+  phone: "",
+  occupation: "",
+  baseCounty: "",
+  reasonForJoining: "",
   password: "",
-  confirmPassword: "",
 };
 
 const researcherDefaults: ResearcherFormState = {
@@ -77,8 +92,13 @@ const researcherDefaults: ResearcherFormState = {
   researcherEmail: "",
   fieldOfStudy: "",
   researcherId: "",
+  department: "",
+  researchTopic: "",
+  phone: "",
+  occupation: "",
+  baseCounty: "",
+  reasonForJoining: "",
   password: "",
-  confirmPassword: "",
 };
 
 const professionalDefaults: ProfessionalFormState = {
@@ -89,8 +109,9 @@ const professionalDefaults: ProfessionalFormState = {
   professionalEmail: "",
   phone: "",
   role: "",
+  baseCounty: "",
+  reasonForJoining: "",
   password: "",
-  confirmPassword: "",
 };
 
 const administratorDefaults: AdministratorFormState = {
@@ -109,8 +130,9 @@ const organizationDefaults: OrganizationFormState = {
   orgEmail: "",
   phone: "",
   role: "",
+  hqCounty: "",
+  reasonForJoining: "",
   password: "",
-  confirmPassword: "",
 };
 
 function validatePasswordStrength(password: string): string | null {
@@ -139,6 +161,10 @@ export default function SignUpPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [rateLimitUntil, setRateLimitUntil] = useState<number | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [showStudentPassword, setShowStudentPassword] = useState(false);
+  const [showResearcherPassword, setShowResearcherPassword] = useState(false);
+  const [showProfessionalPassword, setShowProfessionalPassword] = useState(false);
+  const [showOrganizationPassword, setShowOrganizationPassword] = useState(false);
 
   useEffect(() => {
     if (rateLimitUntil === null) return;
@@ -212,8 +238,8 @@ export default function SignUpPage() {
     setSuccess(
       `Your ${portalLabel} account was created. Check ${email} and confirm your email address. The confirmation link will return you here to finish registration and submit it for review.`,
     );
-    setStudentForm((current) => ({ ...current, password: "", confirmPassword: "" }));
-    setProfessionalForm((current) => ({ ...current, password: "", confirmPassword: "" }));
+    setStudentForm((current) => ({ ...current, password: "" }));
+    setProfessionalForm((current) => ({ ...current, password: "" }));
   };
 
   const handleStudentSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -235,9 +261,6 @@ export default function SignUpPage() {
 
       const passwordError = validatePasswordStrength(studentForm.password);
       if (passwordError) throw new Error(passwordError);
-      if (studentForm.password !== studentForm.confirmPassword) {
-        throw new Error("Passwords do not match.");
-      }
 
       if (!termsAccepted) {
         throw new Error("You must accept the Terms and Conditions to register.");
@@ -250,6 +273,11 @@ export default function SignUpPage() {
         institution: studentForm.institution.trim(),
         program: studentForm.program.trim(),
         student_id: studentForm.studentId.trim(),
+        study_year: studentForm.studyYear.trim(),
+        phone: studentForm.phone.trim(),
+        occupation: studentForm.occupation.trim(),
+        base_county: studentForm.baseCounty.trim(),
+        reason_for_joining: studentForm.reasonForJoining.trim(),
         terms_accepted: "true",
         terms_accepted_at: new Date().toISOString(),
       }, "student");
@@ -280,9 +308,6 @@ export default function SignUpPage() {
 
       const passwordError = validatePasswordStrength(researcherForm.password);
       if (passwordError) throw new Error(passwordError);
-      if (researcherForm.password !== researcherForm.confirmPassword) {
-        throw new Error("Passwords do not match.");
-      }
 
       if (!termsAccepted) {
         throw new Error("You must accept the Terms and Conditions to register.");
@@ -295,6 +320,12 @@ export default function SignUpPage() {
         institution: researcherForm.institution.trim(),
         field_of_study: researcherForm.fieldOfStudy.trim(),
         researcher_id: researcherForm.researcherId.trim(),
+        department: researcherForm.department.trim(),
+        research_topic: researcherForm.researchTopic.trim(),
+        phone: researcherForm.phone.trim(),
+        occupation: researcherForm.occupation.trim(),
+        base_county: researcherForm.baseCounty.trim(),
+        reason_for_joining: researcherForm.reasonForJoining.trim(),
         terms_accepted: "true",
         terms_accepted_at: new Date().toISOString(),
       }, "researcher");
@@ -325,9 +356,6 @@ export default function SignUpPage() {
 
       const passwordError = validatePasswordStrength(professionalForm.password);
       if (passwordError) throw new Error(passwordError);
-      if (professionalForm.password !== professionalForm.confirmPassword) {
-        throw new Error("Passwords do not match.");
-      }
 
       if (!termsAccepted) {
         throw new Error("You must accept the Terms and Conditions to register.");
@@ -342,6 +370,8 @@ export default function SignUpPage() {
         organization_type: professionalForm.organizationType.trim(),
         role: professionalForm.role.trim(),
         phone: professionalForm.phone.trim(),
+        base_county: professionalForm.baseCounty.trim(),
+        reason_for_joining: professionalForm.reasonForJoining.trim(),
         terms_accepted: "true",
         terms_accepted_at: new Date().toISOString(),
       }, "professional");
@@ -415,9 +445,6 @@ export default function SignUpPage() {
 
       const passwordError = validatePasswordStrength(organizationForm.password);
       if (passwordError) throw new Error(passwordError);
-      if (organizationForm.password !== organizationForm.confirmPassword) {
-        throw new Error("Passwords do not match.");
-      }
 
       if (!termsAccepted) {
         throw new Error("You must accept the Terms and Conditions to register.");
@@ -432,6 +459,8 @@ export default function SignUpPage() {
         organization_registration_number: organizationForm.organizationRegistrationNumber.trim(),
         role: organizationForm.role.trim(),
         phone: organizationForm.phone.trim(),
+        hq_county: organizationForm.hqCounty.trim(),
+        reason_for_joining: organizationForm.reasonForJoining.trim(),
         terms_accepted: "true",
         terms_accepted_at: new Date().toISOString(),
       }, "organization");
@@ -705,35 +734,100 @@ export default function SignUpPage() {
                   <span id={`${inputId("studentId")}-hint`} className="sr-only">Enter your student ID or registration number</span>
                 </label>
 
-                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Password
+                <label htmlFor={inputId("studyYear")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Year of study
                   <input
-                    id={inputId("password")}
-                    type="password"
-                    value={studentForm.password}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("password", event.target.value)}
+                    id={inputId("studyYear")}
+                    type="text"
+                    value={studentForm.studyYear}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("studyYear", event.target.value)}
                     className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Create a password"
-                    aria-describedby={`${inputId("password")}-hint`}
-                    autoComplete="new-password"
+                    placeholder="Year 3"
+                    aria-describedby={`${inputId("studyYear")}-hint`}
                   />
-                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                  <span id={`${inputId("studyYear")}-hint`} className="sr-only">Enter your year of study</span>
                 </label>
 
-                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Confirm password
+                <label htmlFor={inputId("phone")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Phone number
                   <input
-                    id={inputId("confirmPassword")}
-                    type="password"
-                    value={studentForm.confirmPassword}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("confirmPassword", event.target.value)}
+                    id={inputId("phone")}
+                    type="tel"
+                    value={studentForm.phone}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("phone", event.target.value)}
                     className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Repeat password"
-                    aria-describedby={`${inputId("confirmPassword")}-hint`}
-                    autoComplete="new-password"
+                    placeholder="+254 712 345 678"
+                    aria-describedby={`${inputId("phone")}-hint`}
                   />
-                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
+                  <span id={`${inputId("phone")}-hint`} className="sr-only">Enter your phone number</span>
                 </label>
+
+                <label htmlFor={inputId("occupation")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Occupation
+                  <input
+                    id={inputId("occupation")}
+                    type="text"
+                    value={studentForm.occupation}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("occupation", event.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Student"
+                    aria-describedby={`${inputId("occupation")}-hint`}
+                  />
+                  <span id={`${inputId("occupation")}-hint`} className="sr-only">Enter your occupation</span>
+                </label>
+
+                <label htmlFor={inputId("baseCounty")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Base county (optional)
+                  <input
+                    id={inputId("baseCounty")}
+                    type="text"
+                    value={studentForm.baseCounty}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("baseCounty", event.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Nairobi"
+                    aria-describedby={`${inputId("baseCounty")}-hint`}
+                  />
+                  <span id={`${inputId("baseCounty")}-hint`} className="sr-only">Enter your base county</span>
+                </label>
+
+                <label htmlFor={inputId("reasonForJoining")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
+                  Reason for joining (optional)
+                  <textarea
+                    id={inputId("reasonForJoining")}
+                    value={studentForm.reasonForJoining}
+                    onChange={(event: ChangeEvent<HTMLTextAreaElement>) => handleStudentChange("reasonForJoining", event.target.value)}
+                    className="mt-1.5 h-20 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Tell us how you plan to use the platform"
+                    aria-describedby={`${inputId("reasonForJoining")}-hint`}
+                  />
+                  <span id={`${inputId("reasonForJoining")}-hint`} className="sr-only">Enter your reason for joining</span>
+                </label>
+
+                <div className="relative sm:col-span-2">
+                  <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                    Password
+                    <input
+                      id={inputId("password")}
+                      type={showStudentPassword ? "text" : "password"}
+                      value={studentForm.password}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => handleStudentChange("password", event.target.value)}
+                      className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] pl-3 pr-14 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                      placeholder="Create a password"
+                      aria-describedby={`${inputId("password")}-hint`}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowStudentPassword((current) => !current)}
+                    aria-label={showStudentPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showStudentPassword}
+                    className="absolute right-2 top-[30px] flex h-8 items-center rounded px-2 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+                  >
+                    {showStudentPassword ? "Hide" : "Show"}
+                  </button>
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                </div>
 
                 <p id={`${inputId("proof-hint")}`} className="text-sm text-[var(--color-ink)]/60 sm:col-span-2">After confirming your email, you can attach your student ID or enrollment proof before submitting your application for review.</p>
 
@@ -844,35 +938,114 @@ export default function SignUpPage() {
                   <span id={`${inputId("researcherId")}-hint`} className="sr-only">Enter your researcher ID or staff number</span>
                 </label>
 
-                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Password
+                <label htmlFor={inputId("department")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Department
                   <input
-                    id={inputId("password")}
-                    type="password"
-                    value={researcherForm.password}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("password", event.target.value)}
+                    id={inputId("department")}
+                    type="text"
+                    value={researcherForm.department}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("department", event.target.value)}
                     className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Create a password"
-                    aria-describedby={`${inputId("password")}-hint`}
-                    autoComplete="new-password"
+                    placeholder="Epidemiology"
+                    aria-describedby={`${inputId("department")}-hint`}
                   />
-                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                  <span id={`${inputId("department")}-hint`} className="sr-only">Enter your department</span>
                 </label>
 
-                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Confirm password
+                <label htmlFor={inputId("researchTopic")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Research topic
                   <input
-                    id={inputId("confirmPassword")}
-                    type="password"
-                    value={researcherForm.confirmPassword}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("confirmPassword", event.target.value)}
+                    id={inputId("researchTopic")}
+                    type="text"
+                    value={researcherForm.researchTopic}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("researchTopic", event.target.value)}
                     className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Repeat password"
-                    aria-describedby={`${inputId("confirmPassword")}-hint`}
-                    autoComplete="new-password"
+                    placeholder="Spatial data quality"
+                    aria-describedby={`${inputId("researchTopic")}-hint`}
                   />
-                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
+                  <span id={`${inputId("researchTopic")}-hint`} className="sr-only">Enter your research topic</span>
                 </label>
+
+                <label htmlFor={inputId("phone")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Phone number
+                  <input
+                    id={inputId("phone")}
+                    type="tel"
+                    value={researcherForm.phone}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("phone", event.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="+254 712 345 678"
+                    aria-describedby={`${inputId("phone")}-hint`}
+                  />
+                  <span id={`${inputId("phone")}-hint`} className="sr-only">Enter your phone number</span>
+                </label>
+
+                <label htmlFor={inputId("occupation")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Occupation
+                  <input
+                    id={inputId("occupation")}
+                    type="text"
+                    value={researcherForm.occupation}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("occupation", event.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Researcher"
+                    aria-describedby={`${inputId("occupation")}-hint`}
+                  />
+                  <span id={`${inputId("occupation")}-hint`} className="sr-only">Enter your occupation</span>
+                </label>
+
+                <label htmlFor={inputId("baseCounty")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Base county (optional)
+                  <input
+                    id={inputId("baseCounty")}
+                    type="text"
+                    value={researcherForm.baseCounty}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("baseCounty", event.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Nairobi"
+                    aria-describedby={`${inputId("baseCounty")}-hint`}
+                  />
+                  <span id={`${inputId("baseCounty")}-hint`} className="sr-only">Enter your base county</span>
+                </label>
+
+                <label htmlFor={inputId("reasonForJoining")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
+                  Reason for joining (optional)
+                  <textarea
+                    id={inputId("reasonForJoining")}
+                    value={researcherForm.reasonForJoining}
+                    onChange={(event: ChangeEvent<HTMLTextAreaElement>) => handleResearcherChange("reasonForJoining", event.target.value)}
+                    className="mt-1.5 h-20 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Tell us how you plan to use the platform"
+                    aria-describedby={`${inputId("reasonForJoining")}-hint`}
+                  />
+                  <span id={`${inputId("reasonForJoining")}-hint`} className="sr-only">Enter your reason for joining</span>
+                </label>
+
+                <div className="relative sm:col-span-2">
+                  <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                    Password
+                    <input
+                      id={inputId("password")}
+                      type={showResearcherPassword ? "text" : "password"}
+                      value={researcherForm.password}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => handleResearcherChange("password", event.target.value)}
+                      className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] pl-3 pr-14 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                      placeholder="Create a password"
+                      aria-describedby={`${inputId("password")}-hint`}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowResearcherPassword((current) => !current)}
+                    aria-label={showResearcherPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showResearcherPassword}
+                    className="absolute right-2 top-[30px] flex h-8 items-center rounded px-2 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+                  >
+                    {showResearcherPassword ? "Hide" : "Show"}
+                  </button>
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                </div>
 
                 <p id={`${inputId("proof-hint")}`} className="text-sm text-[var(--color-ink)]/60 sm:col-span-2">After confirming your email, you can attach your institutional ID or research appointment letter before submitting your application for review.</p>
 
@@ -1016,35 +1189,58 @@ export default function SignUpPage() {
                   <span id={`${inputId("phone")}-hint`} className="sr-only">Enter your primary contact number</span>
                 </label>
 
-                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Password
+                <label htmlFor={inputId("baseCounty")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                  Base county (optional)
                   <input
-                    id={inputId("password")}
-                    type="password"
-                    value={professionalForm.password}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("password", event.target.value)}
+                    id={inputId("baseCounty")}
+                    type="text"
+                    value={professionalForm.baseCounty}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("baseCounty", event.target.value)}
                     className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Create a password"
-                    aria-describedby={`${inputId("password")}-hint`}
-                    autoComplete="new-password"
+                    placeholder="Nairobi"
+                    aria-describedby={`${inputId("baseCounty")}-hint`}
                   />
-                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                  <span id={`${inputId("baseCounty")}-hint`} className="sr-only">Enter your base county</span>
                 </label>
 
-                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Confirm password
-                  <input
-                    id={inputId("confirmPassword")}
-                    type="password"
-                    value={professionalForm.confirmPassword}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("confirmPassword", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Repeat password"
-                    aria-describedby={`${inputId("confirmPassword")}-hint`}
-                    autoComplete="new-password"
+                <label htmlFor={inputId("reasonForJoining")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
+                  Reason for joining (optional)
+                  <textarea
+                    id={inputId("reasonForJoining")}
+                    value={professionalForm.reasonForJoining}
+                    onChange={(event: ChangeEvent<HTMLTextAreaElement>) => handleProfessionalChange("reasonForJoining", event.target.value)}
+                    className="mt-1.5 h-20 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Tell us how you plan to use the platform"
+                    aria-describedby={`${inputId("reasonForJoining")}-hint`}
                   />
-                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
+                  <span id={`${inputId("reasonForJoining")}-hint`} className="sr-only">Enter your reason for joining</span>
                 </label>
+
+                <div className="relative sm:col-span-2">
+                  <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                    Password
+                    <input
+                      id={inputId("password")}
+                      type={showProfessionalPassword ? "text" : "password"}
+                      value={professionalForm.password}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => handleProfessionalChange("password", event.target.value)}
+                      className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] pl-3 pr-14 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                      placeholder="Create a password"
+                      aria-describedby={`${inputId("password")}-hint`}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowProfessionalPassword((current) => !current)}
+                    aria-label={showProfessionalPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showProfessionalPassword}
+                    className="absolute right-2 top-[30px] flex h-8 items-center rounded px-2 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+                  >
+                    {showProfessionalPassword ? "Hide" : "Show"}
+                  </button>
+                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
+                </div>
 
                 <p id={`${inputId("proof-hint")}`} className="text-sm text-[var(--color-ink)]/60 sm:col-span-2">After confirming your email, you can attach professional credentials before submitting your application for review.</p>
 
@@ -1197,7 +1393,7 @@ export default function SignUpPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label htmlFor={inputId("fullName")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
-                  Full name
+                  Contact person
                   <input
                     id={inputId("fullName")}
                     type="text"
@@ -1207,7 +1403,7 @@ export default function SignUpPage() {
                     placeholder="Jane Wanjiku"
                     aria-describedby={`${inputId("fullName")}-hint`}
                   />
-                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter your full legal name</span>
+                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter the contact person&apos;s full legal name</span>
                 </label>
 
                 <label htmlFor={inputId("organizationName")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
@@ -1245,18 +1441,31 @@ export default function SignUpPage() {
                   <span id={`${inputId("organizationType")}-hint`} className="sr-only">Select your organisation type</span>
                 </label>
 
-                <label htmlFor={inputId("organizationRegistrationNumber")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  {isNgoTab ? "NGO registration number" : "Registration / incorporation number"}
+                <label htmlFor={inputId("hqCounty")} className="block text-xs font-semibold text-[var(--color-ink)]/70 hq-county">
+                  HQ county (optional)
                   <input
-                    id={inputId("organizationRegistrationNumber")}
+                    id={inputId("hqCounty")}
                     type="text"
-                    value={organizationForm.organizationRegistrationNumber}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("organizationRegistrationNumber", event.target.value)}
+                    value={organizationForm.hqCounty}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("hqCounty", event.target.value)}
                     className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="OP.218/051/2024"
-                    aria-describedby={`${inputId("organizationRegistrationNumber")}-hint`}
+                    placeholder="Nairobi"
+                    aria-describedby={`${inputId("hqCounty")}-hint`}
                   />
-                  <span id={`${inputId("organizationRegistrationNumber")}-hint`} className="sr-only">{isNgoTab ? "Enter your NGO registration number" : "Enter your organisation registration number"}</span>
+                  <span id={`${inputId("hqCounty")}-hint`} className="sr-only">Enter your HQ county</span>
+                </label>
+
+                <label htmlFor={inputId("reasonForJoining")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
+                  Reason for joining (optional)
+                  <textarea
+                    id={inputId("reasonForJoining")}
+                    value={organizationForm.reasonForJoining}
+                    onChange={(event: ChangeEvent<HTMLTextAreaElement>) => handleOrganizationChange("reasonForJoining", event.target.value)}
+                    className="mt-1.5 h-20 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                    placeholder="Tell us how your organisation plans to use the platform"
+                    aria-describedby={`${inputId("reasonForJoining")}-hint`}
+                  />
+                  <span id={`${inputId("reasonForJoining")}-hint`} className="sr-only">Enter your reason for joining</span>
                 </label>
 
                 <label htmlFor={inputId("orgEmail")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
@@ -1287,49 +1496,31 @@ export default function SignUpPage() {
                   <span id={`${inputId("phone")}-hint`} className="sr-only">Enter your primary contact number</span>
                 </label>
 
-                <label htmlFor={inputId("role")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Role in organisation
-                  <input
-                    id={inputId("role")}
-                    type="text"
-                    value={organizationForm.role}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("role", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="GIS Coordinator"
-                    aria-describedby={`${inputId("role")}-hint`}
-                  />
-                  <span id={`${inputId("role")}-hint`} className="sr-only">Enter your role in the organisation</span>
-                </label>
-
-                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Password
-                  <input
-                    id={inputId("password")}
-                    type="password"
-                    value={organizationForm.password}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("password", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Create a password"
-                    aria-describedby={`${inputId("password")}-hint`}
-                    autoComplete="new-password"
-                  />
+                <div className="relative sm:col-span-2">
+                  <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
+                    Password
+                    <input
+                      id={inputId("password")}
+                      type={showOrganizationPassword ? "text" : "password"}
+                      value={organizationForm.password}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("password", event.target.value)}
+                      className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] pl-3 pr-14 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                      placeholder="Create a password"
+                      aria-describedby={`${inputId("password")}-hint`}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowOrganizationPassword((current) => !current)}
+                    aria-label={showOrganizationPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showOrganizationPassword}
+                    className="absolute right-2 top-[30px] flex h-8 items-center rounded px-2 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-ink)]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+                  >
+                    {showOrganizationPassword ? "Hide" : "Show"}
+                  </button>
                   <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
-                </label>
-
-                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Confirm password
-                  <input
-                    id={inputId("confirmPassword")}
-                    type="password"
-                    value={organizationForm.confirmPassword}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleOrganizationChange("confirmPassword", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Repeat password"
-                    aria-describedby={`${inputId("confirmPassword")}-hint`}
-                    autoComplete="new-password"
-                  />
-                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
-                </label>
+                </div>
 
                 <p id={`${inputId("proof-hint")}`} className="text-sm text-[var(--color-ink)]/60 sm:col-span-2">After confirming your email, you can attach your organisation registration certificate before submitting your application for review.</p>
 

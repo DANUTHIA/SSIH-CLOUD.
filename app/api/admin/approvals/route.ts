@@ -7,7 +7,7 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await result.supabase
     .from("registration_applications")
-    .select("id, auth_user_id, portal, email, full_name, organization_name, organization_type, occupation, status, review_notes, submitted_at, verification_document_path")
+    .select("id, auth_user_id, portal, email, full_name, organization_name, organization_type, occupation, phone, study_year, department, field_of_study, research_topic, researcher_id, student_id, organization_registration_number, hq_county, base_county, reason_for_joining, admin_email, status, review_notes, submitted_at, verification_document_path")
     .eq("status", "pending")
     .order("submitted_at", { ascending: true })
     .limit(100);

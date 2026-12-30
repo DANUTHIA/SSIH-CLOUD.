@@ -64,12 +64,27 @@ export default function AdminApprovals() {
           <Card key={app.id} className="bg-[var(--color-surface)]">
             <CardHeader
               title={app.full_name}
-              badge={<Badge variant="info" size="sm">{app.portal === "student" ? "Student" : "Professional / Organisation"}</Badge>}
+              badge={<Badge variant="info" size="sm">{app.portal === "student" ? "Student" : app.portal === "researcher" ? "Researcher" : "Professional / Organisation"}</Badge>}
             />
             <CardMeta>
               <CardMetaItem label="Email" value={app.email} />
-              {app.organization_name && <CardMetaItem label="Organization" value={`${app.organization_name} (${app.organization_type ?? "—"})`} />}
+              {app.portal === "student" && app.institution && <CardMetaItem label="Institution" value={app.institution} />}
+              {app.portal === "student" && app.program && <CardMetaItem label="Program" value={app.program} />}
+              {app.portal === "student" && app.student_id && <CardMetaItem label="Student ID" value={app.student_id} />}
+              {app.portal === "student" && app.study_year && <CardMetaItem label="Year of study" value={app.study_year} />}
+              {app.portal === "researcher" && app.institution && <CardMetaItem label="Institution" value={app.institution} />}
+              {app.portal === "researcher" && app.field_of_study && <CardMetaItem label="Field of study" value={app.field_of_study} />}
+              {app.portal === "researcher" && app.researcher_id && <CardMetaItem label="Researcher ID" value={app.researcher_id} />}
+              {app.portal === "researcher" && app.department && <CardMetaItem label="Department" value={app.department} />}
+              {app.portal === "researcher" && app.research_topic && <CardMetaItem label="Research topic" value={app.research_topic} />}
+              {(app.portal === "professional" || app.portal === "organization") && app.organization_name && <CardMetaItem label="Organization" value={`${app.organization_name} (${app.organization_type ?? "—"})`} />}
+              {app.portal === "organization" && app.organization_registration_number && <CardMetaItem label="Registration number" value={app.organization_registration_number} />}
               {app.occupation && <CardMetaItem label="Occupation" value={app.occupation} />}
+              {app.role && <CardMetaItem label="Role" value={app.role} />}
+              {app.phone && <CardMetaItem label="Phone" value={app.phone} />}
+              {app.base_county && <CardMetaItem label="Base county" value={app.base_county} />}
+              {app.hq_county && <CardMetaItem label="HQ county" value={app.hq_county} />}
+              {app.reason_for_joining && <CardMetaItem label="Reason for joining" value={app.reason_for_joining} />}
               <CardMetaItem label="Submitted" value={new Date(app.submitted_at).toLocaleString()} />
             </CardMeta>
 

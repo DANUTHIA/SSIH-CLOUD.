@@ -11,9 +11,12 @@ type RegistrationProfile = {
   institution: string;
   program: string;
   studentId: string;
+  studyYear: string;
   researcherId: string;
   fieldOfStudy: string;
   researcherEmail: string;
+  department: string;
+  researchTopic: string;
   organizationName: string;
   organizationType: string;
   organizationRegistrationNumber: string;
@@ -21,6 +24,9 @@ type RegistrationProfile = {
   occupation: string;
   role: string;
   phone: string;
+  hqCounty: string;
+  baseCounty: string;
+  reasonForJoining: string;
   adminEmail: string;
   adminAccessCode: string;
 };
@@ -30,9 +36,12 @@ const emptyProfile: RegistrationProfile = {
   institution: "",
   program: "",
   studentId: "",
+  studyYear: "",
   researcherId: "",
   fieldOfStudy: "",
   researcherEmail: "",
+  department: "",
+  researchTopic: "",
   organizationName: "",
   organizationType: "",
   organizationRegistrationNumber: "",
@@ -40,6 +49,9 @@ const emptyProfile: RegistrationProfile = {
   occupation: "",
   role: "",
   phone: "",
+  hqCounty: "",
+  baseCounty: "",
+  reasonForJoining: "",
   adminEmail: "",
   adminAccessCode: "",
 };
@@ -92,11 +104,24 @@ export default function AuthOnboardingPage() {
         institution: typeof user.user_metadata.institution === "string" ? user.user_metadata.institution : "",
         program: typeof user.user_metadata.program === "string" ? user.user_metadata.program : "",
         studentId: typeof user.user_metadata.student_id === "string" ? user.user_metadata.student_id : "",
+        studyYear: typeof user.user_metadata.study_year === "string" ? user.user_metadata.study_year : "",
+        researcherId: typeof user.user_metadata.researcher_id === "string" ? user.user_metadata.researcher_id : "",
+        fieldOfStudy: typeof user.user_metadata.field_of_study === "string" ? user.user_metadata.field_of_study : "",
+        researcherEmail: typeof user.user_metadata.researcher_email === "string" ? user.user_metadata.researcher_email : "",
+        department: typeof user.user_metadata.department === "string" ? user.user_metadata.department : "",
+        researchTopic: typeof user.user_metadata.research_topic === "string" ? user.user_metadata.research_topic : "",
         organizationName: typeof user.user_metadata.organization_name === "string" ? user.user_metadata.organization_name : "",
         organizationType: typeof user.user_metadata.organization_type === "string" ? user.user_metadata.organization_type : "",
+        organizationRegistrationNumber: typeof user.user_metadata.organization_registration_number === "string" ? user.user_metadata.organization_registration_number : "",
+        orgEmail: typeof user.user_metadata.org_email === "string" ? user.user_metadata.org_email : "",
         occupation: typeof user.user_metadata.occupation === "string" ? user.user_metadata.occupation : "",
         role: typeof user.user_metadata.role === "string" ? user.user_metadata.role : "",
         phone: typeof user.user_metadata.phone === "string" ? user.user_metadata.phone : "",
+        hqCounty: typeof user.user_metadata.hq_county === "string" ? user.user_metadata.hq_county : "",
+        baseCounty: typeof user.user_metadata.base_county === "string" ? user.user_metadata.base_county : "",
+        reasonForJoining: typeof user.user_metadata.reason_for_joining === "string" ? user.user_metadata.reason_for_joining : "",
+        adminEmail: typeof user.user_metadata.admin_email === "string" ? user.user_metadata.admin_email : "",
+        adminAccessCode: typeof user.user_metadata.admin_access_code === "string" ? user.user_metadata.admin_access_code : "",
       }));
       setIsLoading(false);
     };
@@ -250,7 +275,7 @@ export default function AuthOnboardingPage() {
 
         <form onSubmit={submitApplication} className="mt-5 space-y-4">
           <label className="block text-sm font-semibold">
-            Full name
+            {portal === "organization" ? "Contact person" : "Full name"}
             <input
               required
               minLength={2}
@@ -275,6 +300,26 @@ export default function AuthOnboardingPage() {
                 Student identity / registration number
                 <input maxLength={120} value={profile.studentId} onChange={(event) => updateProfile("studentId", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
               </label>
+              <label className="block text-sm font-semibold">
+                Year of study
+                <input maxLength={60} value={profile.studyYear} onChange={(event) => updateProfile("studyYear", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Phone number
+                <input type="tel" maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Occupation
+                <input maxLength={160} value={profile.occupation} onChange={(event) => updateProfile("occupation", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Base county (optional)
+                <input maxLength={120} value={profile.baseCounty} onChange={(event) => updateProfile("baseCounty", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Reason for joining (optional)
+                <textarea maxLength={1000} value={profile.reasonForJoining} onChange={(event) => updateProfile("reasonForJoining", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-20 font-normal" />
+              </label>
             </>
           ) : portal === "researcher" ? (
             <>
@@ -293,6 +338,30 @@ export default function AuthOnboardingPage() {
               <label className="block text-sm font-semibold">
                 Researcher email
                 <input type="email" maxLength={254} value={profile.researcherEmail} onChange={(event) => updateProfile("researcherEmail", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Department
+                <input maxLength={200} value={profile.department} onChange={(event) => updateProfile("department", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Research topic
+                <input maxLength={300} value={profile.researchTopic} onChange={(event) => updateProfile("researchTopic", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Phone number
+                <input type="tel" maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Occupation
+                <input maxLength={160} value={profile.occupation} onChange={(event) => updateProfile("occupation", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Base county (optional)
+                <input maxLength={120} value={profile.baseCounty} onChange={(event) => updateProfile("baseCounty", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Reason for joining (optional)
+                <textarea maxLength={1000} value={profile.reasonForJoining} onChange={(event) => updateProfile("reasonForJoining", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-20 font-normal" />
               </label>
             </>
           ) : portal === "professional" ? (
@@ -316,6 +385,14 @@ export default function AuthOnboardingPage() {
               <label className="block text-sm font-semibold">
                 Phone
                 <input maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Base county (optional)
+                <input maxLength={120} value={profile.baseCounty} onChange={(event) => updateProfile("baseCounty", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Reason for joining (optional)
+                <textarea maxLength={1000} value={profile.reasonForJoining} onChange={(event) => updateProfile("reasonForJoining", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-20 font-normal" />
               </label>
             </>
           ) : portal === "administrator" ? (
@@ -355,6 +432,14 @@ export default function AuthOnboardingPage() {
               <label className="block text-sm font-semibold">
                 Phone
                 <input maxLength={40} value={profile.phone} onChange={(event) => updateProfile("phone", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                HQ county (optional)
+                <input maxLength={120} value={profile.hqCounty} onChange={(event) => updateProfile("hqCounty", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
+              </label>
+              <label className="block text-sm font-semibold">
+                Reason for joining (optional)
+                <textarea maxLength={1000} value={profile.reasonForJoining} onChange={(event) => updateProfile("reasonForJoining", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-20 font-normal" />
               </label>
             </>
           )}
