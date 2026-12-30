@@ -5,7 +5,7 @@ import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hasVerifiedEmail, supabase } from "../../lib/supabase";
 
-type Portal = "student" | "researcher" | "professional" | "administrator" | "organization";
+type Portal = "student" | "researcher" | "professional" | "organization";
 type RegistrationProfile = {
   fullName: string;
   institution: string;
@@ -27,8 +27,6 @@ type RegistrationProfile = {
   hqCounty: string;
   baseCounty: string;
   reasonForJoining: string;
-  adminEmail: string;
-  adminAccessCode: string;
 };
 
 const emptyProfile: RegistrationProfile = {
@@ -52,8 +50,6 @@ const emptyProfile: RegistrationProfile = {
   hqCounty: "",
   baseCounty: "",
   reasonForJoining: "",
-  adminEmail: "",
-  adminAccessCode: "",
 };
 
 export default function AuthOnboardingPage() {
@@ -95,9 +91,10 @@ export default function AuthOnboardingPage() {
       if (!active) return;
       const metadataName = user.user_metadata.full_name ?? user.user_metadata.name;
       const metadataPortal = user.user_metadata.user_type;
+      const validPortals: Portal[] = ["student", "researcher", "professional", "organization"];
       setEmail(user.email ?? "");
       setUserId(user.id);
-      setPortal((metadataPortal as Portal) ?? "student");
+      setPortal(validPortals.includes(metadataPortal as Portal) ? (metadataPortal as Portal) : "student");
       setProfile((current) => ({
         ...current,
         fullName: typeof metadataName === "string" ? metadataName : "",
@@ -120,8 +117,6 @@ export default function AuthOnboardingPage() {
         hqCounty: typeof user.user_metadata.hq_county === "string" ? user.user_metadata.hq_county : "",
         baseCounty: typeof user.user_metadata.base_county === "string" ? user.user_metadata.base_county : "",
         reasonForJoining: typeof user.user_metadata.reason_for_joining === "string" ? user.user_metadata.reason_for_joining : "",
-        adminEmail: typeof user.user_metadata.admin_email === "string" ? user.user_metadata.admin_email : "",
-        adminAccessCode: typeof user.user_metadata.admin_access_code === "string" ? user.user_metadata.admin_access_code : "",
       }));
       setIsLoading(false);
     };
@@ -261,14 +256,14 @@ export default function AuthOnboardingPage() {
         {success && <p className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]" role="status">{success}</p>}
 
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {(["student", "researcher", "professional", "administrator", "organization"] as const).map((value) => (
+          {(["student", "researcher", "professional", "organization"] as const).map((value) => (
             <button
               key={value}
               type="button"
               onClick={() => setPortal(value)}
               className={`rounded border px-3 py-2 text-sm font-semibold capitalize ${portal === value ? "border-[var(--color-ink)] bg-[var(--color-ink)] text-[var(--color-cream)]" : "border-[var(--color-pin)]/30 bg-[var(--color-surface)] text-[var(--color-ink)]/70"}`}
             >
-              {value === "student" ? "Student" : value === "researcher" ? "Researcher" : value === "professional" ? "Professional" : value === "administrator" ? "Admin" : "Organization"}
+              {value === "student" ? "Student" : value === "researcher" ? "Researcher" : value === "professional" ? "Professional" : "Organization"}
             </button>
           ))}
         </div>
@@ -394,18 +389,6 @@ export default function AuthOnboardingPage() {
                 Reason for joining (optional)
                 <textarea maxLength={1000} value={profile.reasonForJoining} onChange={(event) => updateProfile("reasonForJoining", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-20 font-normal" />
               </label>
-            </>
-          ) : portal === "administrator" ? (
-            <>
-              <label className="block text-sm font-semibold">
-                Admin email
-                <input type="email" maxLength={254} value={profile.adminEmail} onChange={(event) => updateProfile("adminEmail", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
-              </label>
-              <label className="block text-sm font-semibold">
-                Admin access code
-                <input maxLength={120} value={profile.adminAccessCode} onChange={(event) => updateProfile("adminAccessCode", event.target.value)} className="mt-1 block w-full rounded border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 py-2 h-11 font-normal" />
-              </label>
-              <p className="text-xs text-[var(--color-ink)]/50">Administrator accounts require an access code and are subject to enhanced security review.</p>
             </>
           ) : (
             <>

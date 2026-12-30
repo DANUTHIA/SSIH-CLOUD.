@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { timingSafeEqual } from "node:crypto";
 import { requireVerifiedUser } from "../../../../app/lib/auth-server";
 import { checkInMemoryRateLimit, clientIp, rateLimitResponse } from "../../../../app/lib/rate-limit";
 
-type Portal = "student" | "researcher" | "professional" | "administrator" | "organization";
+type Portal = "student" | "researcher" | "professional" | "organization";
 
 function optionalText(value: unknown, maxLength: number): string | null | undefined {
   if (value === undefined || value === null || value === "") return null;
@@ -12,13 +11,6 @@ function optionalText(value: unknown, maxLength: number): string | null | undefi
     return undefined;
   }
   return value.trim() || null;
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a, "utf8");
-  const right = Buffer.from(b, "utf8");
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
 }
 
 export async function POST(request: NextRequest) {
@@ -48,7 +40,10 @@ export async function POST(request: NextRequest) {
   }
 
   const body = payload as Record<string, unknown>;
-  const validPortals: Portal[] = ["student", "researcher", "professional", "administrator", "organization"];
+  if (body.portal === "administrator") {
+    return NextResponse.json({ error: "Administrator registration is handled through the admin portal. Public sign-up is not available for this account type.", reason: "administrator_portal_closed" }, { status: 403 });
+  }
+  const validPortals: Portal[] = ["student", "researcher", "professional", "organization"];
   if (!validPortals.includes(body.portal as Portal)) {
     return NextResponse.json({ error: "Choose a valid registration portal." }, { status: 400 });
   }
@@ -72,8 +67,6 @@ export async function POST(request: NextRequest) {
   const hqCounty = optionalText(body.hqCounty, 120);
   const baseCounty = optionalText(body.baseCounty, 120);
   const reasonForJoining = optionalText(body.reasonForJoining, 1000);
-  const adminEmail = optionalText(body.adminEmail, 254);
-  const adminAccessCode = optionalText(body.adminAccessCode, 120);
   const orgEmail = optionalText(body.orgEmail, 254);
   const documentPath = optionalText(body.verificationDocumentPath, 1024);
 
@@ -91,18 +84,6 @@ export async function POST(request: NextRequest) {
   } else if (portal === "professional") {
     if (!fullName || !organizationName || !organizationType || !occupation || !role || !phone) {
       return NextResponse.json({ error: "Professional registration requires full name, organization name, organization type, occupation, role, and phone." }, { status: 400 });
-    }
-  } else if (portal === "administrator") {
-    if (!fullName || !adminEmail || !adminAccessCode) {
-      return NextResponse.json({ error: "Administrator registration requires full name, admin email, and admin access code." }, { status: 400 });
-    }
-    const expectedAdminCode = process.env.SSIH_ADMIN_ACCESS_CODE;
-    if (!expectedAdminCode) {
-      console.error("Onboarding server misconfiguration: SSIH_ADMIN_ACCESS_CODE is not set");
-      return NextResponse.json({ error: "Administrator portal access is not configured.", reason: "admin_code_unconfigured" }, { status: 403 });
-    }
-    if (!constantTimeEqual(adminAccessCode, expectedAdminCode)) {
-      return NextResponse.json({ error: "Invalid admin access code." }, { status: 403 });
     }
   } else if (portal === "organization") {
     if (!fullName || !organizationName || !organizationType || !organizationRegistrationNumber || !orgEmail || !role || !phone) {
@@ -170,9 +151,6 @@ export async function POST(request: NextRequest) {
     insertData.phone = phone;
     insertData.base_county = baseCounty;
     insertData.reason_for_joining = reasonForJoining;
-  } else if (portal === "administrator") {
-    insertData.admin_email = adminEmail;
-    insertData.admin_access_code = adminAccessCode;
   } else if (portal === "organization") {
     insertData.organization_name = organizationName;
     insertData.organization_type = organizationType;

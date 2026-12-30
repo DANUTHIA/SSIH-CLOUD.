@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { type ChangeEvent, type FormEvent, Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../lib/supabase";
 import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 import { C2Mark } from "@/components/ui";
 
-type SignUpPath = "student" | "researcher" | "professional" | "administrator" | "organization" | "ngo";
+type SignUpPath = "student" | "researcher" | "professional" | "organization" | "ngo";
 
 type StudentFormState = {
   fullName: string;
@@ -49,14 +49,6 @@ type ProfessionalFormState = {
   baseCounty: string;
   reasonForJoining: string;
   password: string;
-};
-
-type AdministratorFormState = {
-  fullName: string;
-  adminEmail: string;
-  adminAccessCode: string;
-  password: string;
-  confirmPassword: string;
 };
 
 type OrganizationFormState = {
@@ -114,14 +106,6 @@ const professionalDefaults: ProfessionalFormState = {
   password: "",
 };
 
-const administratorDefaults: AdministratorFormState = {
-  fullName: "",
-  adminEmail: "",
-  adminAccessCode: "",
-  password: "",
-  confirmPassword: "",
-};
-
 const organizationDefaults: OrganizationFormState = {
   fullName: "",
   organizationName: "",
@@ -148,13 +132,16 @@ function validatePasswordStrength(password: string): string | null {
   return null;
 }
 
-export default function SignUpPage() {
+function SignUpPageContent() {
   const router = useRouter();
-  const [selectedPath, setSelectedPath] = useState<SignUpPath>("student");
+  const searchParams = useSearchParams();
+  const urlPortal = searchParams.get("portal");
+  const validPortals: SignUpPath[] = ["student", "researcher", "professional", "organization", "ngo"];
+  const initialPortal: SignUpPath = urlPortal && validPortals.includes(urlPortal as SignUpPath) ? (urlPortal as SignUpPath) : "student";
+  const [selectedPath, setSelectedPath] = useState<SignUpPath>(initialPortal);
   const [studentForm, setStudentForm] = useState<StudentFormState>(studentDefaults);
   const [researcherForm, setResearcherForm] = useState<ResearcherFormState>(researcherDefaults);
   const [professionalForm, setProfessionalForm] = useState<ProfessionalFormState>(professionalDefaults);
-  const [administratorForm, setAdministratorForm] = useState<AdministratorFormState>(administratorDefaults);
   const [organizationForm, setOrganizationForm] = useState<OrganizationFormState>(organizationDefaults);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -186,10 +173,6 @@ export default function SignUpPage() {
 
   const handleProfessionalChange = (field: keyof ProfessionalFormState, value: string) => {
     setProfessionalForm((current) => ({ ...current, [field]: value }));
-  };
-
-  const handleAdministratorChange = (field: keyof AdministratorFormState, value: string) => {
-    setAdministratorForm((current) => ({ ...current, [field]: value }));
   };
 
   const handleOrganizationChange = (field: keyof OrganizationFormState, value: string) => {
@@ -383,49 +366,6 @@ export default function SignUpPage() {
     }
   };
 
-  const handleAdministratorSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError("");
-    setSuccess("");
-
-    if (rateLimitUntil && Date.now() < rateLimitUntil) {
-      setError("Too many sign-up attempts. Please wait a few minutes and try again.");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      if (!supabase) {
-        throw new Error("Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
-      }
-
-      const passwordError = validatePasswordStrength(administratorForm.password);
-      if (passwordError) throw new Error(passwordError);
-      if (administratorForm.password !== administratorForm.confirmPassword) {
-        throw new Error("Passwords do not match.");
-      }
-
-      if (!termsAccepted) {
-        throw new Error("You must accept the Terms and Conditions to register.");
-      }
-
-      const email = administratorForm.adminEmail.trim().toLowerCase();
-      await submitEmailSignUp(email, administratorForm.password, {
-        full_name: administratorForm.fullName.trim(),
-        user_type: "administrator",
-        admin_access_code: administratorForm.adminAccessCode.trim(),
-        terms_accepted: "true",
-        terms_accepted_at: new Date().toISOString(),
-      }, "administrator");
-    } catch (submitError: unknown) {
-      const message = submitError instanceof Error ? submitError.message : "Unable to submit administrator registration.";
-      setError(message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleOrganizationSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
@@ -533,9 +473,6 @@ export default function SignUpPage() {
             <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3">
               <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">NGO</p>
             </div>
-            <div className="rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-3 sm:col-span-3">
-              <p className="mt-2 text-sm font-semibold text-[var(--color-ink)]">Administrator</p>
-            </div>
           </div>
         </section>
 
@@ -621,21 +558,6 @@ export default function SignUpPage() {
               }`}
             >
               NGO
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedPath === "administrator"}
-              aria-controls="administrator-panel"
-              id="administrator-tab"
-              onClick={() => setSelectedPath("administrator")}
-              className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] ${
-                selectedPath === "administrator"
-                  ? "bg-[var(--color-ink)] text-[var(--color-cream)] shadow-sm"
-                  : "text-[var(--color-ink)]/70 hover:bg-[var(--color-ink)]/5"
-              }`}
-            >
-              Administrator
             </button>
           </div>
 
@@ -1273,118 +1195,7 @@ export default function SignUpPage() {
                 {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit institutional registration"}
               </button>
             </form>
-          ) : selectedPath === "administrator" ? (
-            <form onSubmit={handleAdministratorSubmit} id="administrator-panel" role="tabpanel" aria-labelledby="administrator-tab" className="mt-6">
-              <div className="mb-4">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">Administrator registration</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Create your platform administrator account</h2>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label htmlFor={inputId("fullName")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
-                  Full name
-                  <input
-                    id={inputId("fullName")}
-                    type="text"
-                    value={administratorForm.fullName}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("fullName", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Mark Omars"
-                    aria-describedby={`${inputId("fullName")}-hint`}
-                  />
-                  <span id={`${inputId("fullName")}-hint`} className="sr-only">Enter your full legal name</span>
-                </label>
-
-                <label htmlFor={inputId("adminEmail")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
-                  Administrator email
-                  <input
-                    id={inputId("adminEmail")}
-                    type="email"
-                    value={administratorForm.adminEmail}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("adminEmail", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="admin@ssih.go.ke"
-                    aria-describedby={`${inputId("adminEmail")}-hint`}
-                  />
-                  <span id={`${inputId("adminEmail")}-hint`} className="sr-only">Enter your administrator email address</span>
-                </label>
-
-                <label htmlFor={inputId("adminAccessCode")} className="block text-xs font-semibold text-[var(--color-ink)]/70 sm:col-span-2">
-                  Admin access code
-                  <input
-                    id={inputId("adminAccessCode")}
-                    type="text"
-                    value={administratorForm.adminAccessCode}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("adminAccessCode", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="SSIH-ADMIN-XXXX"
-                    aria-describedby={`${inputId("adminAccessCode")}-hint`}
-                  />
-                  <span id={`${inputId("adminAccessCode")}-hint`} className="sr-only">Enter the admin access code provided by the platform</span>
-                </label>
-
-                <label htmlFor={inputId("password")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Password
-                  <input
-                    id={inputId("password")}
-                    type="password"
-                    value={administratorForm.password}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("password", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Create a password"
-                    aria-describedby={`${inputId("password")}-hint`}
-                    autoComplete="new-password"
-                  />
-                  <span id={`${inputId("password")}-hint`} className="sr-only">Create a password, at least 8 characters with letters and numbers</span>
-                </label>
-
-                <label htmlFor={inputId("confirmPassword")} className="block text-xs font-semibold text-[var(--color-ink)]/70">
-                  Confirm password
-                  <input
-                    id={inputId("confirmPassword")}
-                    type="password"
-                    value={administratorForm.confirmPassword}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => handleAdministratorChange("confirmPassword", event.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/40 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                    placeholder="Repeat password"
-                    aria-describedby={`${inputId("confirmPassword")}-hint`}
-                    autoComplete="new-password"
-                  />
-                  <span id={`${inputId("confirmPassword")}-hint`} className="sr-only">Repeat your password for confirmation</span>
-                </label>
-
-                <p id={`${inputId("proof-hint")}`} className="text-sm text-[var(--color-ink)]/60 sm:col-span-2">Administrator accounts require an access code and are subject to enhanced security review. 2FA will be enforced on first login.</p>
-
-                <fieldset className="sm:col-span-2" aria-describedby={`${inputId("terms-hint")}`}>
-                  <legend className="sr-only">Terms and conditions acceptance</legend>
-                  <label htmlFor={inputId("terms")} className="flex items-start gap-2 text-xs font-semibold text-[var(--color-ink)]/70">
-                    <input
-                      id={inputId("terms")}
-                      type="checkbox"
-                      checked={termsAccepted}
-                      onChange={(event) => setTermsAccepted(event.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-[var(--color-pin)]/30 text-[var(--color-ink)] focus:ring-2 focus:ring-[var(--color-mint)]/20"
-                      aria-describedby={`${inputId("terms-hint")}`}
-                    />
-                    I have read and accept the
-                    <Link href="/terms-and-conditions" className="text-[var(--color-pin)] hover:text-[var(--color-ink)] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">Terms and Conditions</Link>
-                    and
-                    <Link href="/privacy-policy" className="text-[var(--color-pin)] hover:text-[var(--color-ink)] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]">Privacy Policy</Link>.
-                  </label>
-                  <span id={`${inputId("terms-hint")}`} className="sr-only">You must accept the terms and conditions to register</span>
-                </fieldset>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSubmitting || rateLimitUntil !== null || !termsAccepted}
-                className="mt-6 h-11 w-full rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] transition-colors duration-200 hover:bg-[var(--color-ink)]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[var(--color-ink)]"
-                aria-describedby={!termsAccepted ? `${inputId("terms-hint")}` : rateLimitUntil !== null ? "signup-error" : undefined}
-              >
-                {isSubmitting ? "Submitting..." : rateLimitUntil !== null ? "Please wait..." : "Submit administrator registration"}
-              </button>
-            </form>
-          ) : (
+) : (
             <form onSubmit={handleOrganizationSubmit} id="organization-panel" role="tabpanel" aria-labelledby={isNgoTab ? "ngo-tab" : "organization-tab"} className="mt-6">
               <div className="mb-4">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-pin)]">Organization / NGO registration</p>
@@ -1557,5 +1368,21 @@ export default function SignUpPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={
+      <main className="relative min-h-dvh overflow-hidden bg-[var(--color-cream)] text-[var(--color-ink)]">
+        <div className="flex min-h-dvh items-center justify-center px-5">
+          <div className="rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 text-sm font-medium text-[var(--color-ink)]/70">
+            Loading portal selection...
+          </div>
+        </div>
+      </main>
+    }>
+      <SignUpPageContent />
+    </Suspense>
   );
 }
