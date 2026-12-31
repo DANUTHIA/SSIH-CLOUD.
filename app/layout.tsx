@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Footer from "../components/Footer";
+import NetworkStatusBanner from "../components/NetworkStatusBanner";
 import Providers from "./providers";
 import LanguageInitializer from "@/features/ui/LanguageInitializer";
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <Providers>
+          <NetworkStatusBanner />
           <LanguageInitializer>
             <div className="flex min-h-screen flex-col">{children}</div>
           </LanguageInitializer>

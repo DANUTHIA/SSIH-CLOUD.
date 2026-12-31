@@ -108,6 +108,11 @@ function LoginPageContent() {
   }, []);
 
   const storedPortalParam = (searchParams.get("portal") as Portal);
+  const redirectPath = searchParams.get("redirect");
+  const safeRedirect =
+    redirectPath && redirectPath.startsWith("/") && !redirectPath.startsWith("//")
+      ? redirectPath
+      : null;
   const selectedPortal: Portal = storedPortalParam ?? storedPortal ?? "student";
   const portal = portalConfig[selectedPortal];
   const lastPortal = lastSignIn?.portal ?? null;
@@ -125,7 +130,7 @@ function LoginPageContent() {
   useEffect(() => {
     const demoSession = getDemoSession();
     if (demoSession) {
-      router.replace("/dashboard");
+      router.replace(safeRedirect ?? "/dashboard");
       return;
     }
 
@@ -144,7 +149,7 @@ function LoginPageContent() {
           .eq("user_id", user.id)
           .maybeSingle();
         const actualPortal = (authData?.portal as Portal) ?? selectedPortal;
-        router.replace(portalConfig[actualPortal].destination);
+        router.replace(safeRedirect ?? portalConfig[actualPortal].destination);
         return;
       }
 
@@ -154,7 +159,7 @@ function LoginPageContent() {
 
     void checkExistingSession();
     return () => { active = false; };
-  }, [router, selectedPortal]);
+  }, [router, selectedPortal, safeRedirect]);
 
   const handlePortalChange = (portal: Portal) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -169,11 +174,11 @@ function LoginPageContent() {
 
     if (DEMO_LOGIN_ENABLED) {
       const demoLogin = resolveDemoLogin(email, password);
-      if (demoLogin) {
+        if (demoLogin) {
         setDemoSession(demoLogin.email, demoLogin.name, demoLogin.portal);
         saveLastSignIn(demoLogin.portal, 'email');
         setIsSubmitting(false);
-        router.replace(portalConfig[demoLogin.portal as Portal].destination);
+        router.replace(safeRedirect ?? portalConfig[demoLogin.portal as Portal].destination);
         return;
       }
     }
@@ -221,11 +226,11 @@ function LoginPageContent() {
     if (actualPortal !== selectedPortal) {
       setError(`This account is registered as ${PORTAL_LABEL[actualPortal]} — taking you there`);
       setIsSubmitting(false);
-      setTimeout(() => router.replace(destination), 1000);
+      setTimeout(() => router.replace(safeRedirect ?? destination), 1000);
       return;
     }
 
-    router.replace(destination);
+    router.replace(safeRedirect ?? destination);
   };
 
   return (
@@ -359,6 +364,7 @@ function LoginPageContent() {
             <span className="h-px flex-1 bg-[var(--color-pin)]/20" />
           </div>
           <ContinueWithGoogleButton
+            next={safeRedirect ?? undefined}
             lastUsed={lastMethod === 'google'}
             onStart={() => saveLastSignIn(selectedPortal, 'google')}
           />

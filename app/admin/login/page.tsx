@@ -16,6 +16,12 @@ function AdminLoginContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [step, setStep] = useState<"credentials" | "2fa">("credentials");
   const [userId, setUserId] = useState<string | null>(null);
+  const redirectPath = searchParams.get("redirect");
+  const safeRedirect =
+    redirectPath && redirectPath.startsWith("/") && !redirectPath.startsWith("//")
+      ? redirectPath
+      : null;
+  const adminDestination = safeRedirect ?? "/admin";
 
   useEffect(() => {
     if (!supabase) return;
@@ -25,13 +31,13 @@ function AdminLoginContent() {
       const { data: { user } } = await client.auth.getUser();
       if (!active || !user) return;
       if (await hasApprovedAdminAccess(user.id)) {
-        router.replace("/admin");
+        router.replace(adminDestination);
         return;
       }
     };
     void checkExistingSession();
     return () => { active = false; };
-  }, [router]);
+  }, [router, adminDestination]);
 
   const hasApprovedAdminAccess = async (uid: string) => {
     if (!supabase) return false;
@@ -94,7 +100,7 @@ function AdminLoginContent() {
       return;
     }
 
-    router.replace("/admin");
+    router.replace(adminDestination);
   };
 
   const handle2FASubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -148,7 +154,7 @@ function AdminLoginContent() {
       return;
     }
 
-    router.replace("/admin");
+    router.replace(adminDestination);
   };
 
   return (
@@ -213,7 +219,7 @@ function AdminLoginContent() {
                 <span id="password-hint" className="sr-only">Enter your password</span>
               </div>
 
-              <ContinueWithGoogleButton next="/admin" />
+              <ContinueWithGoogleButton next={adminDestination} />
 
               {error && (
                 <p id="login-error" role="alert" className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{error}</p>

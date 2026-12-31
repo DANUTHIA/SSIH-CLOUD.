@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { AdminApiError } from "./lib/admin-api";
 import { I18nProvider } from "@/features/ui/I18nProvider";
+import { ToastProvider } from "@/components/ui/Toast";
 
 export default function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -22,7 +23,9 @@ export default function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
-        {children}
+        <ToastProvider>
+          {children}
+        </ToastProvider>
       </I18nProvider>
     </QueryClientProvider>
   );

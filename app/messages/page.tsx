@@ -109,7 +109,7 @@ function MessagesContent() {
         return;
       }
       if (!user) {
-        router.replace("/login");
+        router.replace("/login?redirect=%2Fmessages");
         return;
       }
 
