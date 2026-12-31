@@ -9,8 +9,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     console.log("M-Pesa callback received:", JSON.stringify(body, null, 2));
     
-    const stkCallback = body.Body?.stkCallback;
+    const stkCallback = body?.Body?.stkCallback ?? body?.stkCallback;
     if (!stkCallback) {
+      console.error("M-Pesa callback: unrecognized payload shape", Object.keys(body ?? {}));
       return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
     }
     
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
             resultDesc,
           }, null, 2),
         );
-        await supabase
+        const { error: flaggedError } = await supabase
           .from("payments")
           .update({
             status: "flagged",
@@ -87,6 +88,9 @@ export async function POST(req: NextRequest) {
             },
           })
           .eq("id", payment.id);
+        if (flaggedError) {
+          console.error("M-Pesa callback: failed to flag payment:", flaggedError);
+        }
         return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
       }
       
@@ -152,7 +156,7 @@ async function createAccessGrant(supabase: any, payment: any) {
   let accessDuration = "90_days"; // default
   const { data: dataset } = await supabase
     .from("platform_datasets")
-    .select("auto_approval_duration, access_level, pricing_model, free_category_policy")
+    .select("auto_approval_duration, access_level, pricing_model, free_category_policy, approval_mode")
     .eq("id", payment.dataset_id)
     .single();
   
@@ -186,6 +190,7 @@ async function createAccessGrant(supabase: any, payment: any) {
         access_duration: accessDuration,
         expires_at: expiresAt,
         auto_granted: dataset?.approval_mode === "automatic",
+        pending_owner_approval: dataset?.approval_mode !== "automatic",
         free_category_policy_applied: false,
         owner_exception: false,
         revoked_at: null,

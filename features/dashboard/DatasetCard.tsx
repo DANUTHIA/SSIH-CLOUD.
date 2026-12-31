@@ -128,6 +128,7 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
   const [bookmarkSaving, setBookmarkSaving] = useState(false);
   const [bookmarkMessage, setBookmarkMessage] = useState("");
   const [citationMessage, setCitationMessage] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
 
   const handleBookmarkToggle = async () => {
     if (!supabase || !userId) {
@@ -310,53 +311,67 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
   };
 
   const startPaymentPolling = (paymentId?: string) => {
-    const maxPolls = 24; // 5 second interval, up to 2 minutes
+    const maxPolls = 60;
     let polls = 0;
     const poll = async () => {
       polls += 1;
-      const now = new Date();
-      if (!supabase) return;
-      const { data } = await supabase
-        .from("dataset_access_grants")
-        .select("id, revoked_at, expires_at")
-        .eq("dataset_id", dataset.id)
-        .eq("grantee_id", userId)
-        .maybeSingle();
-      const grant = data as { revoked_at: string | null; expires_at: string | null } | undefined;
-      const active = Boolean(grant && !grant.revoked_at && (!grant.expires_at || new Date(grant.expires_at) > now));
-      if (active) {
-        stopPaymentPolling();
-        setPayStage("success");
-        setHasActiveGrant(true);
-        return;
-      }
-      if (paymentId) {
-        const { data: paymentData } = await supabase
-          .from("payments")
-          .select("status, mpesa_result_code, mpesa_result_desc")
-          .eq("id", paymentId)
-          .eq("payer_id", userId)
+      try {
+        const now = new Date();
+        if (!supabase) return;
+        const { data } = await supabase
+          .from("dataset_access_grants")
+          .select("id, revoked_at, expires_at, pending_owner_approval")
+          .eq("dataset_id", dataset.id)
+          .eq("grantee_id", userId)
           .maybeSingle();
-        const payment = paymentData as { status: string; mpesa_result_code: string | null; mpesa_result_desc: string | null } | undefined;
-        if (payment) {
-          const code = (payment.mpesa_result_code ?? "").trim();
-          const desc = payment.mpesa_result_desc ?? "";
-          const cancelled = payment.status === "cancelled" || code === "1032" || /cancel/i.test(desc);
-          const timedOut = payment.status === "timeout" || code === "1037" || /timed?\s*out/i.test(desc);
-          if (cancelled || timedOut || payment.status === "failed") {
-            failPayment(
-              cancelled
-                ? "Payment was cancelled. Nothing was deducted — pay again to continue."
-                : timedOut
-                  ? "Payment timed out before you entered your PIN. Nothing was deducted — pay again to continue."
-                  : desc || "Payment failed. Nothing was deducted — pay again to continue.",
-            );
-            return;
+        const grant = data as { revoked_at: string | null; expires_at: string | null; pending_owner_approval: boolean | null | undefined } | undefined;
+        const active = Boolean(grant && !grant.revoked_at && grant.pending_owner_approval === false && (!grant.expires_at || new Date(grant.expires_at) > now));
+        if (active) {
+          stopPaymentPolling();
+          setPayStage("success");
+          setHasActiveGrant(true);
+          return;
+        }
+        if (paymentId) {
+          const { data: paymentData } = await supabase
+            .from("payments")
+            .select("status, mpesa_result_code, mpesa_result_desc")
+            .eq("id", paymentId)
+            .eq("payer_id", userId)
+            .maybeSingle();
+          const payment = paymentData as { status: string; mpesa_result_code: string | null; mpesa_result_desc: string | null } | undefined;
+          if (payment) {
+            if (payment.status === "completed") {
+              if (grant && grant.pending_owner_approval === false) {
+                stopPaymentPolling();
+                setPayStage("success");
+                setHasActiveGrant(true);
+                return;
+              }
+              setStatusMessage("Payment confirmed — awaiting owner approval");
+            } else {
+              const code = (payment.mpesa_result_code ?? "").trim();
+              const desc = payment.mpesa_result_desc ?? "";
+              const cancelled = payment.status === "cancelled" || code === "1032" || /cancel/i.test(desc);
+              const timedOut = payment.status === "timeout" || code === "1037" || /timed?\s*out/i.test(desc);
+              if (cancelled || timedOut || payment.status === "failed") {
+                failPayment(
+                  cancelled
+                    ? "Payment was cancelled. Nothing was deducted — pay again to continue."
+                    : timedOut
+                      ? "Payment timed out before you entered your PIN. Nothing was deducted — pay again to continue."
+                      : desc || "Payment failed. Nothing was deducted — pay again to continue.",
+                );
+                return;
+              }
+            }
           }
         }
+      } catch (error) {
+        console.error("Payment polling error:", error);
       }
       if (polls >= maxPolls) {
-        failPayment("Payment not confirmed within 2 minutes. Please pay again.");
+        failPayment("Payment not confirmed within 5 minutes. Please pay again.");
         return;
       }
       const timer = setTimeout(poll, 5000);
@@ -509,23 +524,24 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
               Access / Download
             </button>
           )}
-          {payStage === "failed" && (
-            <div className="flex flex-col gap-2">
-              <span className="text-xs text-[var(--color-danger)]" role="alert">{payError || "Payment failed or was cancelled."}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPayError("");
-                  setPayStage("entering");
-                }}
-                className={buttonSecondary}
-              >
-                Pay again
-              </button>
-            </div>
-          )}
-        </div>
-      );
+            {payStage === "failed" && (
+              <div className="flex flex-col gap-2">
+                <span className="text-xs text-[var(--color-danger)]" role="alert">{payError || "Payment failed or was cancelled."}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPayError("");
+                    setPayStage("entering");
+                  }}
+                  className={buttonSecondary}
+                >
+                  Pay again
+                </button>
+              </div>
+            )}
+            {statusMessage && <p className="text-xs text-[var(--color-ink)] mt-1" role="status">{statusMessage}</p>}
+          </div>
+        );
     }
     if (request?.status === "denied") {
       return (

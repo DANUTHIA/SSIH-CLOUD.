@@ -40,7 +40,7 @@ export async function loadAccessFlags(
   // One query: all active grants for my user across the visible dataset IDs
   const { data: grantRows, error: grantError } = await supabase
     .from("dataset_access_grants")
-    .select("id, dataset_id, revoked_at, expires_at")
+    .select("id, dataset_id, revoked_at, expires_at, pending_owner_approval")
     .eq("grantee_id", userId)
     .in("dataset_id", datasetIds);
 
@@ -49,8 +49,9 @@ export async function loadAccessFlags(
   }
 
   const activeGrantByDataset = new Set<string>();
-  for (const row of (grantRows ?? []) as Array<{ dataset_id: string; revoked_at: string | null; expires_at: string | null }>) {
+  for (const row of (grantRows ?? []) as Array<{ dataset_id: string; revoked_at: string | null; expires_at: string | null; pending_owner_approval: boolean | null | undefined }>) {
     if (row.revoked_at) continue;
+    if (row.pending_owner_approval === true) continue;
     if (row.expires_at && new Date(row.expires_at) <= new Date()) continue;
     activeGrantByDataset.add(row.dataset_id);
   }

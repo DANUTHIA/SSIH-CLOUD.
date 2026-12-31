@@ -177,7 +177,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid pricing model" }, { status: 400 });
     }
     
-    // Duplicate pending payment guard: one pending payment per payer+dataset younger than 10 minutes
+    // Expire stale pending payments (older than 5 minutes) for this dataset+payer
+    const cutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { data: stalePendingPayments } = await supabaseService
+      .from("payments")
+      .select("id, metadata")
+      .eq("dataset_id", datasetId)
+      .eq("payer_id", user.id)
+      .eq("status", "pending")
+      .lt("created_at", cutoff);
+    for (const stalePayment of stalePendingPayments ?? []) {
+      await supabaseService
+        .from("payments")
+        .update({
+          status: "failed",
+          mpesa_result_desc: "expired",
+          metadata: { ...(stalePayment.metadata ?? {}), failure_reason: "expired" },
+        })
+        .eq("id", stalePayment.id);
+    }
+
+    // Duplicate pending payment guard: one pending payment per payer+dataset younger than 5 minutes
     const { data: pendingPayment } = await supabaseService
       .from("payments")
       .select("id, mpesa_checkout_request_id, created_at")
@@ -190,7 +210,7 @@ export async function POST(req: NextRequest) {
 
     if (pendingPayment) {
       const createdAt = new Date(pendingPayment.created_at).getTime();
-      if (Date.now() - createdAt < 10 * 60 * 1000) {
+      if (Date.now() - createdAt < 5 * 60 * 1000) {
         return NextResponse.json({
           error: "A pending payment already exists for this dataset",
           paymentId: pendingPayment.id,

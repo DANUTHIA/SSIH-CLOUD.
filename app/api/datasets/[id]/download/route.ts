@@ -58,6 +58,7 @@ export async function POST(
         .eq("dataset_id", id)
         .eq("grantee_id", user.id)
         .is("revoked_at", null)
+        .eq("pending_owner_approval", false)
         .or(`expires_at.is.null,expires_at.gt.${now}`)
         .maybeSingle();
 
