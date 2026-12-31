@@ -1,7 +1,17 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { GoogleGenAI } from '@google/genai';
+import { checkInMemoryRateLimit, rateLimitResponse } from '../../../lib/rate-limit';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+// Decoded image bytes accepted for AI vision analysis.
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+// Raw request body ceiling (base64 encoding adds ~33% plus JSON/filename overhead).
+const MAX_REQUEST_BYTES = Math.ceil((MAX_IMAGE_BYTES * 4) / 3) + 64 * 1024;
 
 async function generateContentWithTimeout(params, timeoutMs) {
   const controller = new AbortController();
@@ -27,22 +37,53 @@ async function generateContentWithTimeout(params, timeoutMs) {
 
 export async function POST(request) {
   try {
+    // Auth: require a valid Supabase session.
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } }
+    });
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Rate limit: 10 AI analyses per user per minute.
+    const aiRateLimit = checkInMemoryRateLimit(`ai-bounds:user:${user.id}`, { limit: 10, windowMs: 60 * 1000 });
+    if (!aiRateLimit.allowed) return rateLimitResponse(aiRateLimit.retryAfter);
+
+    // Size validation: reject oversized bodies before parsing.
+    const contentLength = Number(request.headers.get('content-length') || 0);
+    if (contentLength > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ success: false, error: 'Image exceeds the 4MB limit.' }, { status: 413 });
+    }
+
     const { filename, imageData } = await request.json();
-    const safeFilename = typeof filename === 'string' ? filename : '';
+    const safeFilename = typeof filename === 'string' ? filename.slice(0, 200) : '';
+
+    if (typeof imageData !== 'string' || !imageData.includes(',')) {
+      return NextResponse.json({ success: false, error: 'Missing or invalid image data.' }, { status: 400 });
+    }
+
+    const base64String = imageData.split(',')[1];
+    if (!base64String) {
+      return NextResponse.json({ success: false, error: 'Missing image content.' }, { status: 400 });
+    }
+
+    // Size validation: decoded payload must stay within the vision budget.
+    const approxImageBytes = Math.floor((base64String.length * 3) / 4);
+    if (approxImageBytes > MAX_IMAGE_BYTES) {
+      return NextResponse.json({ success: false, error: 'Image exceeds the 4MB limit.' }, { status: 413 });
+    }
+
     let spatialData = null;
     let methodUsed = '';
 
     // Attempt 1: Vision analysis with a four-second timeout.
     try {
-      if (typeof imageData !== 'string' || !imageData.includes(',')) {
-        throw new Error('Missing or invalid image data.');
-      }
-
-      const base64String = imageData.split(',')[1];
-      if (!base64String) {
-        throw new Error('Missing image content.');
-      }
-
       const prompt = `
         You are an expert GIS spatial analyst. Look at this uploaded map image (named ${safeFilename}).
         Determine its exact real-world bounding box coordinates in Kenya.

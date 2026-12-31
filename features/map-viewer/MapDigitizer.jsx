@@ -1,5 +1,6 @@
 "use client";
 
+import { supabase } from "../../app/lib/supabase";
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -70,9 +71,13 @@ export default function MapDigitizer({ embedded = false, inWorkspace = false }) 
         const aspectRatio = img.naturalWidth / img.naturalHeight;
 
         try {
-          const response = await fetch('/api/georeference', {
+          const { data: { session } } = await supabase.auth.getSession();
+          const response = await fetch('/api/georeference/ai-bounds', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {})
+            },
             body: JSON.stringify({ filename: file.name, imageData: base64DataUrl })
           });
 
