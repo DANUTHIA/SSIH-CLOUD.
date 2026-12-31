@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState, useEffect } from "react";
 import { supabase } from "@/app/lib/supabase";
 import Image from "next/image";
+import Link from "next/link";
 import { renderPdfFirstPageToPng } from "../datasets/pdfThumbnail";
 import { getDatasetFormatPreviewTier } from "../datasets/catalogue";
 import { useReducedMotion } from "@/features/ui/motion";
@@ -15,6 +16,8 @@ type DatasetPreviewProps = {
   filePath?: string;
   ownerId?: string;
   className?: string;
+  href?: string;
+  linkLabel?: string;
 };
 
 type PreviewAssets = {
@@ -27,7 +30,7 @@ function isPreviewAssets(value: unknown): value is PreviewAssets {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export default function DatasetPreview({ datasetId, previewAssets, previewStatus, format, filePath: filePathProp, ownerId: ownerIdProp, className = "" }: DatasetPreviewProps) {
+export default function DatasetPreview({ datasetId, previewAssets, previewStatus, format, filePath: filePathProp, ownerId: ownerIdProp, className = "", href, linkLabel }: DatasetPreviewProps) {
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -181,8 +184,7 @@ export default function DatasetPreview({ datasetId, previewAssets, previewStatus
     </div>
   );
 
-  return (
-    <div className={`relative overflow-hidden rounded-lg border border-slate-200 bg-white ${className}`}>
+  const visual = (
       <div className="aspect-square relative">
         {!isPreviewable ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-slate-50 p-4 text-center">
@@ -221,6 +223,21 @@ export default function DatasetPreview({ datasetId, previewAssets, previewStatus
           </div>
         )}
       </div>
+  );
+
+  return (
+    <div className={`relative overflow-hidden rounded-lg border border-slate-200 bg-white ${className}`}>
+      {href ? (
+        <Link
+          href={href}
+          aria-label={linkLabel}
+          className="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+        >
+          {visual}
+        </Link>
+      ) : (
+        visual
+      )}
 
       <div className="p-2 border-t border-slate-100">
         <div className="flex items-center justify-between">

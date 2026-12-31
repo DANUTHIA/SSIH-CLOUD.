@@ -573,7 +573,11 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
       {/* Preview panel */}
       {dataset.cover_image_path ? (
         <div className="relative overflow-hidden rounded-lg border border-[var(--color-pin)]/20 mb-4 max-h-[360px]">
-          <div className="aspect-[16/9] relative">
+          <Link
+            href={`/datasets/${dataset.id}`}
+            aria-label={`Open ${dataset.title}`}
+            className="relative block aspect-[16/9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+          >
             {coverUrl ? (
               <Image
                 src={coverUrl}
@@ -596,7 +600,7 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
                 <span className="text-[10px] text-[var(--color-muted-foreground)]">Loading cover…</span>
               </div>
             ) : null}
-          </div>
+          </Link>
         </div>
       ) : (
         <DatasetPreview
@@ -607,6 +611,8 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
           filePath={dataset.storage_path}
           ownerId={dataset.owner_id}
           className="mb-4"
+          href={`/datasets/${dataset.id}`}
+          linkLabel={`Open ${dataset.title}`}
         />
       )}
 
@@ -646,7 +652,14 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
       <div className="flex flex-col justify-between gap-3 sm:flex-row">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-bold text-[var(--color-ink)] text-balance">{dataset.title}</h3>
+            <h3 className="text-sm font-bold text-[var(--color-ink)] text-balance">
+              <Link
+                href={`/datasets/${dataset.id}`}
+                className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+              >
+                {dataset.title}
+              </Link>
+            </h3>
             <span className={`inline-flex items-center rounded border px-2 py-1 text-[10px] font-bold uppercase ${
               dataset.access_level === "open"
                 ? "border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 text-[var(--color-pin)]"

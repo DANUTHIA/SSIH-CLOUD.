@@ -1,20 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState, useCallback, useRef, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "@/app/lib/supabase";
-import { loadAck, saveAck, clearAck, type AckRecord } from "@/app/lib/ack-store";
+import { loadAck, clearAck, type AckRecord } from "@/app/lib/ack-store";
 import { AckStatus } from "@/components/ui/AckStatus";
 import WorkspaceShell from "@/components/WorkspaceShell";
-import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { documentTypes, type DatasetFormat } from "@/features/datasets/catalogue";
 import DatasetFormatPicker from "@/features/datasets/DatasetFormatPicker";
-import DatasetCard from "@/features/dashboard/DatasetCard";
-import { loadAccessFlags } from "@/app/lib/access-flags";
-import { useDatasetBookmarks } from "@/features/dashboard/useDatasetBookmarks";
+import SearchResultCard from "@/features/dashboard/SearchResultCard";
 
 type Dataset = {
   id: string;
@@ -68,13 +65,6 @@ type Dataset = {
   geom?: GeoJSON.Geometry;
 };
 
-type AccessRequest = {
-  id: string;
-  dataset_id: string;
-  status: "pending" | "approved" | "denied";
-  requested_format: DatasetFormat;
-};
-
 type Theme = {
   id: string;
   name: string;
@@ -119,32 +109,21 @@ const initialFilters: SearchFilters = {
 
 function SearchPageContent() {
   const [datasets, setDatasets] = useState<Dataset[]>([]);
-  const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [userId, setUserId] = useState("");
   const [userEmail, setUserEmail] = useState("");
-  const [organization, setOrganization] = useState("");
   const [loadError, setLoadError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [filters, setFilters] = useState<SearchFilters>(initialFilters);
-  const [requestingDataset, setRequestingDataset] = useState<Dataset | null>(null);
-  const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
-  const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
-  const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
-
   const [isSearching, setIsSearching] = useState(false);
   const [searchTotal, setSearchTotal] = useState(0);
   const [searchPage, setSearchPage] = useState(0);
-  const [accessFlags, setAccessFlags] = useState<Map<string, { hasActiveGrant: boolean; hasActiveSubscription: boolean }>>(new Map());
   const [expandedTerms, setExpandedTerms] = useState<string[]>([]);
-  const { bookmarkedIds, bookmarkError, bookmarkLoading, setBookmarkStatus } = useDatasetBookmarks(
-    datasets.map((dataset) => dataset.id),
-    userId,
-  );
   const [themes, setThemes] = useState<Theme[]>([]);
   const [themesLoading, setThemesLoading] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
   const [zeroResultsSuggestion, setZeroResultsSuggestion] = useState<{ themeId: string; theme: string; subThemeId: string; subTheme: string; count: number } | null>(null);
   const [nearestDatasets, setNearestDatasets] = useState<Dataset[]>([]);
+  const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -376,7 +355,6 @@ function SearchPageContent() {
 
   useEffect(() => {
     let active = true;
-    let requestRefreshTimer: number | undefined;
     const client = supabase;
 
     const loadCatalogue = async () => {
@@ -384,7 +362,6 @@ function SearchPageContent() {
       if (demoSession) {
         if (active) {
           setUserEmail(demoSession.email);
-          setOrganization(demoSession.name);
           setLoadError("Sign in with an approved account to browse the live catalogue and request restricted data.");
         }
         return;
@@ -408,56 +385,24 @@ function SearchPageContent() {
 
       setUserId(user.id);
       setUserEmail(user.email ?? "Authenticated user");
-      const { data: userAuth } = await client
-        .from("user_authorizations")
-        .select("account_category, organization_id, institution_name")
-        .eq("user_id", user.id)
-        .single();
-      setUserAccountCategory(userAuth?.account_category ?? "student");
-      setOrganization(userAuth?.institution_name ?? "");
 
-      const [datasetResult, requestResult] = await Promise.all([
-        client.from("platform_datasets").select("*").order("created_at", { ascending: false }),
-        client.from("dataset_access_requests").select("id, dataset_id, status, requested_format").eq("requester_id", user.id).order("created_at", { ascending: false }),
-      ]);
+      const { data: datasetResult, error: datasetError } = await client
+        .from("platform_datasets")
+        .select("*")
+        .order("created_at", { ascending: false });
       if (!active) return;
-      if (datasetResult.error) {
-        setLoadError(`Could not load the dataset catalogue: ${datasetResult.error.message}. Apply the dataset interoperability migration if it has not been installed.`);
-        return;
-      }
-      if (requestResult.error) {
-        setLoadError(`Could not load your access request statuses: ${requestResult.error.message}`);
+      if (datasetError) {
+        setLoadError(`Could not load the dataset catalogue: ${datasetError.message}. Apply the dataset interoperability migration if it has not been installed.`);
         return;
       }
 
-      setDatasets((datasetResult.data ?? []) as Dataset[]);
-      setRequests((requestResult.data ?? []) as AccessRequest[]);
-      setSearchTotal(datasetResult.data?.length ?? 0);
-
-      const datasetRows = (datasetResult.data ?? []) as Dataset[];
-      void loadAccessFlags(datasetRows, user.id, userAuth?.organization_id ?? "").then((flags) => {
-        if (active) setAccessFlags(flags);
-      });
-      requestRefreshTimer = window.setInterval(() => {
-        void client.from("dataset_access_requests")
-          .select("id, dataset_id, status, requested_format")
-          .eq("requester_id", user.id)
-          .order("created_at", { ascending: false })
-          .then(({ data, error }) => {
-            if (!active) return;
-            if (error) {
-              setLoadError(`Could not refresh your access request statuses: ${error.message}`);
-              return;
-            }
-            setRequests((data ?? []) as AccessRequest[]);
-          });
-      }, 8000);
+      setDatasets((datasetResult ?? []) as Dataset[]);
+      setSearchTotal(datasetResult?.length ?? 0);
     };
 
     void loadCatalogue();
     return () => {
       active = false;
-      if (requestRefreshTimer !== undefined) window.clearInterval(requestRefreshTimer);
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [router]);
@@ -466,15 +411,6 @@ function SearchPageContent() {
     const stored = loadAck("access-request");
     if (stored) void Promise.resolve().then(() => setAckRecord(stored));
   }, []);
-
-  useEffect(() => {
-    if (!ackRecord) return;
-    const request = requests.find((r) => r.id === ackRecord.id);
-    if (request && request.status !== "pending") {
-      clearAck("access-request");
-      void Promise.resolve().then(() => setAckRecord(null));
-    }
-  }, [requests, ackRecord]);
 
   const updateFilter = useCallback((key: keyof SearchFilters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -492,76 +428,11 @@ function SearchPageContent() {
     router.replace("/search", { scroll: false });
   }, [router]);
 
-  const handleRequestAccess = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!supabase || !requestingDataset || !userId) return;
-
-    setStatusMessage("Sending access request...");
-    const { data, error } = await supabase.from("dataset_access_requests").insert({
-      dataset_id: requestingDataset.id,
-      requester_id: userId,
-      requester_organization: organization.trim(),
-      requested_format: requestForm.format,
-      intended_use: requestForm.purpose.trim(),
-    }).select("id, dataset_id, status, requested_format").single();
-
-    if (error) {
-      setStatusMessage(`Request failed: ${error.message}`);
-      return;
-    }
-
-    setRequests((current) => [...current.filter((request) => request.dataset_id !== requestingDataset.id), data as AccessRequest]);
-    setStatusMessage(`Access request sent to ${requestingDataset.owner_organization}.`);
-    const record: AckRecord = {
-      kind: "access-request",
-      id: data.id,
-      summary: `Access request sent to ${requestingDataset.owner_organization}.`,
-      receivedAt: new Date().toISOString(),
-      whatNext: [
-        "Your access request is pending review by the dataset owner.",
-        "You will see the decision in this dashboard once it is reviewed.",
-      ],
-      datasetId: requestingDataset.id,
-    };
-    saveAck(record);
-    setAckRecord(record);
-    setRequestingDataset(null);
-    setRequestForm({ purpose: "", format: "", licenceAccepted: false });
-  };
-
-  const handleAccess = async (dataset: Dataset) => {
-    if (!supabase) return;
-    setStatusMessage(`Preparing ${dataset.file_name}...`);
-
-    const { data: { session } } = await supabase.auth.getSession();
-    const response = await fetch(`/api/datasets/${dataset.id}/download`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-    });
-
-    if (!response.ok) {
-      const message = await response.text().catch(() => `Could not access ${dataset.file_name}.`);
-      setStatusMessage(message);
-      return;
-    }
-
-    const { downloadUrl } = await response.json();
-    window.open(downloadUrl, "_blank", "noopener,noreferrer");
-    setStatusMessage(`Opened ${dataset.file_name}. Download link valid for 1 hour.`);
-  };
-
   const handleLogout = async () => {
     clearDemoSession();
     if (supabase) await supabase.auth.signOut();
     router.replace("/login");
   };
-
-  const requestForDataset = (datasetId: string) => requests.find((request) => request.dataset_id === datasetId);
-
-
 
   const filterField = (label: string, id: string, element: ReactNode) => (
     <label htmlFor={id} className="block text-xs font-semibold text-[var(--color-ink)]">
@@ -656,202 +527,294 @@ function SearchPageContent() {
     [filters]
   );
 
+  const pillChipClasses = (active: boolean) =>
+    `inline-flex min-h-11 items-center rounded-full px-4 text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] motion-reduce:transition-none ${
+      active ? "bg-[#62F8B3] text-[#0D3C25]" : "bg-[#F7F4EC] text-[#0D3C25] hover:bg-white"
+    }`;
+
+  const quickFilterChip = (key: "access" | "pricing", value: string, label: string) => {
+    const active = filters[key] === value;
+    return (
+      <button
+        key={`${key}-${value}`}
+        type="button"
+        aria-pressed={active}
+        onClick={() => { updateFilter(key, value); }}
+        className={pillChipClasses(active)}
+      >
+        {label}
+      </button>
+    );
+  };
+
+  const activeFilterChips = () => {
+    const labelMap: Record<keyof SearchFilters, string> = {
+      keyword: "Keyword",
+      themeId: "Theme",
+      subThemeId: "Sub-theme",
+      access: "Access",
+      pricing: "Pricing",
+      county: "County",
+      format: "Format",
+      year: "Year",
+      organization: "Organization",
+      publisher: "Publisher",
+      documentType: "Document type",
+    };
+    return Object.entries(filters).reduce((acc, [key, value]) => {
+      if (!value) return acc;
+      const k = key as keyof SearchFilters;
+      let display = value;
+      if (k === "themeId") {
+        display = themes.find((t) => t.id === value)?.name || value;
+      }
+      if (k === "subThemeId") {
+        const theme = themes.find((t) => t.id === filters.themeId);
+        display = theme?.subThemes.find((s) => s.id === value)?.name || value;
+      }
+      acc.push(
+        <div
+          key={key}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#F7F4EC] px-3 text-xs font-semibold text-[#0D3C25] transition-colors duration-200 motion-reduce:transition-none"
+        >
+          <span>{labelMap[k]}: {display}</span>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              updateFilter(k, "");
+            }}
+            aria-label={`Remove ${labelMap[k]} filter`}
+            className="self-stretch min-h-[44px] min-w-[44px] flex items-center justify-center px-1 text-[#0D3C25]/60 hover:text-[#0D3C25] transition-colors"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </div>
+      );
+      return acc;
+    }, [] as React.ReactElement[]);
+  };
+
   return (
     <WorkspaceShell userEmail={userEmail} onSignOut={handleLogout}>
-      <main className="min-h-[calc(100dvh-4rem)] px-4 py-5 sm:px-6 lg:px-8">
+      <main className="min-h-[calc(100dvh-4rem)] px-4 py-5 sm:px-6 lg:px-8 bg-[#0D3C25] text-[#F7F4EC]">
         <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
-          <section className="flex flex-col justify-between gap-4 border-b border-[var(--color-pin)]/20 pb-5 sm:flex-row sm:items-end">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">Search data catalogue</h1>
-              <p className="mt-1 max-w-2xl text-sm text-[var(--color-ink)] text-pretty">
-                Search by keyword, theme, location, and metadata.
+
+          {/* Hero search */}
+          <section className="rounded-3xl border border-[#F7F4EC]/10 bg-[#F7F4EC]/[0.06] px-5 py-7 sm:px-10 sm:py-9">
+            <div className="flex flex-col gap-3">
+              <p className="font-mono text-[10px] sm:text-xs uppercase tracking-[0.18em] text-[#F7F4EC]/80">
+                SSIH CATALOGUE · {searchTotal} DATASETS
               </p>
+              <h1 style={{ fontFamily: "Georgia, 'Times New Roman', serif" }} className="text-[#F7F4EC] text-3xl sm:text-5xl text-balance">
+                Find Kenya&apos;s data.
+              </h1>
+              <form role="search" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); performSearch(); }} className="relative mt-5">
+                <label className="sr-only" htmlFor="search-keyword">Search title, description, county…</label>
+                <input
+                  id="search-keyword"
+                  value={filters.keyword}
+                  onChange={(e) => updateFilter("keyword", e.target.value)}
+                  placeholder="Search title, description, county..."
+                  className="h-12 w-full rounded-full bg-[#F7F4EC] pl-12 pr-14 text-base text-[#0D3C25] placeholder:text-[#0D3C25]/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#62F8B3]"
+                />
+                <svg aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-[#0D3C25]/60" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /><path d="M21 21l-4.3-4.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <button type="submit" aria-label="Search catalogue" className="relative z-10 absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-[#62F8B3] text-[#0D3C25] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] transition-colors duration-200 motion-reduce:transition-none">
+                  <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+              </form>
+              {expandedTerms.length > 0 && (
+                <p className="mt-1 text-xs text-[#F7F4EC]/70">Also searching: {expandedTerms.join(", ")}</p>
+              )}
             </div>
           </section>
 
-          <section className="space-y-4">
-            <div className="grid gap-3 sm:flex sm:items-end">
-              <div className="min-w-0 flex-1">
-                {filterField("Keyword", "search-keyword", filterInput("search-keyword", filters.keyword, (e) => updateFilter("keyword", e.target.value), "Title or description"))}
-                {expandedTerms.length > 0 && (
-                  <p className="mt-1 text-xs text-[var(--color-pin)]">
-                    Also searching: {expandedTerms.join(", ")}
+          {/* Filter chips */}
+          <div className="flex flex-wrap items-center gap-2">
+            {themesLoading ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <span key={i} aria-hidden="true" className="inline-flex min-h-11 w-24 animate-pulse rounded-full bg-[#F7F4EC]/[0.08] px-4" />
+              ))
+            ) : (
+              <>
+                <button type="button" aria-pressed={filters.themeId === ""} onClick={() => { updateFilter("themeId", ""); updateFilter("subThemeId", ""); }} className={pillChipClasses(filters.themeId === "")}>
+                  All
+                </button>
+                {themes.map((theme) => (
+                  <button key={theme.id} type="button" aria-pressed={filters.themeId === theme.id} onClick={() => { updateFilter("themeId", theme.id); updateFilter("subThemeId", ""); }} className={pillChipClasses(filters.themeId === theme.id)}>
+                    {theme.name}
+                  </button>
+                ))}
+              </>
+            )}
+            {quickFilterChip("access", "open", "Open")}
+            {quickFilterChip("access", "restricted", "Restricted")}
+            {quickFilterChip("pricing", "free", "Free")}
+            {quickFilterChip("pricing", "fixed", "Fixed price")}
+            {quickFilterChip("pricing", "subscription", "Subscription")}
+            <button
+              type="button"
+              onClick={() => setShowFilters(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#62F8B3]/40 bg-[#F7F4EC] px-4 text-xs font-semibold text-[#0D3C25] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] transition-colors duration-200 motion-reduce:transition-none"
+              aria-expanded={showFilters}
+              aria-label={`More filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-2 2v-6.586a1 1 0 00-.293-.707L4.293 7.293A1 1 0 014 6.586V4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              More filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </button>
+          </div>
+
+          {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-2">
+              {activeFilterChips()}
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="inline-flex min-h-11 min-w-[44px] items-center justify-center gap-1 rounded-full border border-[#F7F4EC]/30 px-4 text-xs font-semibold text-[#F7F4EC] hover:bg-[#F7F4EC]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] transition-colors duration-200 motion-reduce:transition-none"
+              >
+                Clear all
+              </button>
+            </div>
+          )}
+
+          {/* Results */}
+          <section className="space-y-3 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#F7F4EC]/70">Search results</h2>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-[#F7F4EC]/70 tabular-nums">{searchTotal} record(s)</span>
+                {isSearching && <div className="h-2 w-32 bg-[#62F8B3]/20 animate-pulse" aria-hidden="true" />}
+              </div>
+            </div>
+
+            {loadError && <p role="alert" className="rounded-xl border border-[#62F8B3]/25 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#F7F4EC]">{loadError}</p>}
+            {statusMessage && <p role="status" className="rounded-xl border border-[#62F8B3]/25 bg-[#62F8B3]/10 px-3 py-2 text-sm text-[#F7F4EC]">{statusMessage}</p>}
+            {ackRecord && <AckStatus record={ackRecord} onDismiss={() => { clearAck("access-request"); setAckRecord(null); }} />}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-w-0">
+              {datasets.map((dataset) => (
+                <SearchResultCard key={dataset.id} dataset={dataset} />
+              ))}
+            </div>
+
+            {datasets.length === 0 && !isSearching && !loadError && (
+              <div className="rounded-xl border border-[#F7F4EC]/10 bg-[#F7F4EC]/[0.04] px-4 py-10 text-center space-y-4">
+                {zeroResultsSuggestion ? (
+                  <>
+                    <p className="text-sm text-[#F7F4EC]">No datasets found matching your criteria.</p>
+                    <div className="rounded-xl border border-[#62F8B3]/25 bg-[#62F8B3]/10 p-4 text-left">
+                      <p className="text-xs font-semibold text-[#62F8B3] mb-2">Suggested category</p>
+                      <p className="text-sm text-[#F7F4EC]">
+                        <strong>{zeroResultsSuggestion.theme}</strong>
+                        {zeroResultsSuggestion.subTheme && <span className="ml-2 text-[#F7F4EC]/70">→ {zeroResultsSuggestion.subTheme}</span>}
+                        <span className="ml-2 text-xs text-[#F7F4EC]/60">({zeroResultsSuggestion.count} datasets)</span>
+                      </p>
+                      <button
+                        onClick={() => {
+                          updateFilter("themeId", zeroResultsSuggestion.themeId);
+                          if (zeroResultsSuggestion.subTheme) {
+                            updateFilter("subThemeId", zeroResultsSuggestion.subThemeId);
+                          }
+                        }}
+                        className="mt-3 min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#62F8B3]/40 bg-[#62F8B3]/10 text-xs font-semibold text-[#62F8B3] hover:bg-[#62F8B3]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                      >
+                        Apply this filter
+                      </button>
+                    </div>
+                    {nearestDatasets.length > 0 && (
+                      <div className="text-left">
+                        <p className="text-xs font-semibold text-[#62F8B3] mb-2">Nearest datasets (most recent)</p>
+                        <div className="space-y-2 max-h-60 overflow-y-auto">
+                          {nearestDatasets.slice(0, 5).map((ds) => (
+                            <Link
+                              key={ds.id}
+                              href={`/datasets/${ds.id}`}
+                              className="block p-3 rounded-xl border border-[#F7F4EC]/10 bg-[#F7F4EC]/[0.04] hover:bg-[#F7F4EC]/10 transition-colors"
+                            >
+                              <p className="text-sm font-semibold text-[#F7F4EC] text-balance">{ds.title}</p>
+                              <p className="text-xs text-[#F7F4EC]/60">{ds.county} · {ds.format} · {ds.year}</p>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="pt-4 border-t border-[#F7F4EC]/20">
+                      <p className="text-xs text-[#F7F4EC]/60 mb-2">Still can&apos;t find what you need?</p>
+                      <Link
+                        href="/data-wanted"
+                        className="inline-flex min-h-[44px] items-center gap-1 px-4 py-2 rounded-full border border-[#62F8B3]/40 bg-[#62F8B3]/10 text-xs font-semibold text-[#62F8B3] hover:bg-[#62F8B3]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                        Request this data
+                      </Link>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-[#F7F4EC]/70">
+                    Enter a keyword or select filters to search the catalogue.
                   </p>
                 )}
-              </div>
-              <div className="flex gap-2 sm:shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowFilters(true)}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-4 text-sm font-semibold text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] lg:hidden"
-                  aria-expanded={showFilters}
-                  aria-label={`Open catalogue filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-2 2v-6.586a1 1 0 00-.293-.707L4.293 7.293A1 1 0 014 6.586V4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-                </button>
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  disabled={!hasActiveFilters}
-                  className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center gap-1 rounded-lg px-3 text-sm font-semibold text-[var(--color-pin)] hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-                >
-                  Clear all
-                </button>
-              </div>
-            </div>
-
-            <div className="hidden rounded-xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-4 lg:block">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-                {renderFilterFields("desktop")}
-              </div>
-            </div>
-
-            <Modal
-              isOpen={showFilters}
-              onClose={closeFilters}
-              title="Catalogue filters"
-              description="Results update as you change filters."
-              size="full"
-              showCloseButton={false}
-              className="!fixed !inset-y-0 !right-0 !left-auto !top-0 !h-[100dvh] !w-[min(360px,92vw)] !max-w-[92vw] !overflow-y-auto !rounded-none"
-            >
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-3">
-                  {renderFilterFields("mobile")}
-                </div>
-                <div className="sticky bottom-0 -mx-5 border-t border-[var(--color-pin)]/20 bg-[var(--color-surface)] px-5 py-3">
+                {!hasActiveFilters && (
                   <button
                     type="button"
-                    onClick={closeFilters}
-                    className="min-h-[44px] w-full rounded-lg bg-[var(--color-ink)] px-4 text-sm font-semibold text-[var(--color-cream)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
+                    onClick={clearAllFilters}
+                    className="mt-3 min-h-[44px] min-w-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[#F7F4EC]/70 hover:text-[#F7F4EC] transition-colors"
                   >
-                    Done
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    Clear filters
                   </button>
-                </div>
+                )}
               </div>
-            </Modal>
+            )}
 
-            <section className="space-y-3 min-w-0">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <h2 className="text-sm font-bold text-[var(--color-ink)]">Search results</h2>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-[var(--color-ink)] tabular-nums">{searchTotal} record(s)</span>
-                  {isSearching && <div className="h-2 w-32 bg-[var(--color-mint)]/20 animate-pulse" aria-hidden="true" />}
-                </div>
+            {searchTotal > 50 && (
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSearchPage((p) => p - 1)}
+                  disabled={searchPage === 0}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#F7F4EC]/30 px-4 text-xs font-semibold text-[#F7F4EC] disabled:text-[#F7F4EC]/30 disabled:cursor-not-allowed disabled:bg-transparent hover:bg-[#F7F4EC]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] transition-colors duration-200 motion-reduce:transition-none"
+                >
+                  Previous
+                </button>
+                <span className="text-xs text-[#F7F4EC]/70 tabular-nums">Page {searchPage + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => setSearchPage((p) => p + 1)}
+                  disabled={(searchPage + 1) * 50 >= searchTotal}
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#F7F4EC]/30 px-4 text-xs font-semibold text-[#F7F4EC] disabled:text-[#F7F4EC]/30 disabled:cursor-not-allowed disabled:bg-transparent hover:bg-[#F7F4EC]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3] transition-colors duration-200 motion-reduce:transition-none"
+                >
+                  Next
+                </button>
               </div>
-
-              {loadError && <p role="alert" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{loadError}</p>}
-              {bookmarkError && <p role="alert" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{bookmarkError}</p>}
-              {statusMessage && <p role="status" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
-              {ackRecord && <AckStatus record={ackRecord} onDismiss={() => { clearAck("access-request"); setAckRecord(null); }} />}
-
-              {datasets.map((dataset) => {
-                const request = requestForDataset(dataset.id);
-                const flags = accessFlags.get(dataset.id);
-                return (
-                  <DatasetCard
-                    key={dataset.id}
-                    dataset={dataset}
-                    request={request}
-                    userId={userId}
-                    userAccountCategory={userAccountCategory}
-                    organization={organization}
-                    requestingDataset={requestingDataset}
-                    requestForm={requestForm}
-                    onRequestAccess={handleRequestAccess}
-                    onAccess={handleAccess}
-                    onSetRequestingDataset={setRequestingDataset}
-                    onSetRequestForm={setRequestForm}
-                    onSetOrganization={setOrganization}
-                    hasActiveGrant={flags?.hasActiveGrant ?? false}
-                    hasActiveSubscription={flags?.hasActiveSubscription ?? false}
-                    isBookmarked={bookmarkedIds.has(dataset.id)}
-                    bookmarkLoading={bookmarkLoading}
-                    onBookmarkChange={setBookmarkStatus}
-                  />
-                );
-              })}
-
-              {datasets.length === 0 && !isSearching && !loadError && (
-                <div className="border border-dashed border-[var(--color-pin)]/30 bg-[var(--color-surface)] rounded-xl px-4 py-10 text-center space-y-4">
-                  {zeroResultsSuggestion ? (
-                    <>
-                      <p className="text-sm text-[var(--color-ink)]">No datasets found matching your criteria.</p>
-                      <div className="rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 p-4 text-left">
-                        <p className="text-xs font-semibold text-[var(--color-pin)] mb-2">Suggested category</p>
-                        <p className="text-sm text-[var(--color-ink)]">
-                          <strong>{zeroResultsSuggestion.theme}</strong>
-                          {zeroResultsSuggestion.subTheme && <span className="ml-2 text-[var(--color-pin)]">→ {zeroResultsSuggestion.subTheme}</span>}
-                          <span className="ml-2 text-xs text-[var(--color-pin)]">({zeroResultsSuggestion.count} datasets)</span>
-                        </p>
-                        <button
-                          onClick={() => {
-                            updateFilter("themeId", zeroResultsSuggestion.themeId);
-                            if (zeroResultsSuggestion.subTheme) {
-                              updateFilter("subThemeId", zeroResultsSuggestion.subThemeId);
-                            }
-                          }}
-                          className="mt-3 min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-mint)]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
-                        >
-                          Apply this filter
-                        </button>
-                      </div>
-                      {nearestDatasets.length > 0 && (
-                        <div className="text-left">
-                          <p className="text-xs font-semibold text-[var(--color-pin)] mb-2">Nearest datasets (most recent)</p>
-                          <div className="space-y-2 max-h-60 overflow-y-auto">
-                            {nearestDatasets.slice(0, 5).map((ds) => (
-                              <Link
-                                key={ds.id}
-                                href={`/datasets/${ds.id}`}
-                                className="block p-3 rounded-lg border border-[var(--color-pin)]/20 bg-[var(--color-surface)] hover:bg-[var(--color-ink)]/5 transition-colors"
-                              >
-                                <p className="text-sm font-semibold text-[var(--color-ink)] text-balance">{ds.title}</p>
-                                <p className="text-xs text-[var(--color-pin)]">{ds.county} · {ds.format} · {ds.year}</p>
-                              </Link>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      <div className="pt-4 border-t border-[var(--color-pin)]/20">
-                        <p className="text-xs text-[var(--color-pin)] mb-2">Still can&apos;t find what you need?</p>
-                        <Link
-                          href="/data-wanted"
-                          className="inline-flex min-h-[44px] items-center gap-1 px-4 py-2 rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 text-xs font-semibold text-[var(--color-pin)] hover:bg-[var(--color-mint)]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-mint)]"
-                        >
-                          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                          Request this data
-                        </Link>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-sm text-[var(--color-ink)]">
-                      Enter a keyword or select filters to search the catalogue.
-                    </p>
-                  )}
-                  {!hasActiveFilters && (
-                    <button
-                      type="button"
-                      onClick={clearAllFilters}
-                      className="mt-3 min-h-[44px] min-w-[44px] inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-pin)] hover:text-[var(--color-ink)]"
-                    >
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                      Clear filters
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {searchTotal > 50 && (
-                <div className="flex items-center justify-center gap-2">
-                  <Button variant="ghost" size="sm" disabled={searchPage === 0} onClick={() => setSearchPage((p) => p - 1)}>Previous</Button>
-                  <span className="text-xs text-[var(--color-ink)] tabular-nums">Page {searchPage + 1}</span>
-                  <Button variant="ghost" size="sm" disabled={(searchPage + 1) * 50 >= searchTotal} onClick={() => setSearchPage((p) => p + 1)}>Next</Button>
-                </div>
-              )}
-            </section>
+            )}
           </section>
+
+          {/* More filters panel — retains every filter with its current selection */}
+          <Modal
+            isOpen={showFilters}
+            onClose={closeFilters}
+            title="More filters"
+            description="Results update as you change filters."
+            size="full"
+            showCloseButton={false}
+            className="!fixed !inset-y-0 !right-0 !left-auto !top-0 !h-[100dvh] !w-[min(360px,92vw)] !max-w-[92vw] !overflow-y-auto !rounded-none"
+          >
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-3">
+                {renderFilterFields("mobile")}
+              </div>
+              <div className="sticky bottom-0 -mx-5 border-t border-[var(--color-pin)]/20 bg-[#F7F4EC] px-5 py-3">
+                <button
+                  type="button"
+                  onClick={closeFilters}
+                  className="min-h-[44px] w-full rounded-lg bg-[#0D3C25] px-4 text-sm font-semibold text-[#F7F4EC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#62F8B3]"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </Modal>
         </div>
       </main>
     </WorkspaceShell>
@@ -860,12 +823,11 @@ function SearchPageContent() {
 
 export default function CatalogueSearchPage() {
   return (
-    <Suspense fallback={<section className="flex flex-col justify-between gap-4 border-b border-[var(--color-pin)]/20 pb-5 sm:flex-row sm:items-end">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--color-ink)] text-balance">
-          <span className="animate-pulse" />
-        </h1>
-        <p className="mt-1 max-w-2xl animate-pulse" />
+    <Suspense fallback={<section className="bg-[#0D3C25] rounded-3xl border border-[#F7F4EC]/10 px-5 py-7 sm:px-10 sm:py-9">
+      <div className="flex flex-col gap-4">
+        <div className="h-4 w-24 rounded-full bg-[#F7F4EC]/[0.06] animate-pulse" aria-hidden="true" />
+        <div className="h-10 sm:h-14 rounded-full bg-[#F7F4EC]/[0.06] animate-pulse" aria-hidden="true" />
+        <div className="h-12 rounded-full bg-[#F7F4EC]/[0.06] animate-pulse" aria-hidden="true" />
       </div>
     </section>}>
       <SearchPageContent />

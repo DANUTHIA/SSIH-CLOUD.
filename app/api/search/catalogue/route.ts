@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     let query = result.supabase
       .from("platform_datasets")
       .select(
-        "id, title, document_type, year, county, format, description, tags, owner_id, owner_organization, owner_organization_id, access_level, access_conditions, file_name, storage_path, version, publisher, preview_assets, preview_status, extent, licence, custom_licence_terms, quality, lineage, pricing_model, fixed_price_kes, subscription_tier, theme_id, sub_theme_id, geom",
+        "id, title, document_type, year, county, format, description, tags, owner_id, owner_organization, owner_organization_id, access_level, access_conditions, file_name, storage_path, cover_image_path, version, publisher, preview_assets, preview_status, extent, licence, custom_licence_terms, quality, lineage, pricing_model, fixed_price_kes, subscription_tier, theme_id, sub_theme_id, geom",
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
         query = result.supabase
           .from("platform_datasets")
           .select(
-            "id, title, document_type, year, county, format, description, tags, owner_id, owner_organization, owner_organization_id, access_level, access_conditions, file_name, storage_path, version, publisher, preview_assets, preview_status, extent, licence, custom_licence_terms, quality, lineage, pricing_model, fixed_price_kes, subscription_tier, theme_id, sub_theme_id, geom",
+            "id, title, document_type, year, county, format, description, tags, owner_id, owner_organization, owner_organization_id, access_level, access_conditions, file_name, storage_path, cover_image_path, version, publisher, preview_assets, preview_status, extent, licence, custom_licence_terms, quality, lineage, pricing_model, fixed_price_kes, subscription_tier, theme_id, sub_theme_id, geom",
             { count: "exact" },
           );
         if (spatialWkt) {
