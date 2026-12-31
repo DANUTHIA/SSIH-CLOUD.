@@ -188,6 +188,7 @@ export async function GET(req: NextRequest) {
     
   } catch (error) {
     console.error("Owner analytics error:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Internal server error" }, { status: 500 });
+    const message = (error as { message?: string } | null | undefined)?.message;
+    return NextResponse.json({ error: message ?? "Internal server error" }, { status: 500 });
   }
 }

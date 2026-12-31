@@ -5,7 +5,7 @@ import { supabase } from "@/app/lib/supabase";
 import { MetadataList, PageHeader, Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui";
 
 export default function ResearchAnalyticsPage() {
-  const [stats, setStats] = useState<{ openDatasets: number; savedSearches: number; dataWantedRequests: number; totalDownloads: number } | null>(null);
+  const [stats, setStats] = useState<{ openDatasets: number; savedSearches: number; dataWantedRequests: number; accessGrants: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -25,22 +25,22 @@ export default function ResearchAnalyticsPage() {
         supabase!.from("platform_datasets").select("*", { count: "exact" }).eq("access_level", "open"),
         supabase!.from("saved_searches").select("*", { count: "exact" }).eq("user_id", user.id),
         supabase!.from("data_requests").select("*", { count: "exact" }).eq("sender_id", user.id),
-        supabase!.from("dataset_access_grants").select("download_count"),
+        supabase!.from("dataset_access_grants").select("id"),
       ]);
 
-      const totalDownloads = grants?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
+      const accessGrants = grants?.length || 0;
 
       setStats({
         openDatasets: openDatasets || 0,
         savedSearches: savedSearches || 0,
         dataWantedRequests: dataWantedRequests || 0,
-        totalDownloads,
+        accessGrants,
       });
       setLoading(false);
     };
 
     loadStats().catch((e) => {
-      setError(e.message);
+      setError((e as { message?: string } | null | undefined)?.message ?? "Unexpected error");
       setLoading(false);
     });
   }, []);
@@ -61,7 +61,7 @@ export default function ResearchAnalyticsPage() {
             { label: "Open datasets", value: stats.openDatasets.toLocaleString(), variant: "mono" },
             { label: "Saved searches", value: stats.savedSearches.toLocaleString(), variant: "mono" },
             { label: "Data wanted requests", value: stats.dataWantedRequests.toLocaleString(), variant: "mono" },
-            { label: "Total downloads", value: stats.totalDownloads.toLocaleString(), variant: "mono" },
+            { label: "Access grants", value: stats.accessGrants.toLocaleString(), variant: "mono" },
           ]} />
         </section>
       )}

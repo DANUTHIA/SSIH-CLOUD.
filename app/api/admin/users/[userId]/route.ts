@@ -46,6 +46,8 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid role." }, { status: 400 });
     }
     updates.role = body.role;
+    updates.account_category = body.role;
+    updates.portal = body.role;
   }
   if (body.organization_id !== undefined) {
     if (body.organization_id !== null && typeof body.organization_id !== "string") {
@@ -108,16 +110,29 @@ export async function PATCH(
     return NextResponse.json({ error: "User authorization not found or update is not permitted." }, { status: 404 });
   }
 
-  if (updates.org_role !== undefined) {
-    await serviceSupabase.from("hub_audit_log").insert({
-      actor_id: result.principal.userId,
-      action: "org_role_update",
-      resource_type: "user_authorizations",
-      resource_id: userId,
-      old_status: null,
-      new_status: JSON.stringify({ org_role: updates.org_role }),
-    });
+  const oldValues: Record<string, unknown> = {};
+  const newValues: Record<string, unknown> = {};
+  if (updates.role !== undefined) {
+    oldValues.role = data?.role ?? null;
+    oldValues.account_category = data?.account_category ?? null;
+    oldValues.portal = data?.portal ?? null;
+    newValues.role = updates.role;
+    newValues.account_category = updates.account_category;
+    newValues.portal = updates.portal;
   }
+  if (updates.org_role !== undefined) {
+    oldValues.org_role = data?.org_role ?? null;
+    newValues.org_role = updates.org_role;
+  }
+
+  await serviceSupabase.from("hub_audit_log").insert({
+    actor_id: result.principal.userId,
+    action: updates.role !== undefined ? "account_category_role_update" : "org_role_update",
+    resource_type: "user_authorizations",
+    resource_id: userId,
+    old_status: JSON.stringify(oldValues),
+    new_status: JSON.stringify(newValues),
+  });
 
   return NextResponse.json({ user: data });
 }

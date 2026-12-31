@@ -4,6 +4,8 @@ import Link from "next/link";
 import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hasVerifiedEmail, supabase } from "../../lib/supabase";
+import { saveAck, type AckRecord } from "../../lib/ack-store";
+import { AckStatus } from "../../../components/ui/AckStatus";
 
 type Portal = "student" | "researcher" | "professional" | "organization";
 type RegistrationProfile = {
@@ -64,6 +66,7 @@ export default function AuthOnboardingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(() => supabase ? "" : "Authentication is not configured.");
   const [success, setSuccess] = useState("");
+  const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
 
   useEffect(() => {
     const client = supabase;
@@ -208,15 +211,29 @@ export default function AuthOnboardingPage() {
         }),
         cache: "no-store",
       });
-      const payload = await response.json().catch(() => null) as { error?: string } | null;
+      const payload = await response.json().catch(() => null) as { error?: string; application?: { id?: string } } | null;
       if (!response.ok) {
         throw new Error(payload?.error ?? `Registration failed (${response.status}).`);
       }
 
+      const application = payload?.application;
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) console.error("Could not sign out after registration:", signOutError.message);
       setSuccess("Your registration was submitted for administrator review.");
-      router.replace("/login?access=pending");
+      if (application?.id) {
+        const record: AckRecord = {
+          kind: "registration",
+          id: application.id,
+          summary: "Your registration was submitted for administrator review.",
+          receivedAt: new Date().toISOString(),
+          whatNext: [
+            "Your registration is pending administrative review.",
+            "Sign in again with the same credentials; your access stays inactive until the registration is approved.",
+          ],
+        };
+        saveAck(record);
+        setAckRecord(record);
+      }
     } catch (submitError: unknown) {
       if (verificationDocumentPath && supabase) {
         const { error: cleanupError } = await supabase.storage
@@ -252,8 +269,9 @@ export default function AuthOnboardingPage() {
         <p className="mt-2 text-sm text-[var(--color-ink)]/60">Your identity provider verifies your email. Your portal details and evidence are still reviewed before access is approved.</p>
         <p className="mt-4 rounded bg-[var(--color-surface-hover)] px-3 py-2 text-sm text-[var(--color-ink)]/70">{email}</p>
 
+        {ackRecord && <AckStatus record={ackRecord} onDismiss={() => setAckRecord(null)} />}
         {error && <p className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]" role="status">{success}</p>}
+        {!ackRecord && success && <p className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]" role="status">{success}</p>}
 
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2">
           {(["student", "researcher", "professional", "organization"] as const).map((value) => (

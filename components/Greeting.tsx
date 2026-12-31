@@ -11,8 +11,6 @@ const ACCOUNT_LABELS: Record<string, string> = {
   ngo: "NGO account",
   administrator: "Administrator account",
   admin: "Administrator account",
-  reviewer: "Reviewer account",
-  manager: "Manager account",
 };
 
 function accountLabel(authorization: { account_category?: string | null; role?: string | null; is_platform_admin?: boolean | null } | null): string {

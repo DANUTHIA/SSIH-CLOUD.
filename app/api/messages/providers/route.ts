@@ -94,8 +94,9 @@ export async function GET(request: NextRequest) {
 
     const providers = owners.map((owner) => ({
       id: owner.user_id,
-      label: organizationNames.get(datasetOrganizations.get(owner.user_id) ?? "")
-        || organizationNames.get(owner.organization_id ?? "")
+      label: organizationNames.get(owner.organization_id ?? "")
+        || organizationNames.get(datasetOrganizations.get(owner.user_id) ?? "")
+        || registrationNames.get(owner.registration_id)
         || canonicalNamesByText.get(registrationNames.get(owner.registration_id)?.toLowerCase() ?? "")
         || (owner.account_category === "professional" ? "Professional provider" : "Organization provider"),
     }));

@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 import { useCurrentOrganization, noOrganizationMessage } from "@/app/lib/org";
+import QuietDatasetsNudge from "@/features/dashboard/QuietDatasetsNudge";
 import { Badge, Button, EmptyState, MetadataList, PageHeader, SkeletonText, Table, Tbody, Td, Th, Thead, Tr, TableHeader } from "@/components/ui";
 
 type OrgStats = {
   totalDatasets: number;
   pendingRequests: number;
   approvedRequests: number;
-  totalDownloads: number;
+  accessGrants: number;
 };
 
 type RecentActivity = {
@@ -57,18 +58,18 @@ export default function OrgDashboardPage() {
         const [requestsResult, downloadsResult] = datasetIds.length
           ? await Promise.all([
             supabase!.from("dataset_access_requests").select("id, status").in("dataset_id", datasetIds),
-            supabase!.from("dataset_access_grants").select("download_count").in("dataset_id", datasetIds),
+            supabase!.from("dataset_access_grants").select("id").in("dataset_id", datasetIds),
           ])
           : [{ data: [], error: null }, { data: [], error: null }];
         if (requestsResult.error) throw requestsResult.error;
         if (downloadsResult.error) throw downloadsResult.error;
 
-        const totalDownloads = downloadsResult.data?.reduce((sum, d) => sum + (d.download_count || 0), 0) || 0;
+        const accessGrants = downloadsResult.data?.length || 0;
         const pendingRequests = requestsResult.data?.filter((request) => request.status === "pending").length || 0;
         const approvedRequests = requestsResult.data?.filter((request) => request.status === "approved").length || 0;
 
         if (!active) return;
-        setStats({ totalDatasets: totalDatasets || 0, pendingRequests, approvedRequests, totalDownloads });
+        setStats({ totalDatasets: totalDatasets || 0, pendingRequests, approvedRequests, accessGrants });
 
         const requestIds = requestsResult.data?.map((request) => request.id) ?? [];
         const activityResults = datasetIds.length || requestIds.length
@@ -96,7 +97,7 @@ export default function OrgDashboardPage() {
         })));
       } catch (err) {
         if (!active) return;
-        setLoadError(err instanceof Error ? err.message : "Failed to load dashboard data.");
+        setLoadError((err as { message?: string } | null | undefined)?.message ?? "Failed to load dashboard data.");
       } finally {
         if (active) setLoaded(true);
       }
@@ -106,13 +107,6 @@ export default function OrgDashboardPage() {
     return () => { active = false; };
   }, [hasOrganization, orgId]);
 
-  if (resolving || !loaded) {
-    return (
-      <div className="p-8 sm:p-12 mx-auto max-w-sm space-y-4">
-        <SkeletonText lines={3} />
-      </div>
-    );
-  }
   if (error) {
     return (
       <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
@@ -120,10 +114,17 @@ export default function OrgDashboardPage() {
       </div>
     );
   }
-  if (!hasOrganization) {
+  if (!resolving && !hasOrganization) {
     return (
       <div className="p-8 sm:p-12 mx-auto max-w-sm text-center">
         <p className="text-sm font-medium text-[var(--color-ink)]">{noOrganizationMessage()}</p>
+      </div>
+    );
+  }
+  if (resolving || !loaded) {
+    return (
+      <div className="p-8 sm:p-12 mx-auto max-w-sm space-y-4">
+        <SkeletonText lines={3} />
       </div>
     );
   }
@@ -151,11 +152,13 @@ export default function OrgDashboardPage() {
               { label: "Total datasets", value: stats.totalDatasets.toLocaleString(), variant: "mono" },
               { label: "Pending access requests", value: stats.pendingRequests.toLocaleString(), variant: "mono" },
               { label: "Approved requests", value: stats.approvedRequests.toLocaleString(), variant: "mono" },
-              { label: "Total downloads", value: stats.totalDownloads.toLocaleString(), variant: "mono" },
+              { label: "Access grants", value: stats.accessGrants.toLocaleString(), variant: "mono" },
             ]}
           />
         </section>
       )}
+
+      <QuietDatasetsNudge orgId={orgId} />
 
       <section aria-label="Recent activity">
         <TableHeader title="Recent activity" description="Activity across your organization&apos;s datasets." />

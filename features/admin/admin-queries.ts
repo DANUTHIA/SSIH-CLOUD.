@@ -34,6 +34,7 @@ export type AdminOverview = {
 export type AdminUser = {
   user_id: string;
   role: string;
+  account_category: string;
   access_status: string;
   is_active: boolean;
   can_upload: boolean;
