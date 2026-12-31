@@ -31,6 +31,38 @@ type Message = Record<string, unknown> & {
   readAt: string | null;
 };
 
+function formatTimestamp(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString();
+}
+
+type RawMessage = {
+  id: string;
+  thread_id?: string | null | undefined;
+  sender_id?: string | null | undefined;
+  content?: string | null | undefined;
+  message_type?: string | null | undefined;
+  linked_dataset_id?: string | null | undefined;
+  created_at?: string | null | undefined;
+  read_at?: string | null | undefined;
+};
+
+function normalizeMessage(raw: RawMessage): Message {
+  const content = raw.content ?? "";
+  return {
+    id: raw.id,
+    threadId: raw.thread_id ?? "",
+    senderId: raw.sender_id ?? "",
+    content,
+    messageType: (raw.message_type ?? "text") as Message["messageType"],
+    linkedDatasetId: raw.linked_dataset_id ?? null,
+    createdAt: raw.created_at ?? "",
+    readAt: raw.read_at ?? null,
+  };
+}
+
 function MessagesContent() {
   const searchParams = useSearchParams();
   const threadId = searchParams.get("thread");
@@ -157,16 +189,23 @@ function MessagesContent() {
   }, [router, threadId]);
 
   // Realtime messages subscription
-  useRealtimeMessages<Message>(currentUserId, (newMessage) => {
-    setMessages((prev) => {
-      if (prev.some((m) => m.id === newMessage.id)) return prev;
-      return [...prev, newMessage];
-    });
-    // Update thread's last message and unread count
+  useRealtimeMessages<Message>(activeThread?.id ?? null, (rawMessage) => {
+    const message = normalizeMessage(rawMessage as RawMessage);
+    if (!activeThread || message.threadId !== activeThread.id) return;
+    setMessages((prev) => prev.some((m) => m.id === message.id) ? prev : [...prev, message]);
     setThreads((prev) =>
       prev.map((t) =>
-        t.id === newMessage.threadId
-          ? { ...t, lastMessage: { content: newMessage.content, senderId: newMessage.senderId, createdAt: newMessage.createdAt }, unreadCount: t.unreadCount + 1, updatedAt: newMessage.createdAt }
+        t.id === message.threadId
+          ? {
+              ...t,
+              lastMessage: {
+                content: message.content,
+                senderId: message.senderId,
+                createdAt: message.createdAt,
+              },
+              unreadCount: t.unreadCount + (message.senderId !== currentUserId ? 1 : 0),
+              updatedAt: message.createdAt,
+            }
           : t
       )
     );
@@ -191,7 +230,7 @@ function MessagesContent() {
         return;
       }
 
-      setMessages(data ?? []);
+      setMessages((data ?? []).map((row) => normalizeMessage(row as RawMessage)));
 
       // Mark as read
       const { data: { user } } = await supabase.auth.getUser();
@@ -364,7 +403,7 @@ function MessagesContent() {
                       </div>
                       {thread.unreadCount > 0 && <span className="text-[10px] font-bold bg-[var(--color-accent)] text-[var(--color-cream)] px-1.5 py-0.5 rounded-full">{thread.unreadCount}</span>}
                     </div>
-                    <p className="mt-1 text-[10px] text-[var(--color-ink)]/40">{new Date(thread.updatedAt).toLocaleString()}</p>
+                    <p className="mt-1 text-[10px] text-[var(--color-ink)]/40">{formatTimestamp(thread.updatedAt)}</p>
                   </button>
                 ))
               )}
@@ -389,7 +428,7 @@ function MessagesContent() {
                         <div key={message.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
                           <div className={`max-w-[70%] rounded-xl px-3 py-2 text-xs ${isOwn ? "bg-[var(--color-ink)] text-[var(--color-cream)] rounded-br-none" : "bg-[var(--color-cream)] text-[var(--color-ink)] border border-[var(--color-pin)]/20 rounded-bl-none"}`}>
                             <p>{message.content}</p>
-                            <p className={`mt-1 text-[9px] ${isOwn ? "text-[var(--color-accent)]/70" : "text-[var(--color-ink)]/40"}`}>{new Date(message.createdAt).toLocaleString()}</p>
+                            <p className={`mt-1 text-[9px] ${isOwn ? "text-[var(--color-accent)]/70" : "text-[var(--color-ink)]/40"}`}>{formatTimestamp(message.createdAt)}</p>
                           </div>
                         </div>
                       );

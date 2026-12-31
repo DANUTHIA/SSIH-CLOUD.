@@ -14,3 +14,4 @@ export { motion, useReducedMotion, useReveal, usePauseOffScreen, usePressFeedbac
 export { C2Mark } from "./C2Mark";
 export { KenyaNodeMap } from "./KenyaNodeMap";
 export { AssemblingKenyaMap } from "./AssemblingKenyaMap";
+export { AckStatus, type AckStatusProps } from "./AckStatus";

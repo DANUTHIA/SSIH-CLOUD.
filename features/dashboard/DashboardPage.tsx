@@ -5,6 +5,8 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "../../app/lib/supabase";
+import { loadAck, saveAck, clearAck, type AckRecord } from "../../app/lib/ack-store";
+import { AckStatus } from "../../components/ui/AckStatus";
 import WorkspaceShell from "../../components/WorkspaceShell";
 import { documentTypes, type DatasetFormat } from "../datasets/catalogue";
 import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
@@ -95,6 +97,8 @@ export default function Dashboard() {
   const [requestingDataset, setRequestingDataset] = useState<Dataset | null>(null);
   const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
   const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
+  const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
+
   const [accessFlags, setAccessFlags] = useState<Map<string, { hasActiveGrant: boolean; hasActiveSubscription: boolean }>>(new Map());
   const { bookmarkedIds, bookmarkError, bookmarkLoading, setBookmarkStatus } = useDatasetBookmarks(
     datasets.map((dataset) => dataset.id),
@@ -102,6 +106,24 @@ export default function Dashboard() {
   );
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  useEffect(() => {
+    let active = true;
+    const stored = loadAck("access-request");
+    void Promise.resolve().then(() => {
+      if (stored && active) setAckRecord(stored);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!ackRecord) return;
+    const request = requests.find((r) => r.id === ackRecord.id);
+    if (request && request.status !== "pending") {
+      clearAck("access-request");
+      void Promise.resolve().then(() => setAckRecord(null));
+    }
+  }, [requests, ackRecord]);
 
   // Handle notice from route guard redirects (e.g. student bounced from /dashboard/upload)
   const noticeParam = searchParams.get("notice");
@@ -253,6 +275,19 @@ export default function Dashboard() {
 
     setRequests((current) => [...current.filter((request) => request.dataset_id !== requestingDataset.id), data as AccessRequest]);
     setStatusMessage(`Access request sent to ${requestingDataset.owner_organization}.`);
+    const record: AckRecord = {
+      kind: "access-request",
+      id: data.id,
+      summary: `Access request sent to ${requestingDataset.owner_organization}.`,
+      receivedAt: new Date().toISOString(),
+      whatNext: [
+        "Your access request is pending review by the dataset owner.",
+        "You will see the decision in this dashboard once it is reviewed.",
+      ],
+      datasetId: requestingDataset.id,
+    };
+    saveAck(record);
+    setAckRecord(record);
     setRequestingDataset(null);
     setRequestForm({ purpose: "", format: "", licenceAccepted: false });
   };
@@ -344,7 +379,8 @@ export default function Dashboard() {
           )}
           {(statusMessage || noticeParam) && (
             <p role="status" className="rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage ? statusMessage : decodeURIComponent(noticeParam ?? "")}</p>
-          )}
+            )}
+          {ackRecord && <AckStatus record={ackRecord} onDismiss={() => { clearAck("access-request"); setAckRecord(null); }} />}
           {bookmarkError && <p role="alert" className="rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{bookmarkError}</p>}
 
           <section aria-label="Catalogue filters" className="grid gap-3 border border-[var(--color-pin)]/20 bg-[var(--color-cream)] p-4 sm:grid-cols-2 lg:grid-cols-4">

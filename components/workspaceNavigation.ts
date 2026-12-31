@@ -11,6 +11,12 @@ export type WorkspaceNavigationItem = {
   section: "workspace" | "tools";
 };
 
+const portalItems: WorkspaceNavigationItem[] = [
+  { label: "Messages", href: "/messages", section: "workspace" },
+  { label: "Notifications", href: "/notifications", section: "workspace" },
+  { label: "Settings / Account", href: "/account", section: "workspace" },
+];
+
 const spatialTools: WorkspaceNavigationItem[] = [
   { label: "Raster Digitizer", href: "/dashboard/map-viewer?id=4", section: "tools" },
 ];
@@ -19,7 +25,8 @@ const studentNavigation: WorkspaceNavigationItem[] = [
   { label: "Dashboard & Mesh", href: "/dashboard", section: "workspace" },
   { label: "Browse Datasets", href: "/search", section: "workspace" },
   { label: "Saved Datasets", href: "/saved-datasets", section: "workspace" },
-  { label: "Data Wanted", href: "/research/data-wanted", section: "workspace" },
+  { label: "Data Wanted", href: "/data-wanted", section: "workspace" },
+  ...portalItems,
   ...spatialTools,
 ];
 
@@ -32,13 +39,17 @@ const researcherNavigation: WorkspaceNavigationItem[] = [
   { label: "Data Wanted", href: "/research/data-wanted", section: "workspace" },
   { label: "Research Analytics", href: "/research/analytics", section: "workspace" },
   { label: "Collaborations", href: "/research/collaborations", section: "workspace" },
+  ...portalItems,
   ...spatialTools,
 ];
 
 const professionalNavigation: WorkspaceNavigationItem[] = [
   { label: "Dashboard & Mesh", href: "/dashboard", section: "workspace" },
   { label: "Saved Datasets", href: "/saved-datasets", section: "workspace" },
+  { label: "Browse Datasets", href: "/search", section: "workspace" },
   { label: "Upload & Access approvals", href: "/dashboard/upload", section: "workspace" },
+  ...portalItems,
+  { label: "Data Wanted", href: "/data-wanted", section: "workspace" },
   ...spatialTools,
 ];
 
@@ -51,6 +62,8 @@ const organizationNavigation: WorkspaceNavigationItem[] = [
   { label: "Activity", href: "/org-dashboard/activity", section: "workspace" },
   { label: "Analytics", href: "/org-dashboard/analytics", section: "workspace" },
   { label: "Team Members", href: "/org-dashboard/members", section: "workspace" },
+  ...portalItems,
+  { label: "Data Wanted", href: "/data-wanted", section: "workspace" },
 ];
 
 export function getWorkspaceNavigation(

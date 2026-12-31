@@ -11,12 +11,15 @@ describe("getWorkspaceNavigation", () => {
       "Browse Datasets",
       "Saved Datasets",
       "Data Wanted",
+      "Messages",
+      "Notifications",
+      "Settings / Account",
       "Raster Digitizer",
     ]);
     expect(labels.some((label) => label.includes("research overview"))).toBe(false);
     expect(labels.some((label) => label.includes("research analytics"))).toBe(false);
     expect(labels.some((label) => label.includes("collaborations"))).toBe(false);
-    expect(labels.some((label) => label.includes("upgrade"))).toBe(false);
+    expect(labels.some((label) => label.toLowerCase().includes("upgrade"))).toBe(false);
   });
 
   it("keeps research modules for researchers without publishing or upgrade links", () => {
@@ -47,6 +50,7 @@ describe("getWorkspaceNavigation", () => {
     expect(hrefs).toContain("/org-dashboard/analytics");
     expect(hrefs).toContain("/org-dashboard/members");
     expect(hrefs).toContain("/saved-datasets");
+    expect(hrefs).toContain("/data-wanted");
   });
 
   it("does not infer a portal from a missing category", () => {

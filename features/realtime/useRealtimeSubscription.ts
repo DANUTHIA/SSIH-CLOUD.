@@ -94,13 +94,13 @@ export function useRealtimeSubscription<T extends Record<string, unknown> = Reco
   return { isConnected, error };
 }
 
-export function useRealtimeMessages<T extends Record<string, unknown>>(userId: string | null, onNewMessage: (message: T) => void) {
+export function useRealtimeMessages<T extends Record<string, unknown>>(threadId: string | null, onNewMessage: (message: T) => void) {
   return useRealtimeSubscription<T>({
     table: "messages",
     event: "INSERT",
-    filter: `recipient_id=eq.${userId}`,
+    filter: threadId ? `thread_id=eq.${threadId}` : undefined,
     onInsert: ({ new: message }) => onNewMessage(message),
-    enabled: !!userId,
+    enabled: !!threadId,
   });
 }
 

@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getDemoSession, supabase } from "../../app/lib/supabase";
+import { saveAck, loadAck, clearAck, type AckRecord } from "../../app/lib/ack-store";
 import { buildDatasetThemes, loadDatasetCategories, type DatasetCategory } from "../datasets/categories";
+import { AckStatus } from "../../components/ui/AckStatus";
 import NewPostForm from "./NewPostForm";
 import {
   Badge,
@@ -122,7 +124,15 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
     message: "",
   });
   const [userEmail, setUserEmail] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [accountCategory, setAccountCategory] = useState<string | null>(null);
   const [showResponseModal, setShowResponseModal] = useState(false);
+  const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
+
+  useEffect(() => {
+    const stored = loadAck("data-wanted");
+    if (stored) void Promise.resolve().then(() => setAckRecord(stored));
+  }, []);
 
   const refreshPosts = useCallback(async () => {
     try {
@@ -176,7 +186,18 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
         const { data: { user }, error: userError } = await client.auth.getUser();
         if (userError) throw userError;
         if (!active) return;
-        if (user) setUserEmail(user.email ?? "Authenticated user");
+        if (user) {
+          setUserEmail(user.email ?? "Authenticated user");
+          setCurrentUserId(user.id);
+          const { data: authorization } = await client
+            .from("user_authorizations")
+            .select("account_category")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (authorization?.account_category) {
+            setAccountCategory(authorization.account_category);
+          }
+        }
         await refreshPosts();
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Could not load data requests.");
@@ -191,30 +212,43 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
 
   const loadPostDetails = async (postId: string) => {
     if (!supabase) return;
-    const { data: post } = await supabase
-      .from("data_wanted_posts")
-      .select(`
-        *,
-        theme:dataset_categories!theme_id(id, name),
-        sub_theme:dataset_categories!sub_theme_id(id, name),
-        answered_dataset:platform_datasets!answered_dataset_id(id, title, format, year)
-      `)
-      .eq("id", postId)
-      .single();
-
-    if (post) {
-      const { data: responses } = await supabase
-        .from("data_wanted_responses")
+    try {
+      const { data: post, error: postError } = await supabase
+        .from("data_wanted_posts")
         .select(`
           *,
-          responder:user_authorizations!responder_id(user_id, user_metadata->full_name),
-          linked_dataset:platform_datasets!linked_dataset_id(id, title, format)
+          theme:dataset_categories!theme_id(id, name),
+          sub_theme:dataset_categories!sub_theme_id(id, name),
+          answered_dataset:platform_datasets!answered_dataset_id(id, title, format, year)
         `)
-        .eq("post_id", postId)
-        .order("created_at", { ascending: true });
+        .eq("id", postId)
+        .single();
+
+      if (postError || !post) {
+        setError(postError?.message ?? "Could not load post details.");
+        return;
+      }
+
+      let responseRows: Response[] = [];
+      try {
+        const { data: responses, error: responsesError } = await supabase
+          .from("data_wanted_responses")
+          .select(`
+            *,
+            linked_dataset:platform_datasets!linked_dataset_id(id, title, format)
+          `)
+          .eq("post_id", postId)
+          .order("created_at", { ascending: true });
+        if (responsesError) throw responsesError;
+        responseRows = (responses ?? []) as unknown as Response[];
+      } catch {
+        // responses are optional; keep the post detail visible without responses
+      }
 
       setActivePost(post as Post);
-      setResponses((responses ?? []) as Response[]);
+      setResponses(responseRows);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load post details.");
     }
   };
 
@@ -254,6 +288,22 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
     setShowNewPost(false);
     setNewPost({ themeId: "", subThemeId: "", description: "", county: "", purpose: "", timePeriodStart: "", timePeriodEnd: "", preferredFormats: [] });
     setStatusMessage("Post created successfully!");
+    if (data?.id) {
+      const record: AckRecord = {
+        kind: "data-wanted",
+        id: data.id,
+        summary: "Your post was created and is now on the Data Wanted board.",
+        receivedAt: new Date().toISOString(),
+        whatNext: [
+          "Data providers can respond to your request.",
+          "You will be notified here when a provider responds.",
+          "Renew or close the post from the board at any time.",
+        ],
+        expiresAt: data.expires_at ?? undefined,
+      };
+      saveAck(record);
+      setAckRecord(record);
+    }
     void refreshPosts();
   };
 
@@ -264,26 +314,39 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    const { data, error } = await supabase.from("data_wanted_responses").insert({
-      post_id: activePost.id,
-      responder_id: user.id,
-      response_type: newResponse.responseType,
-      linked_dataset_id: newResponse.linkedDatasetId || null,
-      message: newResponse.message || null,
-    }).select("*").single();
-
-    if (error) {
-      setStatusMessage(`Failed to respond: ${error.message}`);
+    if (activePost.user_id === user.id) {
+      setStatusMessage("You cannot respond to your own post.");
       return;
     }
 
-    if (newResponse.responseType === "link_existing" && newResponse.linkedDatasetId) {
-      await supabase.from("data_wanted_posts").update({
-        status: "answered",
-        answered_dataset_id: newResponse.linkedDatasetId,
-        answered_at: new Date().toISOString(),
-        answered_by: user.id,
-      }).eq("id", activePost.id);
+    if (accountCategory !== "professional" && accountCategory !== "organization") {
+      setStatusMessage("Only data providers can respond to Data Wanted requests.");
+      return;
+    }
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      setStatusMessage("Your session expired. Please sign in again.");
+      return;
+    }
+
+    const response = await fetch(`/api/data-wanted/${activePost.id}/responses`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({
+        responseType: newResponse.responseType,
+        linkedDatasetId: newResponse.linkedDatasetId || null,
+        message: newResponse.message || null,
+      }),
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      setStatusMessage(`Failed to respond: ${result.error ?? "Unknown error"}`);
+      return;
     }
 
     setStatusMessage("Response submitted successfully!");
@@ -429,7 +492,7 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
           </section>
         )}
 
-        {activePost.status === "open" && (
+        {activePost.status === "open" && currentUserId && activePost.user_id !== currentUserId && (accountCategory === "professional" || accountCategory === "organization") && (
           <section className="mt-6">
             <h2 className="text-sm font-semibold text-[var(--color-ink)] mb-3">Respond to this request</h2>
             <Modal
@@ -593,6 +656,7 @@ export default function DataWantedContent({ posts, postId, loadPostsList, embedd
       {header}
       {error && <p role="alert" className="rounded-md border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-3 py-2 text-sm text-[var(--color-danger)]">{error}</p>}
       {statusMessage && <p role="status" className="rounded-md border border-[var(--color-pin)]/40 bg-[var(--color-pin)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
+      {ackRecord && <AckStatus record={ackRecord} onDismiss={() => { clearAck("data-wanted"); setAckRecord(null); }} />}
       {activePostView}
     </>
   );

@@ -5,6 +5,8 @@ import type { FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { clearDemoSession, getDemoSession, supabase } from "@/app/lib/supabase";
+import { loadAck, saveAck, clearAck, type AckRecord } from "@/app/lib/ack-store";
+import { AckStatus } from "@/components/ui/AckStatus";
 import WorkspaceShell from "@/components/WorkspaceShell";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -127,6 +129,7 @@ function SearchPageContent() {
   const [requestingDataset, setRequestingDataset] = useState<Dataset | null>(null);
   const [requestForm, setRequestForm] = useState({ purpose: "", format: "", licenceAccepted: false });
   const [userAccountCategory, setUserAccountCategory] = useState<"student" | "researcher" | "professional" | "organization" | null>(null);
+  const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
 
   const [isSearching, setIsSearching] = useState(false);
   const [searchTotal, setSearchTotal] = useState(0);
@@ -459,6 +462,20 @@ function SearchPageContent() {
     };
   }, [router]);
 
+  useEffect(() => {
+    const stored = loadAck("access-request");
+    if (stored) void Promise.resolve().then(() => setAckRecord(stored));
+  }, []);
+
+  useEffect(() => {
+    if (!ackRecord) return;
+    const request = requests.find((r) => r.id === ackRecord.id);
+    if (request && request.status !== "pending") {
+      clearAck("access-request");
+      void Promise.resolve().then(() => setAckRecord(null));
+    }
+  }, [requests, ackRecord]);
+
   const updateFilter = useCallback((key: keyof SearchFilters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
     setSearchPage(0);
@@ -495,6 +512,19 @@ function SearchPageContent() {
 
     setRequests((current) => [...current.filter((request) => request.dataset_id !== requestingDataset.id), data as AccessRequest]);
     setStatusMessage(`Access request sent to ${requestingDataset.owner_organization}.`);
+    const record: AckRecord = {
+      kind: "access-request",
+      id: data.id,
+      summary: `Access request sent to ${requestingDataset.owner_organization}.`,
+      receivedAt: new Date().toISOString(),
+      whatNext: [
+        "Your access request is pending review by the dataset owner.",
+        "You will see the decision in this dashboard once it is reviewed.",
+      ],
+      datasetId: requestingDataset.id,
+    };
+    saveAck(record);
+    setAckRecord(record);
     setRequestingDataset(null);
     setRequestForm({ purpose: "", format: "", licenceAccepted: false });
   };
@@ -714,6 +744,7 @@ function SearchPageContent() {
               {loadError && <p role="alert" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{loadError}</p>}
               {bookmarkError && <p role="alert" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{bookmarkError}</p>}
               {statusMessage && <p role="status" className="rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{statusMessage}</p>}
+              {ackRecord && <AckStatus record={ackRecord} onDismiss={() => { clearAck("access-request"); setAckRecord(null); }} />}
 
               {datasets.map((dataset) => {
                 const request = requestForDataset(dataset.id);

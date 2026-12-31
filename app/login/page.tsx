@@ -4,6 +4,8 @@ import { FormEvent, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getDemoSession, getLastSignIn, hasApprovedAccess, resolveDemoLogin, saveLastSignIn, setDemoSession, supabase, DEMO_LOGIN_ENABLED } from "../lib/supabase";
+import { loadAck, clearAck, type AckRecord } from "../lib/ack-store";
+import { AckStatus } from "../../components/ui/AckStatus";
 import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
 import { C2Mark } from "@/components/ui";
 
@@ -87,6 +89,7 @@ function LoginPageContent() {
   const searchParams = useSearchParams();
   const [storedPortal, setStoredPortal] = useState<Portal | null>(null);
   const [lastSignIn, setLastSignIn] = useState<{ portal: Portal; method: 'email' | 'google' } | null>(null);
+  const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +100,10 @@ function LoginPageContent() {
       setLastSignIn(last);
     };
     void Promise.resolve().then(loadLastSignIn);
+    void Promise.resolve().then(() => {
+      const storedAck = loadAck("registration");
+      if (storedAck && active) setAckRecord(storedAck);
+    });
     return () => { active = false; };
   }, []);
 
@@ -245,6 +252,18 @@ function LoginPageContent() {
         </div>
       </header>
 
+      {ackRecord && (
+        <div className="relative z-10 mx-auto w-full max-w-xl px-5 pb-2">
+          <AckStatus
+            record={ackRecord}
+            onDismiss={() => {
+              clearAck("registration");
+              setAckRecord(null);
+            }}
+          />
+        </div>
+      )}
+
       <div className="relative z-10 mx-auto grid min-h-[calc(100vh-4rem)] max-w-5xl items-center gap-10 px-5 pb-10 pt-8 grid-cols-1 md:grid-cols-[1fr_420px] md:px-8 lg:gap-12">
         <section className="max-w-lg pl-0 md:pl-8">
           <h1 className="mt-3 text-3xl font-bold leading-[0.95] tracking-tight sm:text-5xl text-balance">{portal.label}</h1>
@@ -316,7 +335,7 @@ function LoginPageContent() {
             <span id="password-hint" className="sr-only">Enter your password</span>
           </div>
 
-          {error && (
+          {!ackRecord && error && (
             <p id="login-error" role="alert" className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{error}</p>
           )}
           {message && (
