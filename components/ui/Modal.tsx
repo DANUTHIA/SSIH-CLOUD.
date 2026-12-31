@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode, type HTMLAttributes } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "./Button";
 import { useReducedMotion } from "./motion";
 
@@ -25,6 +25,23 @@ const sizeStyles = {
   full: "max-w-[90vw]",
 };
 
+function trapFocus(e: KeyboardEvent, container: HTMLElement | null) {
+  if (!container) return;
+  const focusableElements = container.querySelectorAll<HTMLElement>(
+    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+  );
+  const firstElement = focusableElements[0];
+  const lastElement = focusableElements[focusableElements.length - 1];
+
+  if (e.shiftKey && document.activeElement === firstElement) {
+    e.preventDefault();
+    lastElement?.focus();
+  } else if (!e.shiftKey && document.activeElement === lastElement) {
+    e.preventDefault();
+    firstElement?.focus();
+  }
+}
+
 export function Modal({ 
   isOpen, 
   onClose, 
@@ -42,50 +59,42 @@ export function Modal({
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const prefersReduced = useReducedMotion();
 
+  const onCloseRef = useRef(onClose);
+  const closeOnEscapeRef = useRef(closeOnEscape);
   useEffect(() => {
-    if (isOpen) {
-      previousActiveElement.current = document.activeElement as HTMLElement;
-      document.body.style.overflow = "hidden";
-      
-      const content = contentRef.current;
-      if (content) {
-        content.focus();
+    onCloseRef.current = onClose;
+    closeOnEscapeRef.current = closeOnEscape;
+  });
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    previousActiveElement.current = document.activeElement as HTMLElement;
+    document.body.style.overflow = "hidden";
+
+    const content = contentRef.current;
+    if (content) {
+      const field = content.querySelector<HTMLElement>("input, select, textarea");
+      field?.focus();
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && closeOnEscapeRef.current) {
+        onCloseRef.current();
       }
+      if (e.key === "Tab") {
+        trapFocus(e, content);
+      }
+    };
 
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === "Escape" && closeOnEscape) {
-          onClose();
-        }
-        if (e.key === "Tab") {
-          trapFocus(e, content);
-        }
-      };
-      
-      document.addEventListener("keydown", handleKeyDown);
-      return () => {
-        document.body.style.overflow = "";
-        document.removeEventListener("keydown", handleKeyDown);
-        previousActiveElement.current?.focus();
-      };
-    }
-  }, [isOpen, onClose, closeOnEscape]);
-
-  const trapFocus = (e: KeyboardEvent, container: HTMLElement | null) => {
-    if (!container) return;
-    const focusableElements = container.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
-    const firstElement = focusableElements[0];
-    const lastElement = focusableElements[focusableElements.length - 1];
-
-    if (e.shiftKey && document.activeElement === firstElement) {
-      e.preventDefault();
-      lastElement?.focus();
-    } else if (!e.shiftKey && document.activeElement === lastElement) {
-      e.preventDefault();
-      firstElement?.focus();
-    }
-  };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", handleKeyDown);
+      previousActiveElement.current?.focus();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
