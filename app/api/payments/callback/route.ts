@@ -7,7 +7,9 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    console.log("M-Pesa callback received:", JSON.stringify(body, null, 2));
+    // Redacted terminal log: never dump the full M-Pesa callback payload (may contain phone numbers).
+    const summaryBody = body && typeof body === "object" ? Object.keys(body) : [];
+    console.log("M-Pesa callback received: payload keys =", summaryBody.map((k) => String(k)));
     
     const stkCallback = body?.Body?.stkCallback ?? body?.stkCallback;
     if (!stkCallback) {
@@ -65,8 +67,6 @@ export async function POST(req: NextRequest) {
             expectedAmount,
             callbackAmount,
             amountMatches,
-            payerPhone,
-            callbackPhone,
             phoneMatches,
             resultDesc,
           }, null, 2),

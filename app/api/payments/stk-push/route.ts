@@ -60,8 +60,28 @@ function formatPhoneNumber(phone: string): string {
   return cleaned;
 }
 
+function assertPublicHttpsAppUrl(): void {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (!appUrl) {
+    throw new Error("STK push failed: NEXT_PUBLIC_APP_URL is not configured.");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(appUrl);
+  } catch {
+    throw new Error("STK push failed: NEXT_PUBLIC_APP_URL is not a valid URL.");
+  }
+  if (parsed.protocol !== "https:") {
+    throw new Error("STK push failed: NEXT_PUBLIC_APP_URL must be a public HTTPS URL.");
+  }
+  if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+    throw new Error("STK push failed: NEXT_PUBLIC_APP_URL must not be localhost for Daraja tests.");
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
+    assertPublicHttpsAppUrl();
     const { datasetId, phoneNumber, accountReference } = await req.json();
     
     if (!datasetId || !phoneNumber) {
@@ -281,6 +301,9 @@ export async function POST(req: NextRequest) {
       .from("payments")
       .update({ mpesa_checkout_request_id: stkData.CheckoutRequestID })
       .eq("id", payment.id);
+    
+    // Redacted terminal log: STK push sent, no phone number, only checkout ID suffix
+    console.log("STK push sent:", { paymentId: payment.id, checkout: stkData.CheckoutRequestID?.slice(-8) });
     
     return NextResponse.json({
       success: true,

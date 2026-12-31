@@ -88,7 +88,7 @@ export async function middleware(request: NextRequest) {
     return applyRefreshedCookies(supabaseResponse);
   }
 
-  // Org dashboard routes — require organization account_category
+  // Org dashboard routes — require organization account_category, or platform admin preview
   if (pathname.startsWith("/org-dashboard")) {
     if (!user) {
       const redirectUrl = new URL("/login", request.url);
@@ -99,18 +99,25 @@ export async function middleware(request: NextRequest) {
 
     const { data: authData } = await supabase
       .from("user_authorizations")
-      .select("account_category, access_status, is_active")
+      .select("account_category, access_status, is_active, is_platform_admin")
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (authData?.account_category !== "organization" || authData?.access_status !== "approved" || !authData?.is_active) {
-      return applyRefreshedCookies(NextResponse.redirect(new URL("/dashboard", request.url)));
+    // Platform admin preview: validated server-side from the authorization row.
+    const previewCookie = request.cookies.get("ssih_preview");
+    const isAdminPreview =
+      Boolean(authData?.is_platform_admin) && authData?.access_status === "approved" && Boolean(authData?.is_active) && Boolean(previewCookie);
+
+    if (!isAdminPreview) {
+      if (authData?.account_category !== "organization" || authData?.access_status !== "approved" || !authData?.is_active) {
+        return applyRefreshedCookies(NextResponse.redirect(new URL("/dashboard", request.url)));
+      }
     }
 
     return applyRefreshedCookies(supabaseResponse);
   }
 
-  // Research portal routes — require researcher account_category
+  // Research portal routes — require researcher account_category, or platform admin preview
   if (pathname.startsWith("/research")) {
     if (!user) {
       const redirectUrl = new URL("/login", request.url);
@@ -121,12 +128,18 @@ export async function middleware(request: NextRequest) {
 
     const { data: authData } = await supabase
       .from("user_authorizations")
-      .select("account_category, access_status, is_active")
+      .select("account_category, access_status, is_active, is_platform_admin")
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (authData?.account_category !== "researcher" || authData?.access_status !== "approved" || !authData?.is_active) {
-      return applyRefreshedCookies(NextResponse.redirect(new URL("/dashboard", request.url)));
+    const previewCookie = request.cookies.get("ssih_preview");
+    const isAdminPreview =
+      Boolean(authData?.is_platform_admin) && authData?.access_status === "approved" && Boolean(authData?.is_active) && Boolean(previewCookie);
+
+    if (!isAdminPreview) {
+      if (authData?.account_category !== "researcher" || authData?.access_status !== "approved" || !authData?.is_active) {
+        return applyRefreshedCookies(NextResponse.redirect(new URL("/dashboard", request.url)));
+      }
     }
 
     return applyRefreshedCookies(supabaseResponse);
@@ -167,15 +180,18 @@ export async function middleware(request: NextRequest) {
       return applyRefreshedCookies(NextResponse.redirect(new URL("/login?access=pending", request.url)));
     }
 
+    const previewCookie = request.cookies.get("ssih_preview");
+    const isAdminPreview = Boolean(authData.is_platform_admin) && Boolean(previewCookie);
+
     const targetPath = getTargetPath(authData);
-    if (targetPath !== "/dashboard" && pathname === "/dashboard") {
+    if (targetPath !== "/dashboard" && pathname === "/dashboard" && !isAdminPreview) {
       return applyRefreshedCookies(NextResponse.redirect(new URL(targetPath, request.url)));
     }
 
     return applyRefreshedCookies(supabaseResponse);
   }
 
-  // Login page — redirect authenticated users to their portal
+  // Login page — redirect authenticated non-admin users to their portal
   if (pathname === "/login") {
     if (user) {
       const { data: authData } = await supabase
@@ -184,9 +200,15 @@ export async function middleware(request: NextRequest) {
         .eq("user_id", user.id)
         .maybeSingle();
 
-      if (authData?.access_status === "approved" && authData?.is_active) {
-        const targetPath = getTargetPath(authData);
-        return applyRefreshedCookies(NextResponse.redirect(new URL(targetPath, request.url)));
+      // Platform admins choose their preview portal at the login page;
+      // do NOT silently redirect them so the portal picker renders.
+      if (!authData?.is_platform_admin) {
+        if (authData?.access_status === "approved" && authData?.is_active) {
+          const targetPath = getTargetPath(authData);
+          return applyRefreshedCookies(NextResponse.redirect(new URL(targetPath, request.url)));
+        }
+      } else {
+        // Platform admin: render the portal picker; no redirect.
       }
     }
     return applyRefreshedCookies(supabaseResponse);

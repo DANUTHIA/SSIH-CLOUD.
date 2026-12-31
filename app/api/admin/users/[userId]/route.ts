@@ -99,7 +99,7 @@ export async function PATCH(
     .from("user_authorizations")
     .update(updates)
     .eq("user_id", userId)
-    .select("user_id, role, access_status, is_active, can_upload, can_publish, organization_id")
+    .select("user_id, role, account_category, portal, org_role, access_status, is_active, can_upload, can_publish, organization_id")
     .maybeSingle();
 
   if (error) {

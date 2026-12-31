@@ -40,6 +40,7 @@ export default function UploadWorkspace() {
   const [profileReady, setProfileReady] = useState(false);
   const [organization, setOrganization] = useState("");
   const [ownerOrganizationId, setOwnerOrganizationId] = useState(null);
+  const [userOrgRole, setUserOrgRole] = useState(null);
   const [format, setFormat] = useState("");
   const [file, setFile] = useState(null);
   const [files, setFiles] = useState([]);
@@ -262,37 +263,25 @@ export default function UploadWorkspace() {
       }
 
       setUserId(user.id);
-      const metadataOrganization = user.user_metadata?.organization_name;
-      if (typeof metadataOrganization === "string" && metadataOrganization.trim()) {
-        setOrganization(metadataOrganization);
-      } else {
-        const { data: profile, error: profileError } = await supabase
-          .from("registration_applications")
-          .select("organization_name, full_name")
-          .eq("auth_user_id", user.id)
-          .maybeSingle();
-        if (!active) return;
-        if (profileError) {
-          setUploadStatus(`Could not load your organization profile: ${profileError.message}`);
-        } else {
-          setOrganization(profile?.organization_name || profile?.full_name || user.email || "");
-        }
-      }
-
-      // Fetch user's organization_id from user_authorizations and canonical_name from organizations
+      // Resolve the signed-in user's ACTIVE organization only:
+      // user_authorizations filtered to access_status = 'approved' AND is_active = true.
+      // Never accept org names from user metadata / registration applications
+      // (free text), otherwise another org (e.g. KNBS) can be saved for this uploader.
       const { data: userAuth } = await supabase
         .from("user_authorizations")
-        .select("organization_id")
+        .select("organization_id, org_role")
         .eq("user_id", user.id)
-        .single();
+        .eq("access_status", "approved")
+        .eq("is_active", true)
+        .maybeSingle();
       if (userAuth?.organization_id) {
         setOwnerOrganizationId(userAuth.organization_id);
-        // Fetch canonical name from organizations
+        setUserOrgRole(userAuth?.org_role ?? null);
         const { data: org } = await supabase
           .from("organizations")
           .select("canonical_name")
           .eq("id", userAuth.organization_id)
-          .single();
+          .maybeSingle();
         if (org?.canonical_name) {
           setOrganization(org.canonical_name);
         }
@@ -331,7 +320,7 @@ export default function UploadWorkspace() {
 
   const validateFixedPrice = (value) => {
     const trimmed = String(value ?? "").trim();
-    if (trimmed === "") return "Fixed price is required in whole KES.";
+    if (trimmed === "") return null;
     const n = Number(trimmed);
     if (!Number.isFinite(n) || !Number.isInteger(n) || n <= 0) return "Enter a whole KES amount greater than zero.";
     return null;
@@ -339,8 +328,12 @@ export default function UploadWorkspace() {
 
   const validateFixedPriceField = (value) => {
     const error = validateFixedPrice(value);
-    setFixedPriceError(error);
-    return error;
+    if (error !== null) {
+      setFixedPriceError(error);
+      return error;
+    }
+    setFixedPriceError("");
+    return "";
   };
 
   const handleUpload = async (event) => {
@@ -370,6 +363,12 @@ export default function UploadWorkspace() {
       setUploadStatus("Enter the uploader or organization name.");
       return;
     }
+    if (ownerOrganizationId && userOrgRole !== "admin" && userOrgRole !== "uploader") {
+      setUploadStatus(
+        "Only org admins and uploaders can save datasets under an organization."
+      );
+      return;
+    }
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
@@ -392,9 +391,10 @@ export default function UploadWorkspace() {
       }
       if (pricingModel === "fixed") {
         const priceError = validateFixedPrice(fixedPriceKes);
-        if (priceError) {
-          setFixedPriceError(priceError);
-          setUploadStatus(priceError);
+        if (fixedPriceKes.trim() === "" || priceError) {
+          const message = priceError || "Fixed price is required in whole KES.";
+          setFixedPriceError(message);
+          setUploadStatus(message);
           return;
         }
         setFixedPriceError("");
@@ -413,6 +413,33 @@ export default function UploadWorkspace() {
       setPricingModel("free");
       setFixedPriceKes("");
       setFixedPriceError("");
+    }
+
+    // Pricing / approval guards
+    const isRestricted = accessLevel === "restricted";
+    // Force free pricing for open datasets; require model for restricted
+    const resolvedPricing = isRestricted ? (pricingModel || "subscription") : "free";
+    if (isRestricted && !["free", "fixed", "subscription"].includes(pricingModel ?? "")) {
+      await supabase.storage.from("spatial-uploads").remove([path]);
+      setUploadStatus("Pricing model is required for restricted datasets.");
+      return;
+    }
+    // Fixed price must be positive when selected
+    if (isRestricted && resolvedPricing === "fixed") {
+      const fixedPriceValue = Number(fixedPriceKes);
+      if (!fixedPriceValue || fixedPriceValue <= 0) {
+        await supabase.storage.from("spatial-uploads").remove([path]);
+        setUploadStatus("A positive fixed price is required for fixed-price datasets.");
+        return;
+      }
+    }
+    // Respect the selected approval mode: manual = owner approval; automatic = grant after payment
+    const effectiveApprovalMode = approvalMode;
+    const effectiveAutoApprovalDuration = effectiveApprovalMode === "automatic" && autoApprovalDuration ? autoApprovalDuration : null;
+    if (process.env.NODE_ENV === "development") {
+      // Dev-only observability: confirm the selected approval mode is what will be persisted.
+      // No secrets or PII in this log.
+      console.log("Upload submit: approval_mode =", effectiveApprovalMode);
     }
 
     setUploadStatus("Uploading and saving dataset metadata...");
@@ -509,12 +536,12 @@ export default function UploadWorkspace() {
       lineage: [{ action: "Uploaded", version: metadata.version.trim(), publisher: metadata.publisher.trim(), date: new Date().toISOString() }],
       file_name: file.name,
       storage_path: path,
-      approval_mode: approvalMode,
-      auto_approval_duration: approvalMode === "automatic" ? autoApprovalDuration : null,
+      approval_mode: effectiveApprovalMode,
+      auto_approval_duration: effectiveAutoApprovalDuration,
       free_category_policy: freeCategoryPolicy,
-      pricing_model: accessLevel === "open" ? "free" : pricingModel,
-      fixed_price_kes: pricingModel === "fixed" ? Number(fixedPriceKes) : null,
-      subscription_tier: pricingModel === "subscription" ? subscriptionTier : null,
+      pricing_model: resolvedPricing,
+      fixed_price_kes: resolvedPricing === "fixed" ? Number(fixedPriceKes) : null,
+      subscription_tier: resolvedPricing === "subscription" ? subscriptionTier : null,
       content_sha256: contentSha256,
       lifecycle_state: lifecycleState,
       scheduled_publish_at: scheduledPublishAtValue,
@@ -756,24 +783,15 @@ export default function UploadWorkspace() {
     }
 
     if (status === "approved") {
-      const { error: upsertError } = await supabase.from("dataset_access_grants").upsert(
-        {
-          dataset_id: request.dataset_id,
-          grantee_id: request.requester_id,
-          grant_type: "full",
-          access_duration: "90_days",
-          expires_at: null,
-          revoked_at: null,
-          revoked_by: null,
-          revocation_reason: null,
+      // Server API with bearer auth + service-role + owner verification; never widens RLS
+      const { data: { session } } = await supabase.auth.getSession();
+      await fetch(`/api/admin/access-requests/${request.id}/approve`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-        { onConflict: "dataset_id, grantee_id" },
-      );
-      if (upsertError) {
-        setOwnerStatus(`Grant upsert failed: ${upsertError.message}`);
-        setSavingRequestId("");
-        return;
-      }
+      });
     }
 
     setOwnerStatus(`Access request ${status}.`);
@@ -944,7 +962,7 @@ export default function UploadWorkspace() {
                   subThemeId: "",
                   subThemeQuery: "",
                 }));
-                if (category) setCategories((current) => [...current, category]);
+                if (category) setCategories((current) => current.some((c) => c.id === category.id) ? current : [...current, category]);
                 void addTag(name.toLowerCase());
               }}
             />
@@ -963,7 +981,7 @@ export default function UploadWorkspace() {
               }}
               onThemeSelected={({ id, name, category }) => {
                 setMetadata((current) => ({ ...current, subThemeId: id, subThemeQuery: name }));
-                if (category) setCategories((current) => [...current, category]);
+                if (category) setCategories((current) => current.some((c) => c.id === category.id) ? current : [...current, category]);
               }}
             />
             <Input
@@ -972,6 +990,7 @@ export default function UploadWorkspace() {
               required
               maxLength={200}
               value={organization}
+              disabled={Boolean(ownerOrganizationId)}
               onChange={(event) => setOrganization(event.target.value)}
             />
             <Select
@@ -1030,7 +1049,9 @@ export default function UploadWorkspace() {
                       </label>
                     );
                   })}
-                  <p className="text-xs font-semibold text-[#0D3C25]/70">Manual owner approval is always required for restricted datasets.</p>
+                  {approvalMode === "manual"
+                    ? <p className="text-xs font-semibold text-[#0D3C25]/70">Manual owner approval is required for restricted datasets.</p>
+                    : <p className="text-xs font-semibold text-[#1E7A55]/70">Automatic mode: access granted immediately after confirmed payment.</p>}
                 </div>
               </Card>
             )}
@@ -1072,13 +1093,15 @@ export default function UploadWorkspace() {
                   label="Price per download"
                   id="upload-fixed-price"
                   type="number"
-                  min="0"
                   step="1"
-                  required
                   value={fixedPriceKes}
-                  onChange={(event) => validateFixedPriceField(event.target.value)}
+                  onChange={(event) => {
+                    const digits = event.target.value.replace(/[^\d]/g, "");
+                    setFixedPriceKes(digits);
+                    validateFixedPriceField(digits);
+                  }}
                   error={fixedPriceError}
-                  placeholder="0"
+                  placeholder="Whole KES amount"
                 />
                 <p className="mt-2 text-xs text-[#0D3C25]/50">Whole KES only, greater than zero. Required when pricing is fixed.</p>
               </Card>
@@ -1222,7 +1245,7 @@ export default function UploadWorkspace() {
                         subThemeId: "",
                         subThemeQuery: "",
                       }));
-                      if (category) setCategories((current) => [...current, category]);
+                      if (category) setCategories((current) => current.some((c) => c.id === category.id) ? current : [...current, category]);
                       void addTag(name.toLowerCase());
                     }}
                   />
@@ -1241,7 +1264,7 @@ export default function UploadWorkspace() {
                     }}
                     onThemeSelected={({ id, name, category }) => {
                       setMetadata((current) => ({ ...current, subThemeId: id, subThemeQuery: name }));
-                      if (category) setCategories((current) => [...current, category]);
+                      if (category) setCategories((current) => current.some((c) => c.id === category.id) ? current : [...current, category]);
                     }}
                   />
                   <Input placeholder="Uploader / organization" value={organization} onChange={(e) => setOrganization(e.target.value)} />

@@ -155,11 +155,11 @@ export default function DatasetAccessCard({
         if (paymentId) {
           const { data: paymentData } = await supabase
             .from("payments")
-            .select("status, mpesa_result_code, mpesa_result_desc")
+            .select("status, mpesa_result_code, mpesa_result_desc, mpesa_checkout_request_id")
             .eq("id", paymentId)
             .eq("payer_id", userId)
             .maybeSingle();
-          const payment = paymentData as { status: string; mpesa_result_code: string | null; mpesa_result_desc: string | null } | undefined;
+          const payment = paymentData as { status: string; mpesa_result_code: string | null; mpesa_result_desc: string | null; mpesa_checkout_request_id: string | null } | undefined;
           if (payment) {
             if (payment.status === "completed") {
               if (grant && grant.pending_owner_approval === false) {
@@ -183,6 +183,30 @@ export default function DatasetAccessCard({
                       : desc || "Payment failed. Nothing was deducted — pay again to continue.",
                 );
                 return;
+              }
+              // Missed-callback recovery: query Daraja STK status via server,
+              // verify amount/phone/dataset, then idempotently complete payment + grant.
+              if (payment.status === "pending" && payment.mpesa_checkout_request_id) {
+                const { data: { session } } = await supabase.auth.getSession();
+                const statusResp = await fetch("/api/payments/stk-status", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+                  },
+                  body: JSON.stringify({ checkoutRequestId: payment.mpesa_checkout_request_id }),
+                });
+                const statusBody = await statusResp.json().catch(() => ({}));
+                if (statusResp.ok && statusBody.status === "completed") {
+                  if (statusBody.pendingOwnerApproval) {
+                    setStatusMessage("Payment confirmed — awaiting owner approval");
+                  } else {
+                    stopPaymentPolling();
+                    setPayStage("success");
+                    setGrantedLocally(true);
+                    return;
+                  }
+                }
               }
             }
           }

@@ -4,6 +4,7 @@ import { FormEvent, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getDemoSession, getLastSignIn, hasApprovedAccess, resolveDemoLogin, saveLastSignIn, setDemoSession, supabase, DEMO_LOGIN_ENABLED } from "../lib/supabase";
+import { writePreviewState } from "../lib/preview";
 import { loadAck, clearAck, type AckRecord } from "../lib/ack-store";
 import { AckStatus } from "../../components/ui/AckStatus";
 import ContinueWithGoogleButton from "../../features/auth/ContinueWithGoogleButton";
@@ -84,12 +85,105 @@ function KenyaNodeMapMini({ className = "w-full h-[200px]" }) {
   );
 }
 
+type PreviewOrgOption = { id: string; canonical_name: string };
+
+function OrganizationPickerModal({
+  onClose,
+  onChoose,
+}: {
+  onClose: () => void;
+  onChoose: (org: PreviewOrgOption) => void;
+}) {
+  const [organizations, setOrganizations] = useState<PreviewOrgOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        if (!supabase) throw new Error("Supabase is not configured.");
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error("Sign in to continue.");
+        const response = await fetch("/api/preview/organizations", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!response.ok) throw new Error("Unable to load organizations.");
+        const payload = await response.json();
+        if (active) {
+          setOrganizations(payload.organizations ?? []);
+          setLoading(false);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load organizations.");
+          setLoading(false);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const chosen = organizations.find((org) => org.id === selected) ?? null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-ink)]/30 p-4" role="dialog" aria-modal="true" aria-labelledby="org-picker-title">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 shadow-xl">
+        <h2 id="org-picker-title" className="text-lg font-bold text-[var(--color-ink)]">Choose an organization to preview</h2>
+        <p className="mt-1 text-xs text-[var(--color-ink)]/60">Admin preview only. No organization authorization is created.</p>
+        {loading ? (
+          <p className="mt-4 text-sm text-[var(--color-ink)]/60">Loading organizations…</p>
+        ) : error ? (
+          <p role="alert" className="mt-4 rounded-md border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 py-2 text-sm text-[var(--color-ink)]">{error}</p>
+        ) : organizations.length === 0 ? (
+          <p className="mt-4 text-sm text-[var(--color-ink)]/60">No organizations exist yet.</p>
+        ) : (
+          <label htmlFor="preview-org" className="mt-4 block text-xs font-semibold text-[var(--color-ink)]">
+            Organization
+            <select
+              id="preview-org"
+              value={selected}
+              onChange={(event) => setSelected(event.target.value)}
+              className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+            >
+              <option value="">Select an organization</option>
+              {organizations.map((org) => (
+                <option key={org.id} value={org.id}>{org.canonical_name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="mt-5 flex gap-2">
+          <button
+            type="button"
+            disabled={!chosen}
+            onClick={() => { if (chosen) onChoose(chosen); }}
+            className="min-h-11 flex-1 rounded-lg bg-[var(--color-ink)] px-4 text-xs font-semibold uppercase tracking-wide text-[var(--color-cream)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Open organization dashboard
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-11 flex-1 rounded-lg border border-[var(--color-pin)]/30 px-4 text-xs font-semibold text-[var(--color-ink)]"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [storedPortal, setStoredPortal] = useState<Portal | null>(null);
   const [lastSignIn, setLastSignIn] = useState<{ portal: Portal; method: 'email' | 'google' } | null>(null);
   const [ackRecord, setAckRecord] = useState<AckRecord | null>(null);
+  const [orgPickerOpen, setOrgPickerOpen] = useState(false);
+  const [hasInteractedWithPortal, setHasInteractedWithPortal] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -128,42 +222,86 @@ function LoginPageContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    const demoSession = getDemoSession();
-    if (demoSession) {
-      router.replace(safeRedirect ?? "/dashboard");
-      return;
-    }
-
-    if (!supabase) return;
-    const client = supabase;
-
-    let active = true;
-    const checkExistingSession = async () => {
-      const { data: { user } } = await client.auth.getUser();
-      if (!active || !user) return;
-
-      if (await hasApprovedAccess(user.id)) {
-        const { data: authData } = await client
-          .from("user_authorizations")
-          .select("portal")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        const actualPortal = (authData?.portal as Portal) ?? selectedPortal;
-        router.replace(safeRedirect ?? portalConfig[actualPortal].destination);
+      const demoSession = getDemoSession();
+      if (demoSession) {
+        router.replace(safeRedirect ?? "/dashboard");
         return;
       }
 
-      await client.auth.signOut();
-      if (active) setError("Your account is awaiting administrative approval. You can sign in after it is approved.");
-    };
+      if (!supabase) return;
+      const client = supabase;
 
-    void checkExistingSession();
-    return () => { active = false; };
-  }, [router, selectedPortal, safeRedirect]);
+      let active = true;
+      const getUserAuthorizedPortals = async (userId: string): Promise<{ portals: Portal[]; isPlatformAdmin: boolean }> => {
+        const { data } = await client
+          .from("user_authorizations")
+          .select("portal, access_status, is_active, is_platform_admin")
+          .eq("user_id", userId);
+        if (!active) return { portals: [], isPlatformAdmin: false };
+        const rows = data ?? [];
+        return {
+          portals: rows
+            .filter((row) => row.access_status === "approved" && row.is_active)
+            .map((row) => row.portal as Portal)
+            .filter(Boolean),
+          isPlatformAdmin: rows.some((row) => row.is_platform_admin && row.access_status === "approved" && row.is_active),
+        };
+      };
+
+      const checkExistingSession = async () => {
+        const { data: { user } } = await client.auth.getUser();
+        if (!active || !user) return;
+
+        const { portals: authorizedPortals, isPlatformAdmin } = await getUserAuthorizedPortals(user.id);
+
+        // Platform administrators always see the portal picker; no silent redirect
+        // so they can choose their preview portal (organization opens picker).
+        if (isPlatformAdmin) {
+          if (selectedPortal === "organization") {
+            setOrgPickerOpen(true);
+            return;
+          }
+          if (hasInteractedWithPortal) {
+            writePreviewState({ portal: selectedPortal });
+            saveLastSignIn(selectedPortal, "email");
+            router.replace(safeRedirect ?? portalConfig[selectedPortal].destination);
+            return;
+          }
+          // Do not redirect platform admin silently; render the picker page
+          // so they can switch portal tabs.
+          return;
+        }
+
+        // Respect the chosen portal if the user has an active authorization for it
+        if (authorizedPortals.includes(selectedPortal)) {
+          router.replace(safeRedirect ?? portalConfig[selectedPortal].destination);
+          return;
+        }
+
+        // Chosen portal not authorized: stay on login and name allowed portals
+        if (authorizedPortals.length > 0) {
+          const allowed = Object.entries(PORTAL_LABEL)
+            .filter(([key]) => authorizedPortals.includes(key as Portal))
+            .map(([, label]) => label)
+            .join(", ");
+          setError(
+            `This account is authorized for: ${allowed}. Please select one of these portals.`
+          );
+        } else {
+          setError(
+            "This account does not have an active authorization. Please contact support."
+          );
+        }
+      };
+
+      void checkExistingSession();
+      return () => { active = false; };
+    }, [router, selectedPortal, safeRedirect, hasInteractedWithPortal]);
 
   const handlePortalChange = (portal: Portal) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("portal", portal);
+    setHasInteractedWithPortal(true);
     router.replace(`?${params.toString()}`);
   };
 
@@ -214,22 +352,55 @@ function LoginPageContent() {
       return;
     }
 
-    const { data: authData } = await supabase
+    const { data: authDataList } = await supabase
       .from("user_authorizations")
-      .select("portal")
-      .eq("user_id", data.user.id)
-      .maybeSingle();
-    const actualPortal = (authData?.portal as Portal) ?? selectedPortal;
-    const destination = portalConfig[actualPortal].destination;
-    saveLastSignIn(actualPortal, 'email');
+      .select("portal, access_status, is_active, is_platform_admin")
+      .eq("user_id", data.user.id);
+    const authRows = authDataList ?? [];
+    const isPlatformAdmin = authRows.some(
+      (row) => row.is_platform_admin && row.access_status === "approved" && row.is_active,
+    );
+    const authorizedPortals = authRows
+      .filter((row) => row.access_status === "approved" && row.is_active)
+      .map((row) => row.portal as Portal)
+      .filter(Boolean);
 
-    if (actualPortal !== selectedPortal) {
-      setError(`This account is registered as ${PORTAL_LABEL[actualPortal]} — taking you there`);
+    // Platform administrators may preview any portal; organization preview
+    // opens the real organizations picker.
+    if (isPlatformAdmin) {
+      if (selectedPortal === "organization") {
+        setOrgPickerOpen(true);
+        setIsSubmitting(false);
+        return;
+      }
+      writePreviewState({ portal: selectedPortal });
+      saveLastSignIn(selectedPortal, 'email');
       setIsSubmitting(false);
-      setTimeout(() => router.replace(safeRedirect ?? destination), 1000);
+      router.replace(safeRedirect ?? portalConfig[selectedPortal].destination);
       return;
     }
 
+    // Respect chosen portal if authorized; otherwise stay on login naming allowed portals
+    if (!authorizedPortals.includes(selectedPortal)) {
+      if (authorizedPortals.length > 0) {
+        const allowed = Object.entries(PORTAL_LABEL)
+          .filter(([key]) => authorizedPortals.includes(key as Portal))
+          .map(([, label]) => label)
+          .join(", ");
+        setError(
+          `This account is authorized for: ${allowed}. Please select one of these portals.`
+        );
+      } else {
+        setError(
+          "This account does not have an active authorization. Please contact support."
+        );
+      }
+      setIsSubmitting(false);
+      return;
+    }
+
+    const destination = portalConfig[selectedPortal].destination;
+    saveLastSignIn(selectedPortal, 'email');
     router.replace(safeRedirect ?? destination);
   };
 
@@ -381,6 +552,18 @@ function LoginPageContent() {
         </form>
       </div>
       <KenyaNodeMapMini className="absolute bottom-0 right-0 w-full max-w-xs h-[200px] opacity-30 pointer-events-none md:bottom-10 md:right-10" />
+      {orgPickerOpen && (
+        <OrganizationPickerModal
+          onClose={() => setOrgPickerOpen(false)}
+          onChoose={(org) => {
+            writePreviewState({ portal: "organization", organizationId: org.id, organizationName: org.canonical_name });
+            saveLastSignIn("organization", "email");
+            setOrgPickerOpen(false);
+            setIsSubmitting(false);
+            router.replace(safeRedirect ?? "/org-dashboard");
+          }}
+        />
+      )}
     </main>
   );
 }

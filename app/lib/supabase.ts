@@ -46,6 +46,10 @@ export function setDemoSession(email: string, name: string, portal: 'student' | 
 export function clearDemoSession() {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem('ssih_demo_session');
+  window.localStorage.removeItem('ssih_last_signin');
+  try {
+    document.cookie = 'ssih_preview=; path=/; max-age=0; samesite=lax';
+  } catch { /* noop */ }
 }
 
 export function resolveDemoLogin(email: string, password: string) {

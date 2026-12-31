@@ -23,6 +23,8 @@ export default function AccessRequestsPage() {
   const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busyRequestId, setBusyRequestId] = useState("");
   const [loaded, setLoaded] = useState(false);
 
   const orgId = resolution?.organization?.id ?? null;
@@ -74,38 +76,44 @@ export default function AccessRequestsPage() {
 
   const updateRequest = async (request: AccessRequest, status: "approved" | "denied") => {
     if (!supabase) return;
-    const { error } = await supabase!
-      .from("dataset_access_requests")
-      .update({ status, reviewed_at: new Date().toISOString() })
-      .eq("id", request.id)
-      .eq("status", "pending");
-    if (error) {
-      setLoadError(`Could not update request: ${error.message}`);
-      return;
-    }
-    if (status === "approved") {
-      const { error: upsertError } = await supabase!
-        .from("dataset_access_grants")
-        .upsert(
-          {
-            dataset_id: request.dataset_id,
-            grantee_id: request.requester_id,
-            grant_type: "full",
-            access_duration: "90_days",
-            expires_at: null,
-            revoked_at: null,
-            revoked_by: null,
-            revocation_reason: null,
+    setBusyRequestId(request.id);
+    setActionError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (status === "approved") {
+        // Server API: service-role + owner verification; never widens RLS
+        const response = await fetch(`/api/admin/access-requests/${request.id}/approve`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
           },
-          { onConflict: "dataset_id, grantee_id" },
-        );
-      if (upsertError) {
-        setLoadError(`Grant upsert failed: ${upsertError.message}`);
-        return;
+        });
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(typeof body.error === "string" ? body.error : "Could not approve this request.");
+        }
+      } else {
+        const { error } = await supabase!
+          .from("dataset_access_requests")
+          .update({ status, reviewed_at: new Date().toISOString() })
+          .eq("id", request.id)
+          .eq("status", "pending");
+        if (error) {
+          throw new Error(error.message);
+        }
       }
+      setRequests((current) => current.map((r) => (r.id === request.id ? { ...r, status } : r)));
+      setActionError("");
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? `We could not ${status === "approved" ? "approve" : "deny"} this request: ${err.message}. The request is still pending — try again.`
+          : "Something went wrong. The request is still pending — try again.",
+      );
+    } finally {
+      setBusyRequestId("");
     }
-    setRequests((current) => current.map((r) => (r.id === request.id ? { ...r, status } : r)));
-    setLoadError("");
   };
 
   if (resolving || !loaded) {
@@ -140,6 +148,12 @@ export default function AccessRequestsPage() {
   return (
     <div className="p-6 sm:p-8 mx-auto max-w-7xl space-y-6">
       <PageHeader title="Access Requests" description="Review and decide on access requests for your organization&apos;s datasets." />
+
+      {actionError && (
+        <div className="mb-4 p-3 rounded-lg border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 text-[var(--color-danger)] text-sm">
+          {actionError}
+        </div>
+      )}
 
       {requests.length === 0 ? (
         <EmptyState
@@ -176,8 +190,8 @@ export default function AccessRequestsPage() {
                   <Td align="center">
                     {request.status === "pending" ? (
                       <div className="flex items-center gap-2">
-                        <Button variant="success" size="sm" onClick={() => updateRequest(request, "approved")}>Approve</Button>
-                        <Button variant="danger" size="sm" onClick={() => updateRequest(request, "denied")}>Deny</Button>
+                        <Button variant="success" size="sm" disabled={busyRequestId === request.id} onClick={() => updateRequest(request, "approved")}>Approve</Button>
+                        <Button variant="danger" size="sm" disabled={busyRequestId === request.id} onClick={() => updateRequest(request, "denied")}>Deny</Button>
                       </div>
                     ) : (
                       <span className="text-[var(--color-ink)]/50 text-xs">{request.status}</span>

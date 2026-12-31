@@ -57,6 +57,7 @@ const organizationNavigation: WorkspaceNavigationItem[] = [
   { label: "Overview", href: "/org-dashboard", section: "workspace" },
   { label: "Saved Datasets", href: "/saved-datasets", section: "workspace" },
   { label: "My Datasets", href: "/org-dashboard/datasets", section: "workspace" },
+  { label: "Browse Datasets", href: "/search", section: "workspace" },
   { label: "Upload Data", href: "/org-dashboard/upload", section: "workspace" },
   { label: "Access Requests", href: "/org-dashboard/access-requests", section: "workspace" },
   { label: "Activity", href: "/org-dashboard/activity", section: "workspace" },

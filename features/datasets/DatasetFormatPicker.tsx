@@ -38,8 +38,9 @@ export default function DatasetFormatPicker({
         options: group.formats
           .filter((format) => (
             !normalizedQuery
+            || format.value.toLowerCase() === normalizedQuery
             || format.value.toLowerCase().includes(normalizedQuery)
-            || format.extensions.some((extension) => extension.includes(normalizedQuery))
+            || format.extensions.some((extension) => extension.slice(1).startsWith(normalizedQuery))
             || format.value === value
           ))
           .map((format) => ({

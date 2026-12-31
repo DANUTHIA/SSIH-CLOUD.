@@ -14,6 +14,17 @@ type OrgResolution = {
   isActive: boolean | null;
 };
 
+function readPreviewOrgId(request: NextRequest): string | null {
+  const cookie = request.cookies.get("ssih_preview");
+  if (!cookie) return null;
+  try {
+    const parsed = JSON.parse(cookie.value);
+    return parsed.organizationId ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(req: NextRequest) {
   const accessToken = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!accessToken) {
@@ -32,13 +43,36 @@ export async function GET(req: NextRequest) {
 
   const { data: authRow, error: authorizationError } = await supabase
     .from("user_authorizations")
-    .select("organization_id, org_role, role, access_status, is_active")
+    .select("organization_id, org_role, role, access_status, is_active, is_platform_admin")
     .eq("user_id", user.id)
     .maybeSingle();
 
   if (authorizationError) {
     console.error("Organization authorization lookup failed:", authorizationError.message);
     return NextResponse.json({ error: "Unable to resolve organization authorization." }, { status: 503 });
+  }
+
+  const previewOrgId = readPreviewOrgId(req);
+  const isPlatformAdmin = authRow?.is_platform_admin === true;
+
+  if (isPlatformAdmin && previewOrgId) {
+    // Validate that the preview organization actually exists in the DB
+    const { data: previewOrg, error: previewOrgError } = await supabase
+      .from("organizations")
+      .select("id")
+      .eq("id", previewOrgId)
+      .maybeSingle();
+    if (previewOrgError || !previewOrg) {
+      // Fall through to normal org resolution if preview org not found
+    } else {
+      return NextResponse.json<OrgResolution>({
+        organization: { id: previewOrgId },
+        orgRole: null,
+        role: null,
+        accessStatus: null,
+        isActive: null,
+      });
+    }
   }
 
   if (!authRow || !authRow.organization_id) {

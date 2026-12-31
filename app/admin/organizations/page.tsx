@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { supabase } from "../../../app/lib/supabase";
-import { Card, CardHeader, CardMeta, CardMetaItem, CardActions, Button, Badge, Tag } from "../../../components/ui";
+import { writePreviewState } from "../../../app/lib/preview";
+import { Card, CardHeader, CardMeta, CardMetaItem, Button, Badge, Tag } from "../../../components/ui";
 
 type Organization = {
   id: string;
@@ -30,7 +32,7 @@ async function loadOrganizations(): Promise<Organization[]> {
 
 async function verifyOrganization(id: string, status: "verified" | "suspended" | "revoked", adminId: string) {
   if (!supabase) throw new Error("Supabase not configured");
-  const updates: any = { verification_status: status, verified_at_admin: new Date().toISOString(), verified_by_admin: adminId };
+  const updates: Record<string, unknown> = { verification_status: status, verified_at_admin: new Date().toISOString(), verified_by_admin: adminId };
   if (status === "verified") {
     updates.verified_by = adminId;
     updates.verified_at = new Date().toISOString();
@@ -62,9 +64,15 @@ const statusBadgeVariant = (status: string) => {
 
 export default function AdminOrganizations() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const { data: organizations, isLoading, error } = useQuery({ queryKey: ["admin", "organizations"], queryFn: loadOrganizations });
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+
+  const previewOrganization = (org: Organization) => {
+    writePreviewState({ portal: "organization", organizationId: org.id, organizationName: org.canonical_name });
+    router.push("/org-dashboard");
+  };
 
   const verifyMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: "verified" | "suspended" | "revoked" }) => {
@@ -148,6 +156,7 @@ export default function AdminOrganizations() {
                       <Button variant="danger" size="sm" onClick={() => handleVerify(org.id, "revoked")} className="min-w-[44px] h-10 flex-1 sm:flex-none">Revoke</Button>
                     </>
                   )}
+                  <Button variant="outline" size="sm" onClick={() => previewOrganization(org)} className="min-w-[44px] h-10 flex-1 sm:flex-none">Preview dashboard</Button>
 
                   {org.badge_asset_url ? (
                     <div className="flex items-center gap-2 w-full sm:w-auto">

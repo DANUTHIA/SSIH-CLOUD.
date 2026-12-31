@@ -18,7 +18,7 @@ export const datasetFormatGroups = [
       { value: "DXF", extensions: [".dxf"], contentTypes: ["image/vnd.dxf", "application/dxf", "application/x-dxf", "application/octet-stream"], previewTier: "download-only" },
       { value: "RVT", extensions: [".rvt"], contentTypes: ["application/octet-stream"], previewTier: "download-only" },
       { value: "SKP", extensions: [".skp"], contentTypes: ["application/vnd.sketchup.skp", "application/octet-stream"], previewTier: "download-only" },
-      { value: "PLN", extensions: [".pln"], contentTypes: ["application/octet-stream"], previewTier: "download-only" },
+      { value: "PLN", extensions: [".pln"], contentTypes: ["application/octet-stream", "application/x-pln", "application/x-archicad"], previewTier: "download-only" },
       { value: "DGN", extensions: [".dgn"], contentTypes: ["application/vnd.dgn", "application/octet-stream"], previewTier: "download-only" },
       { value: "STEP", extensions: [".step", ".stp"], contentTypes: ["model/step", "application/step", "application/octet-stream"], previewTier: "download-only" },
       { value: "IGES", extensions: [".iges", ".igs"], contentTypes: ["model/iges", "application/iges", "application/octet-stream"], previewTier: "download-only" },
@@ -85,17 +85,17 @@ export const datasetFormatGroups = [
   {
     label: "Existing Formats",
     formats: [
-      { value: "GeoTIFF", extensions: [".tif", ".tiff"], contentTypes: ["image/tiff", "application/octet-stream"], previewTier: "download-only" },
+      { value: "GeoTIFF", extensions: [".tif", ".tiff"], contentTypes: ["application/x-geotiff", "application/octet-stream"], previewTier: "download-only" },
       { value: "PDF", extensions: [".pdf"], contentTypes: ["application/pdf"], previewTier: "previewable" },
-      { value: "Shapefile", extensions: [".zip"], contentTypes: ["application/zip", "application/x-zip-compressed"], previewTier: "download-only" },
-      { value: "GeoJSON", extensions: [".geojson", ".json"], contentTypes: ["application/geo+json", "application/json"], previewTier: "download-only" },
+      { value: "Shapefile", extensions: [".zip"], contentTypes: ["application/x-zip-compressed"], previewTier: "download-only" },
+      { value: "GeoJSON", extensions: [".geojson"], contentTypes: ["application/geo+json", "application/octet-stream"], previewTier: "download-only" },
       { value: "CSV", extensions: [".csv"], contentTypes: ["text/csv", "application/csv", "application/octet-stream"], previewTier: "download-only" },
       { value: "Excel", extensions: [".xlsx", ".xls"], contentTypes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/octet-stream"], previewTier: "download-only" },
       { value: "KML", extensions: [".kml"], contentTypes: ["application/vnd.google-earth.kml+xml", "application/xml", "text/xml"], previewTier: "download-only" },
       { value: "GeoPackage", extensions: [".gpkg"], contentTypes: ["application/geopackage+sqlite3", "application/octet-stream"], previewTier: "download-only" },
       { value: "ZIP", extensions: [".zip"], contentTypes: ["application/zip", "application/x-zip-compressed"], previewTier: "download-only" },
       { value: "IFC", extensions: [".ifc"], contentTypes: ["model/ifc", "application/octet-stream"], previewTier: "download-only" },
-      { value: "LAS", extensions: [".las"], contentTypes: ["application/octet-stream", "application/las+zip"], previewTier: "download-only" },
+      { value: "LAS", extensions: [".las"], contentTypes: ["application/octet-stream"], previewTier: "download-only" },
       { value: "LAZ", extensions: [".laz"], contentTypes: ["application/octet-stream", "application/las+zip"], previewTier: "download-only" },
     ],
   },
@@ -106,7 +106,12 @@ export type DatasetFormat =
 
 export const datasetFormats: DatasetFormatDefinition[] = [];
 for (const group of datasetFormatGroups) {
-  datasetFormats.push(...group.formats);
+  for (const format of group.formats) {
+    const contentTypes = (format.contentTypes as readonly string[]).includes("application/octet-stream")
+      ? format.contentTypes
+      : [...format.contentTypes, "application/octet-stream"];
+    datasetFormats.push({ ...format, contentTypes });
+  }
 }
 
 export function getDatasetFormat(format: string) {

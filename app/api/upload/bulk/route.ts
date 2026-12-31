@@ -183,6 +183,31 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         });
         continue;
       }
+
+      // Duplicate title + publisher + year guard (logical duplicate)
+      const duplicateTitle = metadata.title?.trim() || file.name;
+      const duplicatePublisher = metadata.publisher?.trim() || "";
+      const duplicateYear = Number.isFinite(Number(metadata.year)) ? Number(metadata.year) : null;
+      if (duplicatePublisher && duplicateYear !== null) {
+        const { data: logicalDuplicate } = await supabase
+          .from("platform_datasets")
+          .select("id, title")
+          .eq("owner_id", user.id)
+          .eq("title", duplicateTitle)
+          .eq("publisher", duplicatePublisher)
+          .eq("year", duplicateYear)
+          .neq("content_sha256", contentSha256)
+          .maybeSingle();
+        if (logicalDuplicate) {
+          skipped.push({
+            file: file.name,
+            datasetId: logicalDuplicate.id,
+            datasetTitle: logicalDuplicate.title,
+            reason: "duplicate",
+          });
+          continue;
+        }
+      }
       
       // Upload file
       const { error: uploadError } = await supabase.storage

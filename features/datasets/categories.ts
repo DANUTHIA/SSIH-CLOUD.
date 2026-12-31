@@ -34,10 +34,17 @@ export async function loadDatasetCategories(status?: "approved" | "pending" | "a
 }
 
 export function buildDatasetThemes(categories: DatasetCategory[]): DatasetTheme[] {
-  return categories
+  const seen = new Set<string>();
+  const deduped: DatasetCategory[] = [];
+  for (const category of categories ?? []) {
+    if (seen.has(category.id)) continue;
+    seen.add(category.id);
+    deduped.push(category);
+  }
+  return deduped
     .filter((category) => category.parent_id === null)
     .map((theme) => ({
       ...theme,
-      subThemes: categories.filter((category) => category.parent_id === theme.id),
+      subThemes: deduped.filter((category) => category.parent_id === theme.id),
     }));
 }

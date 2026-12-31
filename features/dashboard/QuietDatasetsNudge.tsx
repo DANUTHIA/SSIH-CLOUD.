@@ -46,7 +46,7 @@ export default function QuietDatasetsNudge({ orgId }: QuietDatasetsNudgeProps) {
       const { data: owned, error: ownedError } = await supabase
         .from("platform_datasets")
         .select("id, title, tags, pricing_model, fixed_price_kes, subscription_tier, owner_organization_id")
-        .or(`owner_id.eq.${user.id},owner_organization_id.eq.${orgId}`);
+        .eq("owner_organization_id", orgId);
       if (!active) return;
       if (ownedError) {
         setError(ownedError.message);

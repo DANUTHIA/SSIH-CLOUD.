@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     // Verify organization membership server-side via the user's own authorization row.
     const { data: authRow, error: authRowError } = await supabase
       .from("user_authorizations")
-      .select("organization_id, access_status, is_active")
+      .select("organization_id, access_status, is_active, is_platform_admin")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -46,11 +46,36 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unable to resolve organization authorization." }, { status: 503 });
     }
 
-    if (!authRow?.organization_id || authRow.access_status !== "approved" || !authRow.is_active) {
-      return NextResponse.json({ error: "Forbidden: no approved organization membership." }, { status: 403 });
+    // Platform admin preview: read the preview organization from the ssih_preview cookie,
+    // validated server-side against is_platform_admin.
+    let orgId: string | null = null;
+    if (authRow?.is_platform_admin === true) {
+      const previewCookie = req.cookies.get("ssih_preview");
+      if (previewCookie) {
+        try {
+          const parsed = JSON.parse(previewCookie.value) as { organizationId?: string | null };
+          if (parsed.organizationId) {
+            const { data: previewOrg, error: previewOrgError } = await supabase
+              .from("organizations")
+              .select("id")
+              .eq("id", parsed.organizationId)
+              .maybeSingle();
+            if (!previewOrgError && previewOrg) {
+              orgId = parsed.organizationId;
+            }
+          }
+        } catch {
+          // Ignore malformed preview cookie.
+        }
+      }
     }
 
-    const orgId = authRow.organization_id;
+    if (!orgId) {
+      if (!authRow?.organization_id || authRow.access_status !== "approved" || !authRow.is_active) {
+        return NextResponse.json({ error: "Forbidden: no approved organization membership." }, { status: 403 });
+      }
+      orgId = authRow.organization_id;
+    }
 
     const { searchParams } = new URL(req.url);
     const period = searchParams.get("period") || "30d";

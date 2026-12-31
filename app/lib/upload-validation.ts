@@ -5,8 +5,9 @@ export const MAX_PROOF_BYTES = 10 * 1024 * 1024;
 export const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 const proofExtensions = [".pdf", ".jpg", ".jpeg", ".png"];
-const proofContentTypes = ["application/pdf", "image/jpeg", "image/png"];
-const coverContentTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+const proofContentTypes = ["application/pdf", "image/jpeg", "image/png", "application/octet-stream"];
+const coverExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+const coverContentTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/octet-stream"];
 
 type FileKind = "dataset" | "proof" | "cover";
 type DatasetUploadPath = "single" | "bulk";
@@ -47,7 +48,7 @@ const blockedExecutableExtensions = new Set([
 ]);
 
 function contentTypeMatches(contentType: string, allowed: readonly string[]): boolean {
-  const normalized = (contentType || "").split(";")[0].trim().toLowerCase();
+  const normalized = (contentType || "application/octet-stream").split(";")[0].trim().toLowerCase();
   return allowed.some((type) => type.toLowerCase() === normalized);
 }
 
@@ -89,8 +90,8 @@ export function validateUploadedFile(file: File, options: UploadValidationOption
   }
 
   if (kind === "cover") {
-    if (!extension || !proofExtensions.includes(extension)) {
-      return { ok: false, reason: `Unsupported cover image extension ${extension ?? "none"} (expected: ${proofExtensions.join(", ")}).` };
+    if (!extension || !coverExtensions.includes(extension)) {
+      return { ok: false, reason: `Unsupported cover image extension ${extension ?? "none"} (expected: ${coverExtensions.join(", ")}).` };
     }
     if (!contentTypeMatches(file.type, coverContentTypes)) {
       return { ok: false, reason: `Content type ${file.type || "missing"} does not match cover image extension ${extension}.` };

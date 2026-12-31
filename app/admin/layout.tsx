@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useState } from "react";
 import AdminRouteGuard from "../../features/admin/AdminRouteGuard";
 import { Button } from "../../components/ui";
+import { writePreviewState } from "../../app/lib/preview";
+import { supabase } from "../../app/lib/supabase";
 
 const navItems = [
   { href: "/admin", label: "Overview", icon: "home" },
   { href: "/admin/users", label: "Users", icon: "users" },
   { href: "/admin/approvals", label: "Approvals", icon: "check-circle" },
   { href: "/admin/organizations", label: "Organizations", icon: "building" },
+  { href: "/search", label: "Browse Datasets", icon: "folder-tree" },
   { href: "/admin/analytics", label: "Analytics", icon: "bar-chart" },
   { href: "/admin/monitoring", label: "Monitoring", icon: "activity" },
   { href: "/admin/settings", label: "Settings", icon: "settings" },
@@ -89,6 +92,34 @@ function NavIcon({ name }: { name: string }) {
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [orgOptions, setOrgOptions] = useState<Array<{ id: string; canonical_name: string }>>([]);
+  const [previewError, setPreviewError] = useState("");
+
+  const openPreviewPicker = async () => {
+    setPreviewOpen(true);
+    setPreviewError("");
+    try {
+      if (!supabase) throw new Error("Supabase is not configured.");
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("id, canonical_name")
+        .order("canonical_name", { ascending: true });
+      if (error) throw error;
+      setOrgOptions(data ?? []);
+    } catch (err) {
+      setPreviewError(err instanceof Error ? err.message : "Could not load organizations.");
+    }
+  };
+
+  const choosePreviewOrg = (orgId: string) => {
+    const org = orgOptions.find((o) => o.id === orgId);
+    if (!org) return;
+    writePreviewState({ portal: "organization", organizationId: org.id, organizationName: org.canonical_name });
+    setPreviewOpen(false);
+    router.replace("/org-dashboard");
+  };
 
   // The admin login page manages its own session and must not show the
   // authenticated admin navigation chrome.
@@ -136,6 +167,15 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               </nav>
 
               <div className="flex items-center gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-[44px]"
+                  onClick={openPreviewPicker}
+                  aria-expanded={previewOpen}
+                >
+                  Preview organization
+                </Button>
                 <form action="/api/auth/signout" method="POST">
                   <Button variant="ghost" size="sm" type="submit" className="min-w-[44px] h-10">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5" aria-hidden="true">
@@ -184,6 +224,51 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
         </footer>
       </div>
+      {previewOpen && (
+        <div
+          className="fixed inset-0 z-[var(--z-modal-backdrop)] flex items-center justify-center p-4 bg-[var(--color-ink)]/30"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="preview-org-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[var(--color-pin)]/20 bg-[var(--color-surface)] p-6 shadow-xl">
+            <h2 id="preview-org-title" className="text-lg font-bold text-[var(--color-ink)]">Preview organization</h2>
+            <p className="mt-1 text-xs text-[var(--color-ink)]/60">Admin preview only. No organization authorization is created.</p>
+            {previewError ? (
+              <p role="alert" className="mt-4 rounded-md border border-[var(--color-danger)]/40 bg-[var(--color-danger-bg)] px-3 py-2 text-sm text-[var(--color-danger)]">{previewError}</p>
+            ) : orgOptions.length === 0 ? (
+              <p className="mt-4 text-sm text-[var(--color-ink)]/60">No organizations exist yet.</p>
+            ) : (
+              <label htmlFor="preview-org" className="mt-4 block text-xs font-semibold text-[var(--color-ink)]">
+                Organization
+                <select
+                  id="preview-org"
+                  className="mt-1 h-11 w-full rounded-lg border border-[var(--color-pin)]/30 bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)] focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
+                  onChange={(e) => choosePreviewOrg(e.target.value)}
+                >
+                  <option value="">Select an organization</option>
+                  {orgOptions.map((org) => (
+                    <option key={org.id} value={org.id}>{org.canonical_name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="mt-5 flex gap-2">
+              <Button
+                variant="primary"
+                className="min-h-11 flex-1"
+                disabled={orgOptions.length === 0}
+                onClick={() => { const sel = (document.getElementById("preview-org") as HTMLSelectElement)?.value; if (sel) choosePreviewOrg(sel); }}
+              >
+                Open organization dashboard
+              </Button>
+              <Button variant="outline" className="min-h-11 flex-1" onClick={() => setPreviewOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminRouteGuard>
   );
 }

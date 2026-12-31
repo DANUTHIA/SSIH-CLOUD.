@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearDemoSession, getDemoSession, supabase } from "../app/lib/supabase";
+import { clearPreviewState, readPreviewState } from "../app/lib/preview";
 import Greeting from "./Greeting";
 import { getWorkspaceNavigation } from "./workspaceNavigation";
 
@@ -83,14 +84,25 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
   const router = useRouter();
   const hasMounted = useSyncExternalStore(subscribeToMount, getClientSnapshot, getServerSnapshot);
   const [currentUserEmail, setCurrentUserEmail] = useState(userEmail);
+  const [preview, setPreview] = useState(null);
   const { accountCategory, loadError } = useWorkspaceAccount();
-  const navigation = getWorkspaceNavigation(accountCategory);
+  const navigation = getWorkspaceNavigation(preview?.portal ?? accountCategory);
   const navigationStatus = loadError || (
     accountCategory && navigation.length === 0
       ? "No workspace navigation is configured for this account category."
       : ""
   );
   const activePathname = hasMounted ? pathname : null;
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPreview(readPreviewState());
+  }, []);
+
+  const exitPreview = () => {
+    clearPreviewState();
+    router.replace("/admin");
+  };
 
   useEffect(() => {
     let active = true;
@@ -238,6 +250,18 @@ export default function WorkspaceShell({ children, userEmail = "", onSignOut = n
             <p role="status" className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">
               {navigationStatus}
             </p>
+          )}
+          {preview && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E7A55]/20 bg-[#F7F4EC] px-3 py-2">
+              <span className="text-xs font-semibold text-[#0D3C25]">Admin preview — {preview.organizationName ?? preview.portal}</span>
+              <button
+                type="button"
+                onClick={exitPreview}
+                className="min-h-9 rounded-full border border-[#0D3C25]/30 px-3 py-1 text-xs font-semibold text-[#0D3C25] transition-colors hover:bg-[#0D3C25]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A55]"
+              >
+                Exit preview
+              </button>
+            </div>
           )}
           {children}
         </div>
