@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { checkInMemoryRateLimit, rateLimitResponse } from "../../../../app/lib/rate-limit";
 import { resolveBulkDatasetFormat, validateUploadedFile, MAX_DATASET_BYTES } from "../../../../app/lib/upload-validation";
+import { validateDatasetPricing } from "../../../../app/lib/dataset-pricing";
 import { datasetFormats, type DatasetFormat } from "@/features/datasets/catalogue";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
     
     const { data: userAuth } = await supabase
       .from("user_authorizations")
-      .select("account_category, organization_id")
+      .select("account_category, organization_id, access_status, is_active, can_upload, org_role")
       .eq("user_id", user.id)
       .single();
     
@@ -33,33 +34,47 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     
-    // Fetch canonical name from organizations if user has an organization_id
+    if (
+      userAuth.access_status !== "approved"
+      || !userAuth.is_active
+      || !userAuth.can_upload
+      || !["professional", "organization"].includes(userAuth.account_category)
+      || (userAuth.account_category === "organization" && !userAuth.organization_id)
+      || (userAuth.organization_id && !["admin", "uploader"].includes(userAuth.org_role ?? ""))
+    ) {
+      return NextResponse.json({ error: "This account is not authorized to upload datasets." }, { status: 403 });
+    }
+
     let ownerOrganization = userAuth.organization_id || "";
     const ownerOrganizationId = userAuth.organization_id || null;
     if (userAuth.organization_id) {
-      const { data: org } = await supabase
+      const { data: org, error: orgError } = await supabase
         .from("organizations")
         .select("canonical_name")
         .eq("id", userAuth.organization_id)
         .single();
-      if (org?.canonical_name) {
-        ownerOrganization = org.canonical_name;
+      if (orgError || !org?.canonical_name) {
+        console.error("Could not resolve uploader organization:", orgError?.message ?? "Organization not found");
+        return NextResponse.json({ error: "Could not verify the uploader organization." }, { status: 503 });
       }
-    }
-    
-    // Students and researchers have read-only publishing access.
-    if (userAuth.account_category === "student" || userAuth.account_category === "researcher") {
-      return NextResponse.json({ error: "Student and researcher accounts are not permitted to bulk upload datasets" }, { status: 403 });
+      ownerOrganization = org.canonical_name;
     }
     
     const uploadRateLimit = checkInMemoryRateLimit(`upload:user:${user.id}`, { limit: 20, windowMs: 60 * 60 * 1000 });
     if (!uploadRateLimit.allowed) return rateLimitResponse(uploadRateLimit.retryAfter!);
     
     // Parse shared metadata
-    const sharedMetadata = JSON.parse(formData.get("sharedMetadata") as string);
+    const sharedMetadataValue = formData.get("sharedMetadata");
+    if (typeof sharedMetadataValue !== "string") {
+      return NextResponse.json({ error: "Shared upload metadata is required." }, { status: 400 });
+    }
+    const sharedMetadata = JSON.parse(sharedMetadataValue);
     const files = formData.getAll("files") as File[];
     const fileOverrides = JSON.parse(formData.get("fileOverrides") as string || "[]");
     
+    if (!sharedMetadata || typeof sharedMetadata !== "object" || !Array.isArray(fileOverrides)) {
+      return NextResponse.json({ error: "Invalid shared metadata or per-file overrides." }, { status: 400 });
+    }
     if (!files.length) {
       return NextResponse.json({ error: "No files provided" }, { status: 400 });
     }
@@ -71,7 +86,9 @@ export async function POST(req: NextRequest) {
     const allowedKeys = new Set([
       "title", "documentType", "year", "county", "format", "description",
       "accessLevel", "accessConditions", "version", "publisher",
-      "themeId", "subThemeId", "licence", "customLicence", "quality", "tags"
+      "themeId", "subThemeId", "licence", "customLicence", "quality", "tags",
+      "pricingModel", "fixedPriceKes", "subscriptionTier", "approvalMode",
+      "autoApprovalDuration", "freeCategoryPolicy"
     ]);
 
 type BulkMetadata = {
@@ -83,6 +100,12 @@ type BulkMetadata = {
   description?: string;
   accessLevel?: string;
   accessConditions?: unknown;
+  pricingModel?: string;
+  fixedPriceKes?: unknown;
+  subscriptionTier?: string;
+  approvalMode?: string;
+  autoApprovalDuration?: string;
+  freeCategoryPolicy?: unknown;
   version?: string;
   publisher?: string;
   themeId?: unknown;
@@ -161,6 +184,19 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         results.push({ file: file.name, success: false, error: "Invalid access level" });
         continue;
       }
+      const pricingError = validateDatasetPricing({
+        accessLevel,
+        pricingModel: metadata.pricingModel,
+        approvalMode: metadata.approvalMode,
+        fixedPriceKes: metadata.fixedPriceKes,
+        subscriptionTier: metadata.subscriptionTier,
+        ownerOrganizationId,
+        ownerAccountCategory: userAuth.account_category,
+      });
+      if (pricingError) {
+        results.push({ file: file.name, success: false, error: pricingError });
+        continue;
+      }
 
       // Compute content hash for duplicate detection
       const arrayBuffer = await file.arrayBuffer();
@@ -231,8 +267,16 @@ function isDatasetFormat(value: unknown): value is DatasetFormat {
         owner_id: user.id,
         owner_organization: ownerOrganization,
         owner_organization_id: ownerOrganizationId,
-        access_level: metadata.accessLevel || "restricted",
+        access_level: metadata.accessLevel,
         access_conditions: metadata.accessConditions || {},
+        approval_mode: metadata.approvalMode,
+        auto_approval_duration: metadata.approvalMode === "automatic"
+          ? metadata.autoApprovalDuration || "90_days"
+          : null,
+        free_category_policy: metadata.freeCategoryPolicy || {},
+        pricing_model: metadata.pricingModel,
+        fixed_price_kes: metadata.pricingModel === "fixed" ? Number(metadata.fixedPriceKes) : null,
+        subscription_tier: metadata.pricingModel === "subscription" ? metadata.subscriptionTier : null,
         version: metadata.version?.trim() || "1.0",
         publisher: metadata.publisher?.trim() || "",
         theme_id: metadata.themeId || null,

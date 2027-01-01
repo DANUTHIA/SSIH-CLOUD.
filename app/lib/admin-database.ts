@@ -5,6 +5,7 @@ export type AdminDatabase = {
         Row: {
           id: string;
           dataset_id: string;
+          pending_owner_approval: boolean;
           starts_at: string;
           expires_at: string | null;
           revoked_at: string | null;
@@ -219,6 +220,10 @@ export type AdminDatabase = {
           completed_at: string | null;
           refunded_at: string | null;
           refund_reason: string | null;
+          refund_status: string;
+          refund_reviewed_by: string | null;
+          refund_reviewed_at: string | null;
+          refund_paid_at: string | null;
         };
         Insert: Partial<AdminDatabase["public"]["Tables"]["payments"]["Row"]>;
         Update: Partial<AdminDatabase["public"]["Tables"]["payments"]["Row"]>;

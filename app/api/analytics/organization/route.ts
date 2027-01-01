@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { nairobiPeriodStart } from "@/app/lib/nairobi-time";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -7,6 +8,8 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 export interface OrgAnalyticsSummary {
   totalDatasets: number;
   revenue: number;
+  pendingRevenue: number;
+  refundReviewRevenue: number;
   requests: number;
   approvals: number;
   downloads: number;
@@ -79,14 +82,10 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const period = searchParams.get("period") || "30d";
-    if (!PERIOD_DAYS[period]) {
+    if (!(period in PERIOD_DAYS)) {
       return NextResponse.json({ error: "Invalid period. Use 7d, 30d, 90d, 1y or all." }, { status: 400 });
     }
-
-    const periodDays = PERIOD_DAYS[period];
-    const now = new Date();
-    const periodStart = periodDays === null ? new Date(0) : new Date(now.getTime() - periodDays * 24 * 60 * 60 * 1000);
-    const periodStartIso = periodStart.toISOString();
+    const periodStartIso = nairobiPeriodStart(period).toISOString();
 
     // Datasets owned by this organization (org-scoped; RLS applies under the user's token).
     const { data: datasets, error: datasetsError } = await supabase
@@ -102,6 +101,8 @@ export async function GET(req: NextRequest) {
       const emptySummary: OrgAnalyticsSummary = {
         totalDatasets: 0,
         revenue: 0,
+        pendingRevenue: 0,
+        refundReviewRevenue: 0,
         requests: 0,
         approvals: 0,
         downloads: 0,
@@ -112,7 +113,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Source-table queries with period filter, all under the user's auth token (RLS applies).
-    const [requestsResult, grantsResult, paymentsResult] = await Promise.all([
+    const [requestsResult, grantsResult, paymentsResult, pendingPaymentsResult] = await Promise.all([
       supabase
         .from("dataset_access_requests")
         .select("id, dataset_id, status")
@@ -125,8 +126,14 @@ export async function GET(req: NextRequest) {
         .gte("created_at", periodStartIso),
       supabase
         .from("payments")
-        .select("id, dataset_id, amount_kes")
+        .select("id, dataset_id, amount_kes, refund_status, completed_at, created_at, metadata")
         .eq("status", "completed")
+        .in("dataset_id", datasetIds)
+        .gte("completed_at", periodStartIso),
+      supabase
+        .from("payments")
+        .select("id, dataset_id, amount_kes, metadata")
+        .in("status", ["pending", "flagged"])
         .in("dataset_id", datasetIds)
         .gte("created_at", periodStartIso),
     ]);
@@ -134,20 +141,33 @@ export async function GET(req: NextRequest) {
     if (requestsResult.error) throw requestsResult.error;
     if (grantsResult.error) throw grantsResult.error;
     if (paymentsResult.error) throw paymentsResult.error;
+    if (pendingPaymentsResult.error) throw pendingPaymentsResult.error;
 
     const requests = requestsResult.data ?? [];
     const grants = grantsResult.data ?? [];
-    const payments = paymentsResult.data ?? [];
+    const payments = (paymentsResult.data ?? []).filter((payment) =>
+      payment.metadata?.payment_kind !== "subscription"
+    );
+    const pendingPayments = (pendingPaymentsResult.data ?? []).filter((payment) =>
+      payment.metadata?.payment_kind !== "subscription"
+    );
+    const refundReviewPayments = payments.filter((payment) =>
+      payment.refund_status === "review_pending" || payment.refund_status === "approved"
+    );
 
     const requestsCount = requests.length;
     const approvalsCount = requests.filter((r) => r.status === "approved").length;
     // dataset_access_grants has no download_count column; count grant rows within the period.
     const downloadsCount = grants.length;
-    const revenueSum = payments.reduce((sum, p) => sum + Number(p.amount_kes || 0), 0);
+    const revenueSum = payments
+      .filter((payment) => payment.refund_status !== "approved" && payment.refund_status !== "paid")
+      .reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0);
 
     const summary: OrgAnalyticsSummary = {
       totalDatasets,
       revenue: revenueSum,
+      pendingRevenue: pendingPayments.reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0),
+      refundReviewRevenue: refundReviewPayments.reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0),
       requests: requestsCount,
       approvals: approvalsCount,
       downloads: downloadsCount,

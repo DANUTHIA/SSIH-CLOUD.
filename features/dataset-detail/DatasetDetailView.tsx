@@ -11,7 +11,7 @@ import { useDatasetBookmarks } from "@/features/dashboard/useDatasetBookmarks";
 import { getDatasetFormatPreviewTier } from "@/features/datasets/catalogue";
 import DatasetAccessCard from "./DatasetAccessCard";
 import { DatasetHeroMap } from "./DatasetHeroMap";
-import type { AccessFlags, AccessRequest, DatasetDetail, RelatedDataset } from "./types";
+import type { AccessFlags, AccessRequest, DatasetDetail, PaymentSnapshot, RelatedDataset } from "./types";
 
 const serif = { fontFamily: "Georgia, 'Times New Roman', serif" };
 
@@ -49,12 +49,12 @@ export default function DatasetDetailView() {
   const [organization, setOrganization] = useState("");
   const [request, setRequest] = useState<AccessRequest | undefined>();
   const [flags, setFlags] = useState<AccessFlags>({ hasActiveGrant: false, hasActiveSubscription: false });
-
   const [reportOpen, setReportOpen] = useState(false);
   const [reportType, setReportType] = useState("wrong_location");
   const [reportDescription, setReportDescription] = useState("");
   const [reportStatus, setReportStatus] = useState("");
   const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [payment, setPayment] = useState<PaymentSnapshot | null | undefined>(undefined);
 
   const datasetIds = useMemo(() => (dataset ? [dataset.id] : []), [dataset]);
   const { bookmarkedIds, bookmarkLoading, setBookmarkStatus } = useDatasetBookmarks(datasetIds, userId);
@@ -119,6 +119,22 @@ export default function DatasetDetailView() {
         if (!active) return;
         setFlags(map.get(id) ?? { hasActiveGrant: false, hasActiveSubscription: false });
       });
+
+      const { data: paymentRows, error: paymentError } = await supabase
+        .from("payments")
+        .select("id, status, amount_kes, mpesa_checkout_request_id, mpesa_receipt_number, mpesa_result_code, mpesa_result_desc, created_at, refund_status, metadata")
+        .eq("dataset_id", id)
+        .eq("payer_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (active) {
+        if (paymentError) {
+          console.error("Could not load the latest dataset payment:", paymentError.message);
+          setPayment(undefined);
+        } else {
+          setPayment((paymentRows?.[0] as PaymentSnapshot | null) ?? null);
+        }
+      }
 
       const relatedQuery = supabase
         .from("platform_datasets")
@@ -269,6 +285,7 @@ export default function DatasetDetailView() {
                 userAccountCategory={userAccountCategory}
                 organization={organization}
                 request={request}
+                payment={payment}
                 hasActiveGrant={flags.hasActiveGrant}
                 hasActiveSubscription={flags.hasActiveSubscription}
                 bookmarked={bookmarkedIds.has(dataset.id)}

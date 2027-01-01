@@ -15,6 +15,7 @@ const navItems = [
   { href: "/admin/organizations", label: "Organizations", icon: "building" },
   { href: "/search", label: "Browse Datasets", icon: "folder-tree" },
   { href: "/admin/analytics", label: "Analytics", icon: "bar-chart" },
+  { href: "/admin/payments", label: "Payments", icon: "activity" },
   { href: "/admin/monitoring", label: "Monitoring", icon: "activity" },
   { href: "/admin/settings", label: "Settings", icon: "settings" },
   { href: "/admin/categories", label: "Categories", icon: "folder-tree" },

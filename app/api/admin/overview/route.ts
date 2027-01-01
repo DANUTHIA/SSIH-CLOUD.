@@ -1,22 +1,63 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "../../../../app/lib/admin-server";
+import type { AdminDatabase } from "../../../../app/lib/admin-database";
+import { nairobiStartOfDay } from "../../../../app/lib/nairobi-time";
+
+type CompletedPayment = {
+  id: string;
+  amount_kes: number;
+  completed_at: string | null;
+  refund_status: string;
+};
+
+async function loadCompletedPaymentsSince(
+  supabase: SupabaseClient<AdminDatabase>,
+  startAt: string,
+): Promise<CompletedPayment[]> {
+  const rows: CompletedPayment[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
+      .from("payments")
+      .select("id, amount_kes, completed_at, refund_status")
+      .eq("status", "completed")
+      .gte("completed_at", startAt)
+      .order("completed_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + 999);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) return rows;
+  }
+}
 
 export async function GET(request: NextRequest) {
   const result = await requireAdmin(request);
   if ("response" in result) return result.response;
 
   const now = new Date();
+  const todayStart = nairobiStartOfDay(now);
+  const monthStart = nairobiStartOfDay(now, 0, true);
+  const activeCheckoutCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error("Admin overview payment totals require the Supabase service role configuration.");
+    return NextResponse.json({ error: "Could not load administrative overview." }, { status: 503 });
+  }
+  const adminData = createClient<AdminDatabase>(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
   const currentWeekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   currentWeekStart.setUTCDate(currentWeekStart.getUTCDate() - ((currentWeekStart.getUTCDay() + 6) % 7));
   const uploadsStart = new Date(currentWeekStart);
   uploadsStart.setUTCDate(uploadsStart.getUTCDate() - 7 * 7);
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-
   const [
     approvals,
     users,
     datasets,
     activeGrants,
+    pendingPaidGrants,
     failedPreviews,
     pendingOrganizations,
     documents,
@@ -29,7 +70,6 @@ export async function GET(request: NextRequest) {
     oldestPendingRegistration,
     oldestPendingAccessRequest,
     oldestPaymentNeedsAttention,
-    completedPayments,
   ] = await Promise.all([
     result.supabase
       .from("registration_applications")
@@ -50,6 +90,11 @@ export async function GET(request: NextRequest) {
       .lte("starts_at", now.toISOString())
       .or(`expires_at.is.null,expires_at.gt.${now.toISOString()}`),
     result.supabase
+      .from("dataset_access_grants")
+      .select("id", { count: "exact", head: true })
+      .eq("pending_owner_approval", true)
+      .is("revoked_at", null),
+    result.supabase
       .from("platform_datasets")
       .select("id", { count: "exact", head: true })
       .eq("preview_status", "failed"),
@@ -60,7 +105,7 @@ export async function GET(request: NextRequest) {
     result.supabase
       .from("documents")
       .select("id", { count: "exact", head: true }),
-    result.supabase
+    adminData
       .from("hub_audit_log")
       .select("id", { count: "exact", head: true }),
     result.supabase
@@ -77,7 +122,7 @@ export async function GET(request: NextRequest) {
     result.supabase
       .from("dataset_access_requests")
       .select("status"),
-    result.supabase
+    adminData
       .from("hub_audit_log")
       .select("id, action, resource_type, resource_id, old_status, new_status, occurred_at, actor_id")
       .order("occurred_at", { ascending: false })
@@ -94,16 +139,13 @@ export async function GET(request: NextRequest) {
       .eq("status", "pending")
       .order("created_at", { ascending: true })
       .limit(1),
-    result.supabase
+    adminData
       .from("payments")
-      .select("amount_kes, status, created_at")
-      .or("status.eq.pending,status.eq.failed")
+      .select("amount_kes, status, created_at, mpesa_checkout_request_id")
+      .or(`status.eq.flagged,refund_status.eq.review_pending,refund_status.eq.approved,and(status.eq.pending,mpesa_checkout_request_id.not.is.null,created_at.gte.${activeCheckoutCutoff.toISOString()})`)
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .limit(1),
-    result.supabase
-      .from("payments")
-      .select("amount_kes, completed_at, created_at")
-      .eq("status", "completed"),
   ]);
 
   const queryError = [
@@ -111,6 +153,7 @@ export async function GET(request: NextRequest) {
     users.error,
     datasets.error,
     activeGrants.error,
+    pendingPaidGrants.error,
     failedPreviews.error,
     pendingOrganizations.error,
     documents.error,
@@ -123,10 +166,17 @@ export async function GET(request: NextRequest) {
     oldestPendingRegistration.error,
     oldestPendingAccessRequest.error,
     oldestPaymentNeedsAttention.error,
-    completedPayments.error,
   ].find(Boolean);
   if (queryError) {
     console.error("Admin overview query failed:", queryError.message);
+    return NextResponse.json({ error: "Could not load administrative overview." }, { status: 503 });
+  }
+
+  let completedPayments: CompletedPayment[];
+  try {
+    completedPayments = await loadCompletedPaymentsSince(adminData, monthStart.toISOString());
+  } catch (error) {
+    console.error("Could not load admin completed payments:", error instanceof Error ? error.message : error);
     return NextResponse.json({ error: "Could not load administrative overview." }, { status: 503 });
   }
 
@@ -259,20 +309,22 @@ export async function GET(request: NextRequest) {
     (r) => r.status === "pending"
   ).length;
 
-  const todayStart = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  );
-
-  const moneyToday = (completedPayments.data ?? []).reduce((sum, payment) => {
-    const settledAt = payment.completed_at ?? payment.created_at;
-    return settledAt && new Date(settledAt).getTime() >= todayStart.getTime()
+  const moneyToday = completedPayments.reduce((sum, payment) => {
+    const settledAt = payment.completed_at;
+    return settledAt
+      && payment.refund_status !== "approved"
+      && payment.refund_status !== "paid"
+      && new Date(settledAt).getTime() >= todayStart.getTime()
       ? sum + (payment.amount_kes ?? 0)
       : sum;
   }, 0);
 
-  const moneyThisMonth = (completedPayments.data ?? []).reduce((sum, payment) => {
-    const settledAt = payment.completed_at ?? payment.created_at;
-    return settledAt && new Date(settledAt).getTime() >= monthStart.getTime()
+  const moneyThisMonth = completedPayments.reduce((sum, payment) => {
+    const settledAt = payment.completed_at;
+    return settledAt
+      && payment.refund_status !== "approved"
+      && payment.refund_status !== "paid"
+      && new Date(settledAt).getTime() >= monthStart.getTime()
       ? sum + (payment.amount_kes ?? 0)
       : sum;
   }, 0);
@@ -296,6 +348,6 @@ export async function GET(request: NextRequest) {
     oldestPaymentNeedsAttention: oldestPaymentNeedsAttention.data?.[0] ?? null,
     moneyToday,
     moneyThisMonth,
-    pendingAccessRequests: pendingAccessRequestsCount,
+    pendingAccessRequests: pendingAccessRequestsCount + (pendingPaidGrants.count ?? 0),
   });
 }

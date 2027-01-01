@@ -18,10 +18,30 @@ type AccessRequest = {
   platform_datasets?: { title: string; format: string; access_level: string } | null;
 };
 
+type PaidGrant = {
+  id: string;
+  dataset: { id: string; title: string; format: string } | null;
+  buyer: { id: string; name: string | null; email: string | null; organization: string | null };
+  payment: {
+    id: string;
+    amountKes: number;
+    status: string;
+    receiptReference: string | null;
+    paidAt: string;
+    resultDescription: string | null;
+    refundReason: string | null;
+    refundReview: boolean;
+  } | null;
+  canApprove: boolean;
+  canDeny: boolean;
+  isOwner: boolean;
+};
+
 export default function AccessRequestsPage() {
   const router = useRouter();
   const { resolving, error, resolution, hasOrganization } = useCurrentOrganization();
   const [requests, setRequests] = useState<AccessRequest[]>([]);
+  const [paidGrants, setPaidGrants] = useState<PaidGrant[]>([]);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [busyRequestId, setBusyRequestId] = useState("");
@@ -45,7 +65,7 @@ export default function AccessRequestsPage() {
         }
 
         if (!datasets?.length) {
-          if (active) { setRequests([]); setLoaded(true); }
+          if (active) { setRequests([]); setPaidGrants([]); setLoaded(true); }
           return;
         }
 
@@ -62,6 +82,23 @@ export default function AccessRequestsPage() {
 
         if (!active) return;
         setRequests((reqs ?? []) as AccessRequest[]);
+
+        const { data: { session }, error: sessionError } = await supabase!.auth.getSession();
+        if (sessionError) throw new Error(sessionError.message);
+        if (!session?.access_token) throw new Error("Sign in again to load paid access requests.");
+        const paidResponse = await fetch(
+          `/api/admin/grants/pending?organizationId=${encodeURIComponent(orgId)}`,
+          { headers: { Authorization: `Bearer ${session.access_token}` }, cache: "no-store" },
+        );
+        const paidBody = await paidResponse.json();
+        if (!paidResponse.ok) {
+          throw new Error(typeof paidBody.error === "string" ? paidBody.error : "Failed to load paid access requests.");
+        }
+        if (!Array.isArray(paidBody.paidGrants)) {
+          throw new Error("Paid access request response was invalid.");
+        }
+        if (!active) return;
+        setPaidGrants(paidBody.paidGrants as PaidGrant[]);
       } catch (err) {
         if (!active) return;
         setLoadError(err instanceof Error ? err.message : "Failed to load access requests.");
@@ -116,6 +153,35 @@ export default function AccessRequestsPage() {
     }
   };
 
+  const updatePaidGrant = async (grant: PaidGrant, decision: "approve" | "deny") => {
+    if (!supabase) return;
+    setBusyRequestId(grant.id);
+    setActionError("");
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
+        throw new Error(sessionError?.message ?? "Sign in again to review this paid request.");
+      }
+      const response = await fetch(`/api/admin/grants/${grant.id}/${decision}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof body.error === "string" ? body.error : `Could not ${decision} this paid grant.`);
+      }
+      setPaidGrants((current) => current.filter((item) => item.id !== grant.id));
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? `We could not ${decision} this paid request: ${err.message}.`
+          : `We could not ${decision} this paid request. Please retry.`,
+      );
+    } finally {
+      setBusyRequestId("");
+    }
+  };
+
   if (resolving || !loaded) {
     return (
       <div className="p-8 sm:p-12 mx-auto max-w-sm space-y-4">
@@ -155,20 +221,20 @@ export default function AccessRequestsPage() {
         </div>
       )}
 
-      {requests.length === 0 ? (
+      {requests.length === 0 && paidGrants.length === 0 ? (
         <EmptyState
           title="No access requests"
-          description="Requests for your organization&apos;s datasets will appear here for review."
+          description="Free access requests and paid grants awaiting owner approval will appear here."
           action={{ label: "Manage datasets", variant: "outline", onClick: () => router.push("/org-dashboard/datasets") }}
         />
       ) : (
         <Table size="sm">
           <Thead>
             <Tr>
-              <Th>Requester</Th>
+              <Th>Requester / buyer</Th>
               <Th>Dataset</Th>
-              <Th align="center">Format</Th>
-              <Th>Intended use</Th>
+              <Th align="center">Format / amount</Th>
+              <Th>Purpose / payment details</Th>
               <Th align="center">Status</Th>
               <Th align="center">Decision</Th>
             </Tr>
@@ -195,6 +261,73 @@ export default function AccessRequestsPage() {
                       </div>
                     ) : (
                       <span className="text-[var(--color-ink)]/50 text-xs">{request.status}</span>
+                    )}
+                  </Td>
+                </Tr>
+              );
+            })}
+            {paidGrants.map((grant) => {
+              const payment = grant.payment;
+              const receiptReference = payment?.receiptReference ?? (payment ? `Payment ${payment.id.slice(-8)}` : "No payment reference");
+              return (
+                <Tr key={`paid-${grant.id}`} className="hover:bg-[var(--color-surface-hover)] transition-colors">
+                  <Td className="text-[var(--color-ink)] truncate">
+                    <span className="block font-medium">{grant.buyer.organization ?? "Individual buyer"}</span>
+                    <span className="block text-xs text-[var(--color-ink)]/70">
+                      {grant.buyer.name ?? `User ${grant.buyer.id.slice(0, 8)}`}
+                      {grant.buyer.email ? ` · ${grant.buyer.email}` : ""}
+                    </span>
+                  </Td>
+                  <Td className="text-[var(--color-ink)]/70 truncate">{grant.dataset?.title ?? "Unknown dataset"}</Td>
+                  <Td align="center" className="font-mono text-[var(--color-ink)]/70 text-xs">
+                    {payment ? `KSh ${payment.amountKes.toLocaleString()}` : "Amount unavailable"}
+                  </Td>
+                  <Td className="text-[var(--color-ink)]/70">
+                    <span className="block text-xs">Payment: {payment?.status ?? "unavailable"}</span>
+                    <span className="block text-xs">Receipt: {receiptReference}</span>
+                    <span className="block text-xs">
+                      Paid: {payment ? new Date(payment.paidAt).toLocaleString() : "date unavailable"}
+                    </span>
+                    {payment?.refundReview && (
+                      <span className="block text-xs text-[var(--color-danger)]">
+                        Refund review: {payment.refundReason ?? payment.resultDescription ?? "pending"}
+                      </span>
+                    )}
+                  </Td>
+                  <Td align="center">
+                    <div className="flex flex-col items-center gap-1">
+                      <Badge variant="warning" size="sm">Manual approval</Badge>
+                      <Badge variant={grant.canApprove ? "warning" : "default"} size="sm">
+                        {grant.canApprove ? "Awaiting approval" : "Under review"}
+                      </Badge>
+                    </div>
+                  </Td>
+                  <Td align="center">
+                    {grant.canApprove || grant.canDeny ? (
+                      <div className="flex items-center justify-center gap-2">
+                        {grant.canApprove && (
+                          <Button
+                            variant="success"
+                            size="sm"
+                            disabled={busyRequestId === grant.id}
+                            onClick={() => void updatePaidGrant(grant, "approve")}
+                          >
+                            Approve
+                          </Button>
+                        )}
+                        {grant.canDeny && (
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={busyRequestId === grant.id}
+                            onClick={() => void updatePaidGrant(grant, "deny")}
+                          >
+                            {payment?.refundReview ? "Finish denial" : "Deny / refund review"}
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-[var(--color-ink)]/50 text-xs">Owner/admin/uploader action required</span>
                     )}
                   </Td>
                 </Tr>

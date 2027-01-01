@@ -8,6 +8,7 @@ import { supabase } from "@/app/lib/supabase";
 import { getDatasetFormatPreviewTier, type DatasetFormat } from "../datasets/catalogue";
 import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import DatasetPreview from "./DatasetPreview";
+import { useDatasetPaymentRecovery } from "@/features/payments/useDatasetPaymentRecovery";
 import { buildDatasetBibTeX, buildDatasetCitation } from "./datasetCitation";
 
 type Dataset = {
@@ -116,19 +117,19 @@ export default function DatasetCard({
   const licenceAccepted = requestForm.licenceAccepted === true;
   const isOwner = dataset.owner_id === userId;
 
-  type PayStage = "idle" | "entering" | "sending" | "awaitingPin" | "success" | "failed";
-const [payStage, setPayStage] = useState<PayStage>("idle");
+  type PayStage = "idle" | "entering" | "sending";
+  const [payStage, setPayStage] = useState<PayStage>("idle");
   const [payPhone, setPayPhone] = useState("");
   const [payError, setPayError] = useState("");
-  const payPollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [hasActiveGrant, setHasActiveGrant] = useState<boolean | null>(hasActiveGrantProp ?? null);
-  const [hasActiveSubscription, setHasActiveSubscription] = useState<boolean | null>(hasActiveSubscriptionProp ?? null);
+  const [grantRecovered, setGrantRecovered] = useState(false);
+  const hasActiveGrant = grantRecovered || hasActiveGrantProp === true ? true : hasActiveGrantProp;
+  const hasActiveSubscription = hasActiveSubscriptionProp ?? null;
   const [optimisticBookmark, setOptimisticBookmark] = useState<boolean | null>(null);
   const bookmarked = optimisticBookmark ?? isBookmarked;
   const [bookmarkSaving, setBookmarkSaving] = useState(false);
   const [bookmarkMessage, setBookmarkMessage] = useState("");
   const [citationMessage, setCitationMessage] = useState("");
-  const [statusMessage, setStatusMessage] = useState("");
+  const paymentRecovery = useDatasetPaymentRecovery(dataset.id, userId, undefined, () => setGrantRecovered(true));
 
   const handleBookmarkToggle = async () => {
     if (!supabase || !userId) {
@@ -176,16 +177,6 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
     }
   };
 
-  useEffect(() => {
-    if (hasActiveGrantProp === true) {
-      setHasActiveGrant(true);
-    }
-  }, [hasActiveGrantProp]);
-
-  useEffect(() => {
-    setHasActiveSubscription(hasActiveSubscriptionProp ?? null);
-  }, [hasActiveSubscriptionProp]);
-
   const KENYAN_PHONE_REGEX = /^254[71]\d{8}$/;
   const normalizeKenyanPhone = (phone: string): string => {
     let cleaned = phone.replace(/\D/g, "");
@@ -195,18 +186,9 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
     return cleaned;
   };
 
-  const canAccess = dataset.access_level === "open" || request?.status === "approved" || isOwner || hasActiveGrant === true || hasActiveSubscription === true;
+  const canAccess = dataset.access_level === "open" || isOwner || hasActiveGrant === true || hasActiveSubscription === true;
   const payEligible = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "fixed" && Boolean(dataset.fixed_price_kes) && hasActiveGrant !== true && hasActiveSubscription !== true && (!request || request.status === "denied");
   const subscriptionRequired = dataset.access_level === "restricted" && !isOwner && dataset.pricing_model === "subscription" && hasActiveSubscription !== true && hasActiveGrant !== true;
-
-  useEffect(() => {
-    return () => {
-      if (payPollTimer.current !== null) {
-        clearTimeout(payPollTimer.current);
-        payPollTimer.current = null;
-      }
-    };
-  }, []);
 
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverLoading, setCoverLoading] = useState(false);
@@ -216,26 +198,39 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
   const [changing, setChanging] = useState(false);
 
   useEffect(() => {
-    if (!dataset.cover_image_path || !supabase) {
+    let active = true;
+    const loadCover = async () => {
+      await Promise.resolve();
+      if (!active) return;
+      if (!dataset.cover_image_path || !supabase) {
       setCoverUrl(null);
       setCoverError(null);
       setCoverLoading(false);
       return;
-    }
-    setCoverLoading(true);
-    setCoverError(null);
-    void supabase.storage
-      .from("dataset-previews")
-      .createSignedUrl(dataset.cover_image_path, 3600)
-      .then(({ data, error }) => {
+      }
+      setCoverLoading(true);
+      setCoverError(null);
+      try {
+        const { data, error } = await supabase.storage
+          .from("dataset-previews")
+          .createSignedUrl(dataset.cover_image_path, 3600);
+        if (!active) return;
         setCoverLoading(false);
         if (error) {
           setCoverError(error.message ?? "Failed to load cover image.");
           return;
         }
         setCoverUrl(data?.signedUrl ?? null);
-      });
-  }, [dataset.cover_image_path, supabase]);
+      } catch (error) {
+        if (!active) return;
+        console.error("Could not load dataset cover image:", error);
+        setCoverLoading(false);
+        setCoverError("Failed to load cover image.");
+      }
+    };
+    void loadCover();
+    return () => { active = false; };
+  }, [dataset.cover_image_path]);
 
   const handleCoverChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
@@ -297,90 +292,6 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
     setChanging(false);
   };
 
-  const stopPaymentPolling = () => {
-    if (payPollTimer.current !== null) {
-      clearTimeout(payPollTimer.current);
-      payPollTimer.current = null;
-    }
-  };
-
-  const failPayment = (message: string) => {
-    stopPaymentPolling();
-    setPayStage("failed");
-    setPayError(message);
-  };
-
-  const startPaymentPolling = (paymentId?: string) => {
-    const maxPolls = 60;
-    let polls = 0;
-    const poll = async () => {
-      polls += 1;
-      try {
-        const now = new Date();
-        if (!supabase) return;
-        const { data } = await supabase
-          .from("dataset_access_grants")
-          .select("id, revoked_at, expires_at, pending_owner_approval")
-          .eq("dataset_id", dataset.id)
-          .eq("grantee_id", userId)
-          .maybeSingle();
-        const grant = data as { revoked_at: string | null; expires_at: string | null; pending_owner_approval: boolean | null | undefined } | undefined;
-        const active = Boolean(grant && !grant.revoked_at && grant.pending_owner_approval === false && (!grant.expires_at || new Date(grant.expires_at) > now));
-        if (active) {
-          stopPaymentPolling();
-          setPayStage("success");
-          setHasActiveGrant(true);
-          return;
-        }
-        if (paymentId) {
-          const { data: paymentData } = await supabase
-            .from("payments")
-            .select("status, mpesa_result_code, mpesa_result_desc")
-            .eq("id", paymentId)
-            .eq("payer_id", userId)
-            .maybeSingle();
-          const payment = paymentData as { status: string; mpesa_result_code: string | null; mpesa_result_desc: string | null } | undefined;
-          if (payment) {
-            if (payment.status === "completed") {
-              if (grant && grant.pending_owner_approval === false) {
-                stopPaymentPolling();
-                setPayStage("success");
-                setHasActiveGrant(true);
-                return;
-              }
-              setStatusMessage("Payment confirmed — awaiting owner approval");
-            } else {
-              const code = (payment.mpesa_result_code ?? "").trim();
-              const desc = payment.mpesa_result_desc ?? "";
-              const cancelled = payment.status === "cancelled" || code === "1032" || /cancel/i.test(desc);
-              const timedOut = payment.status === "timeout" || code === "1037" || /timed?\s*out/i.test(desc);
-              if (cancelled || timedOut || payment.status === "failed") {
-                failPayment(
-                  cancelled
-                    ? "Payment was cancelled. Nothing was deducted — pay again to continue."
-                    : timedOut
-                      ? "Payment timed out before you entered your PIN. Nothing was deducted — pay again to continue."
-                      : desc || "Payment failed. Nothing was deducted — pay again to continue.",
-                );
-                return;
-              }
-            }
-          }
-        }
-      } catch (error) {
-        console.error("Payment polling error:", error);
-      }
-      if (polls >= maxPolls) {
-        failPayment("Payment not confirmed within 5 minutes. Please pay again.");
-        return;
-      }
-      const timer = setTimeout(poll, 5000);
-      if (payPollTimer.current !== null) clearTimeout(payPollTimer.current);
-      payPollTimer.current = timer;
-    };
-    void poll();
-  };
-
   const handlePay = async () => {
     if (!supabase || !userId) {
       setPayError("You must be signed in to pay.");
@@ -405,15 +316,26 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setPayStage("failed");
+        if (response.status === 409 && typeof body.paymentId === "string") {
+          setPayStage("idle");
+          paymentRecovery.beginRecovery(body.paymentId);
+          return;
+        }
+        if (response.status >= 500) {
+          setPayStage("idle");
+          void paymentRecovery.checkLatestPayment();
+          return;
+        }
+        setPayStage("entering");
         setPayError(typeof body.error === "string" ? body.error : "STK push failed. Please try again.");
         return;
       }
-      setPayStage("awaitingPin");
-      startPaymentPolling(typeof body.paymentId === "string" ? body.paymentId : undefined);
+      setPayStage("idle");
+      if (typeof body.paymentId === "string") paymentRecovery.beginRecovery(body.paymentId);
+      else void paymentRecovery.checkLatestPayment();
     } catch {
-      setPayStage("failed");
-      setPayError("STK push failed. Please try again.");
+      setPayStage("idle");
+      void paymentRecovery.checkLatestPayment();
     }
   };
 
@@ -461,13 +383,44 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
       );
     }
     if (payEligible) {
-      const paying = payStage === "sending" || payStage === "awaitingPin";
       const formattedPhone = normalizeKenyanPhone(payPhone);
       const phoneValid = KENYAN_PHONE_REGEX.test(formattedPhone);
       return (
         <div className="flex flex-col gap-2">
           <span className="text-xs font-semibold text-[var(--color-ink)]">Price: KSh {dataset.fixed_price_kes}</span>
-          {payStage === "idle" && (
+          {(paymentRecovery.state === "checking" || paymentRecovery.state === "confirming") && (
+            <span className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
+              {paymentRecovery.state === "checking" ? "Checking for an existing payment…" : "Confirming payment"}
+            </span>
+          )}
+          {paymentRecovery.state === "awaitingApproval" && (
+            <span className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" role="status">
+              {paymentRecovery.message}
+            </span>
+          )}
+          {paymentRecovery.state === "needsReview" && (
+            <div className="space-y-1 text-xs text-[var(--color-danger)]" role="alert">
+              <p>{paymentRecovery.message}</p>
+              <p>Support reference: {paymentRecovery.supportReference}</p>
+            </div>
+          )}
+          {paymentRecovery.state === "failed" && (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs text-[var(--color-danger)]" role="alert">{paymentRecovery.message}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  paymentRecovery.resetRecovery();
+                  setPayError("");
+                  setPayStage("entering");
+                }}
+                className={buttonSecondary}
+              >
+                Pay again
+              </button>
+            </div>
+          )}
+          {paymentRecovery.state === "idle" && payStage === "idle" && (
             <button
               type="button"
               onClick={() => {
@@ -481,7 +434,7 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
               Pay with M-Pesa
             </button>
           )}
-          {payStage === "entering" && (
+          {paymentRecovery.state === "idle" && payStage === "entering" && (
             <div className="flex flex-col gap-2">
               <input
                 id={`mpesa-phone-${dataset.id}`}
@@ -495,7 +448,7 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
               />
               <button
                 type="button"
-                disabled={!phoneValid || paying}
+                disabled={!phoneValid}
                 onClick={handlePay}
                 className={buttonPrimary}
               >
@@ -506,41 +459,11 @@ const [payStage, setPayStage] = useState<PayStage>("idle");
           )}
           {payStage === "sending" && (
             <span className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
-              Sending…
+              Sending payment request…
             </span>
           )}
-          {payStage === "awaitingPin" && (
-            <span className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-mint)]/30 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
-              Check your phone for PIN prompt
-            </span>
-          )}
-          {payStage === "success" && (
-            <button
-              type="button"
-              onClick={() => void onAccess(dataset)}
-              className={buttonPrimary}
-              aria-label={`Access dataset: ${dataset.title}`}
-            >
-              Access / Download
-            </button>
-          )}
-            {payStage === "failed" && (
-              <div className="flex flex-col gap-2">
-                <span className="text-xs text-[var(--color-danger)]" role="alert">{payError || "Payment failed or was cancelled."}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayError("");
-                    setPayStage("entering");
-                  }}
-                  className={buttonSecondary}
-                >
-                  Pay again
-                </button>
-              </div>
-            )}
-            {statusMessage && <p className="text-xs text-[var(--color-ink)] mt-1" role="status">{statusMessage}</p>}
-          </div>
+          {payError && paymentRecovery.state === "idle" && <p className="text-xs text-[var(--color-danger)]" role="alert">{payError}</p>}
+        </div>
         );
     }
     if (request?.status === "denied") {
@@ -966,7 +889,7 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
       setSuccess(true);
       setIsOpen(false);
       setDescription("");
-    } catch (err) {
+    } catch {
       alert("Failed to submit report. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -1007,7 +930,7 @@ function ReportProblemButton({ datasetId, currentCount }: { datasetId: string; c
                 <select
                   id={`report-type-${datasetId}`}
                   value={reportType}
-                  onChange={(e) => setReportType(e.target.value as any)}
+                  onChange={(e) => setReportType(e.target.value as typeof reportType)}
                   className="mt-1 w-full min-h-[44px] rounded-lg border border-[var(--color-pin)]/30 px-3 text-sm text-[var(--color-ink)] placeholder:text-[var(--color-ink)]/50 focus:border-[var(--color-mint)] focus:outline-none focus:ring-2 focus:ring-[var(--color-mint)]/20"
                 >
                   <option value="wrong_location">Wrong location / misplaced data</option>

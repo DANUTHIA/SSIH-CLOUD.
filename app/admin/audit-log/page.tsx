@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/app/lib/admin-api";
-import { Card, CardHeader, CardActions, Button, Input, Select, Badge, Tag } from "@/components/ui";
+import { Card, CardHeader, CardActions, Button, Input, Select, Badge } from "@/components/ui";
 
 type AuditEntry = {
   id: number;
@@ -92,8 +92,8 @@ export default function AdminAuditLog() {
   const entries = data?.entries ?? [];
   const total = data?.total ?? 0;
 
-  const uniqueResourceTypes = useMemo(() => [...new Set(entries.map((e) => e.resource_type))].sort(), [entries]);
-  const uniqueActions = useMemo(() => [...new Set(entries.map((e) => e.action))].sort(), [entries]);
+  const uniqueResourceTypes = [...new Set(entries.map((e) => e.resource_type))].sort();
+  const uniqueActions = [...new Set(entries.map((e) => e.action))].sort();
 
   return (
     <div className="space-y-6">
@@ -169,7 +169,11 @@ export default function AdminAuditLog() {
               {entries.map((entry) => (
                 <tr key={entry.id} className="bg-[var(--color-cream)]">
                   <td className="px-4 py-3 font-mono tabular-nums text-xs text-[var(--color-ink)]/70">
-                    {new Date(entry.occurred_at).toLocaleString()}
+                    {new Intl.DateTimeFormat("en-KE", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: "Africa/Nairobi",
+                    }).format(new Date(entry.occurred_at))}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col">

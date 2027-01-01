@@ -589,7 +589,7 @@ export default function Dashboard() {
             ) : filteredDatasets.map((dataset) => {
               const request = requestForDataset(dataset.id);
               const flags = accessFlags.get(dataset.id);
-              const hasAccess = (flags?.hasActiveGrant ?? false) || (flags?.hasActiveSubscription ?? false) || request?.status === "approved";
+              const hasAccess = (flags?.hasActiveGrant ?? false) || (flags?.hasActiveSubscription ?? false);
               const isBookmarked = bookmarkedIds.has(dataset.id);
               const canRequest = dataset.access_level === "restricted" && !hasAccess && request?.status !== "pending";
 

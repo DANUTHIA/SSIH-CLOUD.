@@ -178,7 +178,7 @@ export default function AdminOverview() {
               <p className="mt-3 text-xs font-semibold text-[var(--color-pin)] group-hover:underline">Review registrations</p>
             </Link>
 
-            <Link href="/admin/analytics" className="group block min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-colors hover:border-[var(--color-mint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-mint)]">
+            <Link href="/admin/payments" className="group block min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 transition-colors hover:border-[var(--color-mint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-mint)]">
               <p className="text-xs font-semibold text-[var(--color-ink)]/55">Oldest pending access request</p>
               {overview.oldestPendingAccessRequest ? (
                 <>

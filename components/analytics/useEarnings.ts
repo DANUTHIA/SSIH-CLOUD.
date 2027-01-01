@@ -17,6 +17,8 @@ export const EARNINGS_PERIOD_LABELS: Record<EarningsPeriod, string> = {
 
 export type EarningsStats = {
   revenue: number;
+  pendingRevenue: number;
+  refundReviewRevenue: number;
   requests: number;
   approvals: number;
   downloads: number;
@@ -70,6 +72,8 @@ export function useEarnings(endpoint: string): EarningsState {
         const payload = await response.json() as {
           summary?: {
             revenue?: number | string | null;
+            pendingRevenue?: number | string | null;
+            refundReviewRevenue?: number | string | null;
             requests?: number | string | null;
             approvals?: number | string | null;
             downloads?: number | string | null;
@@ -80,6 +84,8 @@ export function useEarnings(endpoint: string): EarningsState {
         const summary = payload.summary ?? {};
         setStats({
           revenue: Number(summary.revenue ?? 0),
+          pendingRevenue: Number(summary.pendingRevenue ?? 0),
+          refundReviewRevenue: Number(summary.refundReviewRevenue ?? 0),
           requests: Number(summary.requests ?? 0),
           approvals: Number(summary.approvals ?? 0),
           downloads: Number(summary.downloads ?? 0),

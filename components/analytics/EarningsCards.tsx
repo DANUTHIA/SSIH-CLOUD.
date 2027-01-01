@@ -148,9 +148,19 @@ export function EarningsCards({
             note="Access requests approved"
           />
           <EarningsCard
-            label="Grants issued"
+            label="Grant records"
             value={stats.downloads.toLocaleString()}
-            note="Access grants issued in period; per-download tracking is not available yet"
+            note="Access grants, not tracked file downloads"
+          />
+          <EarningsCard
+            label="Pending payments"
+            value={formatKes(stats.pendingRevenue)}
+            note="Payment confirmation is pending"
+          />
+          <EarningsCard
+            label="Refund review"
+            value={formatKes(stats.refundReviewRevenue)}
+            note="Completed payments flagged for review"
           />
           <EarningsCard
             label="Views"

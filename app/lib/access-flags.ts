@@ -17,6 +17,7 @@ type HasRequiredFields = {
   owner_id: string;
   access_level: "open" | "restricted";
   pricing_model: string;
+  approval_mode?: string;
   owner_organization_id: string | null;
   subscription_tier: string | null;
 };
@@ -63,16 +64,16 @@ export async function loadAccessFlags(
   if (subscriberOrganizationId && providerOrgIds.length > 0) {
     const { data: subRows, error: subError } = await supabase
       .from("organization_subscriptions")
-      .select("id, provider_org_id, tier, current_period_end")
+      .select("id, provider_org_id, tier_id, current_period_end")
       .eq("subscriber_org_id", subscriberOrganizationId)
       .eq("status", "active")
       .gte("current_period_end", new Date().toISOString())
       .in("provider_org_id", providerOrgIds);
 
     if (!subError) {
-      for (const row of (subRows ?? []) as Array<{ provider_org_id: string; tier: string | null }>) {
+      for (const row of (subRows ?? []) as Array<{ provider_org_id: string; tier_id: string | null }>) {
         if (!subByProviderId.has(row.provider_org_id)) {
-          subByProviderId.set(row.provider_org_id, { tier: row.tier });
+          subByProviderId.set(row.provider_org_id, { tier: row.tier_id });
         }
       }
     }
@@ -87,7 +88,13 @@ export async function loadAccessFlags(
     }
 
     // Subscription check only for subscription-priced, restricted, non-owner datasets with an org
-    if (dataset.pricing_model === "subscription" && dataset.access_level === "restricted" && !isOwner && subscriberOrganizationId) {
+    if (
+      dataset.pricing_model === "subscription"
+      && dataset.access_level === "restricted"
+      && dataset.approval_mode === "automatic"
+      && !isOwner
+      && subscriberOrganizationId
+    ) {
       const sub = dataset.owner_organization_id ? subByProviderId.get(dataset.owner_organization_id) : null;
       const tierMet = Boolean(sub && sub.tier && dataset.subscription_tier && tierRank(sub.tier) >= tierRank(dataset.subscription_tier));
       flags.get(dataset.id)!.hasActiveSubscription = Boolean(sub && tierMet);

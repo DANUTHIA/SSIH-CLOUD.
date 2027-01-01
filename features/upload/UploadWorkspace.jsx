@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../app/lib/supabase";
 import { datasetFormats, documentTypes } from "../datasets/catalogue";
 import { validateUploadedFile } from "../../app/lib/upload-validation";
+import { validateDatasetPricing } from "../../app/lib/dataset-pricing";
 import DatasetFormatPicker from "../datasets/DatasetFormatPicker";
 import { buildDatasetThemes, loadDatasetCategories } from "../datasets/categories";
 import { renderPdfFirstPageToPng } from "../datasets/pdfThumbnail";
@@ -40,6 +41,7 @@ export default function UploadWorkspace() {
   const [profileReady, setProfileReady] = useState(false);
   const [organization, setOrganization] = useState("");
   const [ownerOrganizationId, setOwnerOrganizationId] = useState(null);
+  const [ownerAccountCategory, setOwnerAccountCategory] = useState(null);
   const [userOrgRole, setUserOrgRole] = useState(null);
   const [format, setFormat] = useState("");
   const [file, setFile] = useState(null);
@@ -269,13 +271,14 @@ export default function UploadWorkspace() {
       // (free text), otherwise another org (e.g. KNBS) can be saved for this uploader.
       const { data: userAuth } = await supabase
         .from("user_authorizations")
-        .select("organization_id, org_role")
+        .select("account_category, organization_id, org_role")
         .eq("user_id", user.id)
         .eq("access_status", "approved")
         .eq("is_active", true)
         .maybeSingle();
       if (userAuth?.organization_id) {
         setOwnerOrganizationId(userAuth.organization_id);
+        setOwnerAccountCategory(userAuth.account_category);
         setUserOrgRole(userAuth?.org_role ?? null);
         const { data: org } = await supabase
           .from("organizations")
@@ -287,6 +290,7 @@ export default function UploadWorkspace() {
         }
       } else {
         setOwnerOrganizationId(null);
+        setOwnerAccountCategory(userAuth?.account_category ?? null);
       }
 
       setProfileReady(true);
@@ -384,56 +388,28 @@ export default function UploadWorkspace() {
       return;
     }
 
-    if (accessLevel === "restricted") {
-      if (!pricingModel) {
-        setUploadStatus("Select a pricing model before uploading a restricted dataset.");
-        return;
-      }
-      if (pricingModel === "fixed") {
-        const priceError = validateFixedPrice(fixedPriceKes);
-        if (fixedPriceKes.trim() === "" || priceError) {
-          const message = priceError || "Fixed price is required in whole KES.";
-          setFixedPriceError(message);
-          setUploadStatus(message);
-          return;
-        }
-        setFixedPriceError("");
-      }
-      if (pricingModel === "subscription") {
-        if (!subscriptionTier) {
-          setUploadStatus("Select a subscription tier before uploading.");
-          return;
-        }
-      }
-      if (conditions.payment === true && (pricingModel === "free" || pricingModel === "subscription")) {
-        setUploadStatus("Payment cannot be a required access condition when access is free or subscription-based.");
-        return;
-      }
-    } else {
-      setPricingModel("free");
-      setFixedPriceKes("");
-      setFixedPriceError("");
-    }
-
-    // Pricing / approval guards
-    const isRestricted = accessLevel === "restricted";
-    // Force free pricing for open datasets; require model for restricted
-    const resolvedPricing = isRestricted ? (pricingModel || "subscription") : "free";
-    if (isRestricted && !["free", "fixed", "subscription"].includes(pricingModel ?? "")) {
-      await supabase.storage.from("spatial-uploads").remove([path]);
-      setUploadStatus("Pricing model is required for restricted datasets.");
+    const pricingError = validateDatasetPricing({
+      accessLevel,
+      pricingModel,
+      approvalMode,
+      fixedPriceKes,
+      subscriptionTier,
+      ownerOrganizationId,
+      ownerAccountCategory,
+    });
+    if (pricingError) {
+      setUploadStatus(pricingError);
       return;
     }
-    // Fixed price must be positive when selected
-    if (isRestricted && resolvedPricing === "fixed") {
-      const fixedPriceValue = Number(fixedPriceKes);
-      if (!fixedPriceValue || fixedPriceValue <= 0) {
-        await supabase.storage.from("spatial-uploads").remove([path]);
-        setUploadStatus("A positive fixed price is required for fixed-price datasets.");
-        return;
-      }
+    if (
+      conditions.payment === true
+      && (accessLevel === "open" || pricingModel === "free" || pricingModel === "subscription")
+    ) {
+      setUploadStatus("Payment cannot be a required access condition for open, free, or subscription datasets.");
+      return;
     }
-    // Respect the selected approval mode: manual = owner approval; automatic = grant after payment
+
+    const resolvedPricing = pricingModel;
     const effectiveApprovalMode = approvalMode;
     const effectiveAutoApprovalDuration = effectiveApprovalMode === "automatic" && autoApprovalDuration ? autoApprovalDuration : null;
     if (process.env.NODE_ENV === "development") {
@@ -655,7 +631,17 @@ export default function UploadWorkspace() {
     setUploadStatus("Uploading files in bulk...");
 
     const formData = new FormData();
-    formData.append("sharedMetadata", JSON.stringify(metadata));
+    formData.append("sharedMetadata", JSON.stringify({
+      ...metadata,
+      accessLevel,
+      accessConditions: conditions,
+      pricingModel,
+      fixedPriceKes,
+      subscriptionTier,
+      approvalMode,
+      autoApprovalDuration,
+      freeCategoryPolicy,
+    }));
     bulkFiles.forEach((f) => formData.append("files", f));
     formData.append("fileOverrides", JSON.stringify(fileOverrides));
 
@@ -997,18 +983,7 @@ export default function UploadWorkspace() {
               label="Access level"
               id="upload-access-level"
               value={accessLevel}
-              onChange={(event) => {
-                const next = event.target.value;
-                setAccessLevel(next);
-                if (next === "open") {
-                  setPricingModel("free");
-                  setFixedPriceKes("");
-                  setFixedPriceError("");
-                  setConditions((current) => ({ ...current, payment: false }));
-                  setApprovalMode("automatic");
-                  setAutoApprovalDuration("permanent");
-                }
-              }}
+              onChange={(event) => setAccessLevel(event.target.value)}
               options={[
                 { value: "restricted", label: "Restricted · approval required" },
                 { value: "open", label: "Open · public download" },
@@ -1068,10 +1043,9 @@ export default function UploadWorkspace() {
                   if (event.target.value === "free") {
                     setFixedPriceKes("");
                     setFixedPriceError("");
-                    setConditions((current) => ({ ...current, payment: false }));
-                    setApprovalMode("automatic");
-                    setAutoApprovalDuration("permanent");
+                    setSubscriptionTier("");
                   }
+                  if (event.target.value === "fixed") setSubscriptionTier("");
                   if (event.target.value === "subscription") {
                     setFixedPriceKes("");
                     setFixedPriceError("");
@@ -1081,7 +1055,9 @@ export default function UploadWorkspace() {
                 options={[
                   { value: "free", label: "Free · no payment required" },
                   { value: "fixed", label: "Fixed price · KES per download" },
-                  { value: "subscription", label: "Subscription · organizational access" },
+                  ...(ownerAccountCategory === "organization"
+                    ? [{ value: "subscription", label: "Subscription · organizational access" }]
+                    : []),
                 ]}
               />
             </Card>
@@ -1128,55 +1104,36 @@ export default function UploadWorkspace() {
               </Card>
             )}
 
-            {accessLevel === "restricted" && (pricingModel === "fixed" || pricingModel === "subscription") && (
-              <Card>
-                <CardHeader title="Approval mode" subtitle="Choose how access requests are approved" badge={<Badge variant="info" size="sm">Approval</Badge>} />
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant={approvalMode === "manual" ? "primary" : "ghost"} size="sm" onClick={() => setApprovalMode("manual")}>
-                    Manual approval
-                    <span className="text-[10px] text-[#0D3C25]/50 block">· You review every request</span>
-                  </Button>
-                  <Button variant={approvalMode === "automatic" ? "primary" : "ghost"} size="sm" onClick={() => setApprovalMode("automatic")}>
-                    Automatic on payment
-                    <span className="text-[10px] text-[#0D3C25]/50 block">· Grant access when payment confirmed</span>
-                  </Button>
+            <Card>
+              <CardHeader title="Approval mode" subtitle="Choose whether restricted access is immediate or reviewed" badge={<Badge variant="info" size="sm">Approval</Badge>} />
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant={approvalMode === "manual" ? "primary" : "ghost"} size="sm" onClick={() => setApprovalMode("manual")}>
+                  Manual approval
+                  <span className="text-[10px] text-[#0D3C25]/50 block">· Owner reviews each restricted access request</span>
+                </Button>
+                <Button variant={approvalMode === "automatic" ? "primary" : "ghost"} size="sm" onClick={() => setApprovalMode("automatic")}>
+                  Automatic approval
+                  <span className="text-[10px] text-[#0D3C25]/50 block">· Free access is instant; payments still confirm first</span>
+                </Button>
+              </div>
+              {approvalMode === "automatic" && (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <label className="font-semibold text-sm text-[#0D3C25]">Default access duration</label>
+                  <Select
+                    id="auto-approval-duration"
+                    value={autoApprovalDuration}
+                    onChange={(e) => setAutoApprovalDuration(e.target.value)}
+                    options={[
+                      { value: "30_days", label: "30 days" },
+                      { value: "90_days", label: "90 days" },
+                      { value: "1_year", label: "1 year" },
+                      { value: "permanent", label: "Permanent" },
+                    ]}
+                  />
                 </div>
-                {approvalMode === "automatic" && (
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <label className="font-semibold text-sm text-[#0D3C25]">Default access duration</label>
-                    <Select
-                      id="auto-approval-duration"
-                      value={autoApprovalDuration}
-                      onChange={(e) => setAutoApprovalDuration(e.target.value)}
-                      options={[
-                        { value: "30_days", label: "30 days" },
-                        { value: "90_days", label: "90 days" },
-                        { value: "1_year", label: "1 year" },
-                        { value: "permanent", label: "Permanent" },
-                      ]}
-                    />
-                  </div>
-                )}
-                <p className="mt-2 text-xs text-[#0D3C25]/50">Automatic mode grants access immediately when payment is confirmed. Manual mode requires your review for every request.</p>
-              </Card>
-            )}
-
-            {accessLevel === "restricted" && (
-              <Card>
-                <CardHeader title="Free full access for verified categories" subtitle="Offer free full access (including download) to verified accounts" badge={<Badge variant="info" size="sm">Free categories</Badge>} />
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant={freeCategoryPolicy.verified_students ? "success" : "ghost"} size="sm" onClick={() => setFreeCategoryPolicy({ ...freeCategoryPolicy, verified_students: !freeCategoryPolicy.verified_students })}>
-                    Verified students
-                    <span className="text-[10px] text-[#0D3C25]/50 block">· Free full access for verified student accounts</span>
-                  </Button>
-                  <Button variant={freeCategoryPolicy.verified_researchers ? "success" : "ghost"} size="sm" onClick={() => setFreeCategoryPolicy({ ...freeCategoryPolicy, verified_researchers: !freeCategoryPolicy.verified_researchers })}>
-                    Verified researchers
-                    <span className="text-[10px] text-[#0D3C25]/50 block">· Free full access for verified researcher accounts</span>
-                  </Button>
-                </div>
-                <p className="mt-2 text-xs text-[#0D3C25]/50">When enabled, verified students/researchers get automatic full access (including download) without payment. Unverified accounts in these categories remain preview-only. This is recorded in the audit log as: Automatic — free verified-category access.</p>
-              </Card>
-            )}
+              )}
+              <p className="mt-2 text-xs text-[#0D3C25]/50">Open access must use Automatic approval. Restricted free datasets can be Manual or Automatic.</p>
+            </Card>
 
             <Card>
               <CardHeader title="Scheduled publishing" subtitle="Set a future publish date" badge={<Badge variant="info" size="sm">Scheduling</Badge>} />
@@ -1268,7 +1225,63 @@ export default function UploadWorkspace() {
                     }}
                   />
                   <Input placeholder="Uploader / organization" value={organization} onChange={(e) => setOrganization(e.target.value)} />
-                  <Select value={accessLevel} onChange={(e) => setAccessLevel(e.target.value)} options={[{ value: "restricted", label: "Restricted · approval required" }, { value: "open", label: "Open · public download" }]} />
+                  <Select label="Shared access level" value={accessLevel} onChange={(e) => setAccessLevel(e.target.value)} options={[{ value: "restricted", label: "Restricted" }, { value: "open", label: "Open" }]} />
+                  <Select
+                    label="Shared pricing model"
+                    value={pricingModel ?? ""}
+                    onChange={(e) => {
+                      setPricingModel(e.target.value);
+                      if (e.target.value === "free") {
+                        setFixedPriceKes("");
+                        setSubscriptionTier("");
+                      } else if (e.target.value === "fixed") {
+                        setSubscriptionTier("");
+                      } else if (e.target.value === "subscription") {
+                        setFixedPriceKes("");
+                        setSubscriptionTier("");
+                      }
+                    }}
+                    options={[
+                      { value: "", label: "Choose pricing" },
+                      { value: "free", label: "Free" },
+                      { value: "fixed", label: "Fixed price" },
+                      ...(ownerAccountCategory === "organization"
+                        ? [{ value: "subscription", label: "Subscription" }]
+                        : []),
+                    ]}
+                  />
+                  {pricingModel === "fixed" && (
+                    <Input
+                      label="Shared fixed price (whole KES)"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={fixedPriceKes}
+                      onChange={(e) => setFixedPriceKes(e.target.value.replace(/[^\d]/g, ""))}
+                    />
+                  )}
+                  {pricingModel === "subscription" && (
+                    <Select
+                      label="Shared subscription tier"
+                      value={subscriptionTier}
+                      onChange={(e) => setSubscriptionTier(e.target.value)}
+                      options={[
+                        { value: "", label: "Choose tier" },
+                        { value: "small", label: "Small · KES 15,000/year" },
+                        { value: "medium", label: "Medium · KES 35,000/year" },
+                        { value: "large", label: "Large · KES 75,000/year" },
+                      ]}
+                    />
+                  )}
+                  <Select
+                    label="Shared approval mode"
+                    value={approvalMode}
+                    onChange={(e) => setApprovalMode(e.target.value)}
+                    options={[
+                      { value: "manual", label: "Manual" },
+                      { value: "automatic", label: "Automatic" },
+                    ]}
+                  />
                   <DatasetFormatPicker
                     id="bulk-shared-format"
                     label="Shared format"
@@ -1309,6 +1322,84 @@ export default function UploadWorkspace() {
                             })}
                             placeholder="Use shared format"
                             className="w-full sm:w-52"
+                          />
+                          <Select
+                            label="Access override"
+                            value={fileOverrides[i]?.accessLevel || ""}
+                            onChange={(e) => setFileOverrides((prev) => {
+                              const next = [...prev];
+                              next[i] = { ...next[i], accessLevel: e.target.value || undefined };
+                              return next;
+                            })}
+                            options={[
+                              { value: "", label: "Use shared access" },
+                              { value: "open", label: "Open" },
+                              { value: "restricted", label: "Restricted" },
+                            ]}
+                            className="w-full sm:w-40"
+                          />
+                          <Select
+                            label="Pricing override"
+                            value={fileOverrides[i]?.pricingModel || ""}
+                            onChange={(e) => setFileOverrides((prev) => {
+                              const next = [...prev];
+                              next[i] = { ...next[i], pricingModel: e.target.value || undefined };
+                              return next;
+                            })}
+                            options={[
+                              { value: "", label: "Use shared pricing" },
+                              { value: "free", label: "Free" },
+                              { value: "fixed", label: "Fixed price" },
+                              ...(ownerAccountCategory === "organization"
+                                ? [{ value: "subscription", label: "Subscription" }]
+                                : []),
+                            ]}
+                            className="w-full sm:w-44"
+                          />
+                          <Input
+                            label="Price override (KES)"
+                            type="number"
+                            min="1"
+                            step="1"
+                            placeholder="Shared"
+                            value={fileOverrides[i]?.fixedPriceKes ?? ""}
+                            onChange={(e) => setFileOverrides((prev) => {
+                              const next = [...prev];
+                              next[i] = { ...next[i], fixedPriceKes: e.target.value.replace(/[^\d]/g, "") || undefined };
+                              return next;
+                            })}
+                            className="w-full sm:w-36"
+                          />
+                          <Select
+                            label="Tier override"
+                            value={fileOverrides[i]?.subscriptionTier || ""}
+                            onChange={(e) => setFileOverrides((prev) => {
+                              const next = [...prev];
+                              next[i] = { ...next[i], subscriptionTier: e.target.value || undefined };
+                              return next;
+                            })}
+                            options={[
+                              { value: "", label: "Use shared tier" },
+                              { value: "small", label: "Small" },
+                              { value: "medium", label: "Medium" },
+                              { value: "large", label: "Large" },
+                            ]}
+                            className="w-full sm:w-36"
+                          />
+                          <Select
+                            label="Approval override"
+                            value={fileOverrides[i]?.approvalMode || ""}
+                            onChange={(e) => setFileOverrides((prev) => {
+                              const next = [...prev];
+                              next[i] = { ...next[i], approvalMode: e.target.value || undefined };
+                              return next;
+                            })}
+                            options={[
+                              { value: "", label: "Use shared mode" },
+                              { value: "manual", label: "Manual" },
+                              { value: "automatic", label: "Automatic" },
+                            ]}
+                            className="w-full sm:w-40"
                           />
                           <Input placeholder="Title override" value={fileOverrides[i]?.title || ""} onChange={(e) => setFileOverrides(prev => { const next = [...prev]; next[i] = { ...next[i], title: e.target.value }; return next; })} className="w-full sm:w-40" />
                         </div>

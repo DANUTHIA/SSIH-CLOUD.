@@ -10,6 +10,7 @@ export type DatasetDetail = {
   owner_organization: string;
   owner_organization_id: string | null;
   access_level: "open" | "restricted";
+  approval_mode: string;
   access_conditions: Record<string, boolean>;
   file_name: string;
   storage_path: string;
@@ -72,4 +73,17 @@ export type RelatedDataset = {
 export type AccessFlags = {
   hasActiveGrant: boolean;
   hasActiveSubscription: boolean;
+};
+
+export type PaymentSnapshot = {
+  id: string;
+  status: string;
+  amount_kes: number;
+  mpesa_checkout_request_id: string | null;
+  mpesa_receipt_number: string | null;
+  mpesa_result_code: string | null;
+  mpesa_result_desc: string | null;
+  created_at: string;
+  refund_status?: string | null;
+  metadata: Record<string, unknown>;
 };

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { supabase } from "@/app/lib/supabase";
 import DatasetFormatPicker from "@/features/datasets/DatasetFormatPicker";
 import { buildDatasetBibTeX, buildDatasetCitation } from "@/features/dashboard/datasetCitation";
-import type { AccessRequest, DatasetDetail } from "./types";
+import { useDatasetPaymentRecovery } from "@/features/payments/useDatasetPaymentRecovery";
+import type { AccessRequest, DatasetDetail, PaymentSnapshot } from "./types";
 
-type PayStage = "idle" | "entering" | "sending" | "awaitingPin" | "success" | "failed";
+type PayStage = "idle" | "entering" | "sending";
 
 type DatasetAccessCardProps = {
   dataset: DatasetDetail;
@@ -14,6 +15,7 @@ type DatasetAccessCardProps = {
   userAccountCategory: string | null;
   organization: string;
   request: AccessRequest | undefined;
+  payment: PaymentSnapshot | null | undefined;
   hasActiveGrant: boolean;
   hasActiveSubscription: boolean;
   bookmarked: boolean;
@@ -45,6 +47,7 @@ export default function DatasetAccessCard({
   userAccountCategory,
   organization: initialOrganization,
   request,
+  payment,
   hasActiveGrant: hasActiveGrantProp,
   hasActiveSubscription: hasActiveSubscriptionProp,
   bookmarked,
@@ -57,12 +60,12 @@ export default function DatasetAccessCard({
 
   const [grantedLocally, setGrantedLocally] = useState(false);
   const hasActiveGrant = grantedLocally || hasActiveGrantProp;
-  const hasActiveSubscription = hasActiveSubscriptionProp;
   const [payStage, setPayStage] = useState<PayStage>("idle");
   const [payPhone, setPayPhone] = useState("");
   const [payError, setPayError] = useState("");
-  const payPollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
+  const [subscriptionCovered, setSubscriptionCovered] = useState(false);
+  const [subscriptionPendingApproval, setSubscriptionPendingApproval] = useState(false);
   const [bookmarkMessage, setBookmarkMessage] = useState("");
   const [citationMessage, setCitationMessage] = useState("");
   const [bookmarkSaving, setBookmarkSaving] = useState(false);
@@ -74,18 +77,72 @@ export default function DatasetAccessCard({
   const [licenceAccepted, setLicenceAccepted] = useState(false);
   const [submittingRequest, setSubmittingRequest] = useState(false);
 
-  useEffect(() => {
-    return () => {
-      if (payPollTimer.current !== null) {
-        clearTimeout(payPollTimer.current);
-        payPollTimer.current = null;
+  const paymentRecovery = useDatasetPaymentRecovery(dataset.id, userId, payment, () => setGrantedLocally(true));
+  const hasActiveSubscription = hasActiveSubscriptionProp || subscriptionCovered;
+
+  const handleSubscriptionCheckout = async () => {
+    if (!supabase || !userId || userAccountCategory !== "organization") {
+      setPayError("An active Organization/NGO account is required to subscribe.");
+      return;
+    }
+    const phone = normalizeKenyanPhone(payPhone);
+    if (!KENYAN_PHONE_REGEX.test(phone)) {
+      setPayError("Enter a valid Kenyan number, e.g. 2547XXXXXXXX.");
+      return;
+    }
+
+    setPayStage("sending");
+    setPayError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch("/api/payments/subscription", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ datasetId: dataset.id, phoneNumber: phone }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 409 && typeof body.paymentId === "string") {
+          setPayStage("idle");
+          paymentRecovery.beginRecovery(body.paymentId);
+          return;
+        }
+        if (response.status >= 500) {
+          setPayStage("idle");
+          void paymentRecovery.checkLatestPayment();
+          return;
+        }
+        setPayStage("entering");
+        setPayError(typeof body.error === "string" ? body.error : "Subscription checkout failed.");
+        return;
       }
-    };
-  }, []);
+
+      setPayStage("idle");
+      if (body.covered === true) {
+        if (body.pendingOwnerApproval) {
+          setSubscriptionPendingApproval(true);
+          setStatusMessage("Your organization subscription covers this dataset. It is awaiting owner approval.");
+        } else {
+          setGrantedLocally(true);
+          setSubscriptionCovered(true);
+          await handleAccess();
+        }
+        return;
+      }
+      if (typeof body.paymentId === "string") paymentRecovery.beginRecovery(body.paymentId);
+      else void paymentRecovery.checkLatestPayment();
+    } catch (error) {
+      console.error("Subscription checkout request failed:", error);
+      setPayStage("idle");
+      void paymentRecovery.checkLatestPayment();
+    }
+  };
 
   const canAccess =
     dataset.access_level === "open" ||
-    request?.status === "approved" ||
     isOwner ||
     hasActiveGrant ||
     hasActiveSubscription;
@@ -104,7 +161,8 @@ export default function DatasetAccessCard({
     !isOwner &&
     dataset.pricing_model === "subscription" &&
     !hasActiveSubscription &&
-    !hasActiveGrant;
+    !hasActiveGrant &&
+    !subscriptionPendingApproval;
 
   const pricingLabel = (() => {
     if (dataset.access_level === "open") return "Open access";
@@ -116,114 +174,6 @@ export default function DatasetAccessCard({
     }
     return "Restricted access";
   })();
-
-  const stopPaymentPolling = () => {
-    if (payPollTimer.current !== null) {
-      clearTimeout(payPollTimer.current);
-      payPollTimer.current = null;
-    }
-  };
-
-  const failPayment = (message: string) => {
-    stopPaymentPolling();
-    setPayStage("failed");
-    setPayError(message);
-  };
-
-  const startPaymentPolling = (paymentId?: string) => {
-    const maxPolls = 60;
-    let polls = 0;
-    const poll = async () => {
-      polls += 1;
-      try {
-        const now = new Date();
-        if (!supabase) return;
-        const { data } = await supabase
-          .from("dataset_access_grants")
-          .select("id, revoked_at, expires_at, pending_owner_approval")
-          .eq("dataset_id", dataset.id)
-          .eq("grantee_id", userId)
-          .maybeSingle();
-        const grant = data as { revoked_at: string | null; expires_at: string | null; pending_owner_approval: boolean | null | undefined } | undefined;
-        const active = Boolean(grant && !grant.revoked_at && grant.pending_owner_approval === false && (!grant.expires_at || new Date(grant.expires_at) > now));
-        if (active) {
-          stopPaymentPolling();
-          setPayStage("success");
-          setGrantedLocally(true);
-          return;
-        }
-        if (paymentId) {
-          const { data: paymentData } = await supabase
-            .from("payments")
-            .select("status, mpesa_result_code, mpesa_result_desc, mpesa_checkout_request_id")
-            .eq("id", paymentId)
-            .eq("payer_id", userId)
-            .maybeSingle();
-          const payment = paymentData as { status: string; mpesa_result_code: string | null; mpesa_result_desc: string | null; mpesa_checkout_request_id: string | null } | undefined;
-          if (payment) {
-            if (payment.status === "completed") {
-              if (grant && grant.pending_owner_approval === false) {
-                stopPaymentPolling();
-                setPayStage("success");
-                setGrantedLocally(true);
-                return;
-              }
-              setStatusMessage("Payment confirmed — awaiting owner approval");
-            } else {
-              const code = (payment.mpesa_result_code ?? "").trim();
-              const desc = payment.mpesa_result_desc ?? "";
-              const cancelled = payment.status === "cancelled" || code === "1032" || /cancel/i.test(desc);
-              const timedOut = payment.status === "timeout" || code === "1037" || /timed?\s*out/i.test(desc);
-              if (cancelled || timedOut || payment.status === "failed") {
-                failPayment(
-                  cancelled
-                    ? "Payment was cancelled. Nothing was deducted — pay again to continue."
-                    : timedOut
-                      ? "Payment timed out before you entered your PIN. Nothing was deducted — pay again to continue."
-                      : desc || "Payment failed. Nothing was deducted — pay again to continue.",
-                );
-                return;
-              }
-              // Missed-callback recovery: query Daraja STK status via server,
-              // verify amount/phone/dataset, then idempotently complete payment + grant.
-              if (payment.status === "pending" && payment.mpesa_checkout_request_id) {
-                const { data: { session } } = await supabase.auth.getSession();
-                const statusResp = await fetch("/api/payments/stk-status", {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-                  },
-                  body: JSON.stringify({ checkoutRequestId: payment.mpesa_checkout_request_id }),
-                });
-                const statusBody = await statusResp.json().catch(() => ({}));
-                if (statusResp.ok && statusBody.status === "completed") {
-                  if (statusBody.pendingOwnerApproval) {
-                    setStatusMessage("Payment confirmed — awaiting owner approval");
-                  } else {
-                    stopPaymentPolling();
-                    setPayStage("success");
-                    setGrantedLocally(true);
-                    return;
-                  }
-                }
-              }
-            }
-          }
-        }
-      } catch (error) {
-        console.error("Payment polling error:", error);
-      }
-      if (polls >= maxPolls) {
-        failPayment("Payment not confirmed within 5 minutes. Please pay again.");
-        return;
-      }
-      const timer = setTimeout(poll, 5000);
-      if (payPollTimer.current !== null) clearTimeout(payPollTimer.current);
-      payPollTimer.current = timer;
-    };
-    void poll();
-  };
 
   const handlePay = async () => {
     if (!supabase || !userId) {
@@ -249,15 +199,26 @@ export default function DatasetAccessCard({
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setPayStage("failed");
+        if (response.status === 409 && typeof body.paymentId === "string") {
+          setPayStage("idle");
+          paymentRecovery.beginRecovery(body.paymentId);
+          return;
+        }
+        if (response.status >= 500) {
+          setPayStage("idle");
+          void paymentRecovery.checkLatestPayment();
+          return;
+        }
+        setPayStage("entering");
         setPayError(typeof body.error === "string" ? body.error : "STK push failed. Please try again.");
         return;
       }
-      setPayStage("awaitingPin");
-      startPaymentPolling(typeof body.paymentId === "string" ? body.paymentId : undefined);
+      setPayStage("idle");
+      if (typeof body.paymentId === "string") paymentRecovery.beginRecovery(body.paymentId);
+      else void paymentRecovery.checkLatestPayment();
     } catch {
-      setPayStage("failed");
-      setPayError("STK push failed. Please try again.");
+      setPayStage("idle");
+      void paymentRecovery.checkLatestPayment();
     }
   };
 
@@ -286,7 +247,34 @@ export default function DatasetAccessCard({
     event.preventDefault();
     if (!supabase || !userId) return;
     setSubmittingRequest(true);
-    setStatusMessage("Sending access request...");
+    setStatusMessage(dataset.approval_mode === "automatic"
+      ? "Preparing automatic free access..."
+      : "Sending access request...");
+    if (dataset.pricing_model === "free" && dataset.approval_mode === "automatic") {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const response = await fetch(`/api/datasets/${dataset.id}/free-access`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+          },
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not create free access.");
+        setGrantedLocally(true);
+        setStatusMessage("Free access granted.");
+        setRequesting(false);
+        setSubmittingRequest(false);
+        await handleAccess();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Could not create free access.";
+        setStatusMessage(message);
+        setSubmittingRequest(false);
+      }
+      return;
+    }
+
     const { data, error } = await supabase
       .from("dataset_access_requests")
       .insert({
@@ -408,18 +396,116 @@ export default function DatasetAccessCard({
           </span>
         )}
 
+        {subscriptionPendingApproval && (
+          <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" role="status">
+            Your subscription covers this dataset; owner approval is pending.
+          </span>
+        )}
+
         {!canAccess && request?.status !== "pending" && subscriptionRequired && (
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold text-[var(--color-danger)]" role="alert">Subscription required</span>
-            <span className="text-xs text-[var(--color-ink)]">
-              Your organization needs an active subscription to access this dataset.
-            </span>
+            {(paymentRecovery.state === "checking" || paymentRecovery.state === "confirming") && (
+              <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
+                {paymentRecovery.state === "checking" ? "Checking for an existing payment…" : "Confirming subscription payment"}
+              </span>
+            )}
+            {paymentRecovery.state === "awaitingApproval" && (
+              <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" role="status">
+                {paymentRecovery.message}
+              </span>
+            )}
+            {paymentRecovery.state === "needsReview" && (
+              <div className="space-y-1 text-xs text-[var(--color-danger)]" role="alert">
+                <p>{paymentRecovery.message}</p>
+                <p>Support reference: {paymentRecovery.supportReference}</p>
+              </div>
+            )}
+            {paymentRecovery.state === "failed" && (
+              <>
+                <span className="text-xs text-[var(--color-danger)]" role="alert">{paymentRecovery.message}</span>
+                <button type="button" onClick={() => { paymentRecovery.resetRecovery(); setPayStage("entering"); setPayError(""); }} className={secondaryButton}>
+                  Try subscription payment again
+                </button>
+              </>
+            )}
+            {userAccountCategory !== "organization" && (
+              <span className="text-xs text-[var(--color-ink)]">
+                Only active Organization/NGO accounts can subscribe to datasets.
+              </span>
+            )}
+            {paymentRecovery.state === "idle" && userAccountCategory === "organization" && payStage === "idle" && (
+              <button type="button" onClick={() => { setPayPhone(""); setPayError(""); setPayStage("entering"); }} className={primaryButton}>
+                Subscribe / Renew / Upgrade
+              </button>
+            )}
+            {paymentRecovery.state === "idle" && userAccountCategory === "organization" && payStage === "entering" && (
+              <>
+                <label htmlFor={`subscription-phone-${dataset.id}`} className="text-xs font-semibold text-[var(--color-ink)]">
+                  Organization M-Pesa phone number
+                </label>
+                <input
+                  id={`subscription-phone-${dataset.id}`}
+                  type="tel"
+                  value={payPhone}
+                  onChange={(event) => setPayPhone(event.target.value)}
+                  placeholder="2547XXXXXXXX"
+                  maxLength={13}
+                  className={fieldClass}
+                />
+                <button
+                  type="button"
+                  disabled={!KENYAN_PHONE_REGEX.test(normalizeKenyanPhone(payPhone))}
+                  onClick={() => void handleSubscriptionCheckout()}
+                  className={primaryButton}
+                >
+                  Pay subscription with M-Pesa
+                </button>
+                {payError && <p className="text-xs text-[var(--color-danger)]" role="alert">{payError}</p>}
+              </>
+            )}
+            {payStage === "sending" && (
+              <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
+                Starting subscription checkout…
+              </span>
+            )}
           </div>
         )}
 
         {!canAccess && request?.status !== "pending" && !subscriptionRequired && payEligible && (
           <div className="flex flex-col gap-2">
-            {payStage === "idle" && (
+            {(paymentRecovery.state === "checking" || paymentRecovery.state === "confirming") && (
+              <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
+                {paymentRecovery.state === "checking" ? "Checking for an existing payment…" : "Confirming payment"}
+              </span>
+            )}
+            {paymentRecovery.state === "awaitingApproval" && (
+              <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" role="status">
+                {paymentRecovery.message}
+              </span>
+            )}
+            {paymentRecovery.state === "needsReview" && (
+              <div className="space-y-1 text-xs text-[var(--color-danger)]" role="alert">
+                <p>{paymentRecovery.message}</p>
+                <p>Support reference: {paymentRecovery.supportReference}</p>
+              </div>
+            )}
+            {paymentRecovery.state === "failed" && (
+              <div className="flex flex-col gap-2">
+                <span className="text-xs text-[var(--color-danger)]" role="alert">{paymentRecovery.message}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    paymentRecovery.resetRecovery();
+                    setPayError("");
+                    setPayStage("entering");
+                  }}
+                  className={secondaryButton}
+                >
+                  Pay again
+                </button>
+              </div>
+            )}
+            {paymentRecovery.state === "idle" && payStage === "idle" && (
               <button
                 type="button"
                 onClick={() => {
@@ -432,7 +518,7 @@ export default function DatasetAccessCard({
                 Pay with M-Pesa
               </button>
             )}
-            {payStage === "entering" && (
+            {paymentRecovery.state === "idle" && payStage === "entering" && (
               <div className="flex flex-col gap-2">
                 <label htmlFor={`mpesa-phone-${dataset.id}`} className="text-xs font-semibold text-[var(--color-ink)]">
                   M-Pesa phone number
@@ -459,35 +545,8 @@ export default function DatasetAccessCard({
             )}
             {payStage === "sending" && (
               <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
-                Sending…
+                Sending payment request…
               </span>
-            )}
-            {payStage === "awaitingPin" && (
-              <span className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-mint)]/40 bg-[var(--color-mint)]/10 px-3 text-xs font-semibold text-[var(--color-pin)]" aria-live="polite">
-                Check your phone for PIN prompt
-              </span>
-            )}
-            {payStage === "success" && (
-              <button type="button" onClick={() => void handleAccess()} className={primaryButton}>
-                Access / Download
-              </button>
-            )}
-            {payStage === "failed" && (
-              <div className="flex flex-col gap-2">
-                <span className="text-xs text-[var(--color-danger)]" role="alert">
-                  {payError || "Payment failed or was cancelled."}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayError("");
-                    setPayStage("entering");
-                  }}
-                  className={secondaryButton}
-                >
-                  Pay again
-                </button>
-              </div>
             )}
           </div>
         )}

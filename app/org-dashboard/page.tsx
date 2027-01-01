@@ -58,14 +58,19 @@ export default function OrgDashboardPage() {
         const [requestsResult, downloadsResult] = datasetIds.length
           ? await Promise.all([
             supabase!.from("dataset_access_requests").select("id, status").in("dataset_id", datasetIds),
-            supabase!.from("dataset_access_grants").select("id").in("dataset_id", datasetIds),
+            supabase!.from("dataset_access_grants").select("id, payment_id, pending_owner_approval, revoked_at").in("dataset_id", datasetIds),
           ])
           : [{ data: [], error: null }, { data: [], error: null }];
         if (requestsResult.error) throw requestsResult.error;
         if (downloadsResult.error) throw downloadsResult.error;
 
         const accessGrants = downloadsResult.data?.length || 0;
-        const pendingRequests = requestsResult.data?.filter((request) => request.status === "pending").length || 0;
+        const pendingPaidGrants = downloadsResult.data?.filter(
+          (grant) => grant.payment_id !== null && grant.pending_owner_approval === true && !grant.revoked_at,
+        ).length || 0;
+        const pendingRequests =
+          (requestsResult.data?.filter((request) => request.status === "pending").length || 0) +
+          pendingPaidGrants;
         const approvedRequests = requestsResult.data?.filter((request) => request.status === "approved").length || 0;
 
         if (!active) return;

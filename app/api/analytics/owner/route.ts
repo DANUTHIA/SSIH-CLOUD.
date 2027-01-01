@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+import { nairobiPeriodStart } from "@/app/lib/nairobi-time";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -35,17 +36,11 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const datasetId = searchParams.get("datasetId");
     const period = searchParams.get("period") || "30d"; // 7d, 30d, 90d, 1y, all
+    if (!["7d", "30d", "90d", "1y", "all"].includes(period)) {
+      return NextResponse.json({ error: "Invalid period. Use 7d, 30d, 90d, 1y or all." }, { status: 400 });
+    }
     
-    // Calculate date range
-    const now = new Date();
-    let periodStart: Date;
-    if (period === "7d") periodStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    else if (period === "30d") periodStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    else if (period === "90d") periodStart = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-    else if (period === "1y") periodStart = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-    else periodStart = new Date(0); // all time
-    
-    const periodStartIso = periodStart.toISOString();
+    const periodStartIso = nairobiPeriodStart(period).toISOString();
     
     // Owner's datasets only; owner_id scope enforced client-side under the user's token,
     // so existing RLS policies continue to hold without service-role widening.
@@ -53,6 +48,7 @@ export async function GET(req: NextRequest) {
       .from("platform_datasets")
       .select("id, title, document_type, county")
       .eq("owner_id", user.id);
+    datasetQuery = datasetQuery.is("owner_organization_id", null);
     
     if (datasetId) {
       datasetQuery = datasetQuery.eq("id", datasetId);
@@ -77,7 +73,7 @@ export async function GET(req: NextRequest) {
     }
     
     // Source-table queries, period filter preserved, all under the user's auth token (RLS applies).
-    const [requestsResult, grantsResult, paymentsResult] = await Promise.all([
+    const [requestsResult, grantsResult, paymentsResult, pendingPaymentsResult] = await Promise.all([
       supabase
         .from("dataset_access_requests")
         .select("id, dataset_id, status, requester_organization, created_at")
@@ -90,8 +86,14 @@ export async function GET(req: NextRequest) {
         .gte("created_at", periodStartIso),
       supabase
         .from("payments")
-        .select("id, dataset_id, status, amount_kes, created_at")
+        .select("id, dataset_id, status, amount_kes, refund_status, completed_at, created_at, metadata")
         .eq("status", "completed")
+        .in("dataset_id", datasetIds)
+        .gte("completed_at", periodStartIso),
+      supabase
+        .from("payments")
+        .select("id, dataset_id, status, amount_kes, created_at, metadata")
+        .in("status", ["pending", "flagged"])
         .in("dataset_id", datasetIds)
         .gte("created_at", periodStartIso),
     ]);
@@ -99,16 +101,23 @@ export async function GET(req: NextRequest) {
     if (requestsResult.error) throw requestsResult.error;
     if (grantsResult.error) throw grantsResult.error;
     if (paymentsResult.error) throw paymentsResult.error;
+    if (pendingPaymentsResult.error) throw pendingPaymentsResult.error;
     
     const requests = requestsResult.data ?? [];
     const grants = grantsResult.data ?? [];
-    const payments = paymentsResult.data ?? [];
+    const completedPayments = (paymentsResult.data ?? []).filter((payment) => payment.metadata?.payment_kind !== "subscription");
+    const pendingPayments = (pendingPaymentsResult.data ?? []).filter((payment) => payment.metadata?.payment_kind !== "subscription");
+    const refundReviewPayments = completedPayments.filter((payment) =>
+      payment.refund_status === "review_pending" || payment.refund_status === "approved"
+    );
     
     const requestsCount = requests.length;
     const approvalsCount = requests.filter(r => r.status === "approved").length;
     // dataset_access_grants has no download_count column; fall back to grant count within period.
     const downloadsCount = grants.length;
-    const revenueSum = payments.reduce((sum, p) => sum + Number(p.amount_kes || 0), 0);
+    const revenueSum = completedPayments
+      .filter((payment) => payment.refund_status !== "approved" && payment.refund_status !== "paid")
+      .reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0);
     
     const byDataset: Record<string, DatasetStats> = {};
     const byCategory: Record<string, number> = {};
@@ -154,12 +163,14 @@ export async function GET(req: NextRequest) {
       byDataset[id].downloads++;
     }
     
-    for (const p of payments) {
+    for (const p of completedPayments) {
       const dataset = datasetById.get(p.dataset_id);
       if (!dataset) continue;
       const id = p.dataset_id;
       if (!byDataset[id]) byDataset[id] = newDatasetEntry(id);
-      byDataset[id].revenue += Number(p.amount_kes || 0);
+      if (p.refund_status !== "approved" && p.refund_status !== "paid") {
+        byDataset[id].revenue += Number(p.amount_kes || 0);
+      }
     }
     
     const topDatasets = Object.values(byDataset)
@@ -173,11 +184,18 @@ export async function GET(req: NextRequest) {
       approvals: approvalsCount,
       downloads: downloadsCount,
       revenue: revenueSum,
+      pendingRevenue: pendingPayments.reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0),
+      refundReviewRevenue: refundReviewPayments.reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0),
       alerts: 0,
     };
     
     return NextResponse.json({
       summary,
+      earnings: {
+        completed: revenueSum,
+        pending: pendingPayments.reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0),
+        refundReview: refundReviewPayments.reduce((sum, payment) => sum + Number(payment.amount_kes || 0), 0),
+      },
       viewsAvailable: false,
       byDataset: Object.values(byDataset),
       byCategory,
